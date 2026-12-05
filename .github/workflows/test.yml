@@ -163,6 +163,12 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Audit dependencies
         run: pnpm audit -r
+      - name: Helper quality gates
+        run: |
+          mise run lint:scripts
+          mise run test:scripts
+          mise run licenses:bundle
+          mise run version:check
       - name: Install browser system dependencies
         timeout-minutes: 8
         uses: $/.github/actions/setup-apt
@@ -176,11 +182,5 @@ jobs:
           pnpm -C apps/desktop/ui run lint
           pnpm -C apps/desktop/ui run typecheck
           pnpm -C apps/desktop/ui run test:unit
-          pnpm -C apps/desktop/ui run test:web
           pnpm -C apps/desktop/ui run build
-      - name: Helper quality gates
-        run: |
-          mise run lint:scripts
-          mise run test:scripts
-          mise run licenses:bundle
-          mise run version:check
+          pnpm -C apps/desktop/ui run test:web

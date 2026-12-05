@@ -194,11 +194,11 @@ description = "Fail on Rust or desktop-UI dependency licenses outside the accept
 run = "node scripts/licenses.ts check"
 
 [tasks."licenses:notices"]
-description = "Regenerate THIRD-PARTY-NOTICES.md from locked dependencies"
+description = "Generate dist/licenses/THIRD-PARTY-NOTICES.md from locked dependencies"
 run = "node scripts/licenses.ts generate"
 
 [tasks."licenses:bundle"]
-description = "Verify and collect upstream license texts for distribution"
+description = "Verify license policy and generate distribution notices and upstream license texts"
 run = "node scripts/licenses.ts distribution"
 
 [tasks."version:check"]

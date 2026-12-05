@@ -35,8 +35,10 @@ CARGO_PROFILE_TEST_DEBUG=0 mise exec -- cargo test --doc --locked --workspace
 
 [Dependabot](../.github/dependabot.yml) opens weekly version-update PRs for the
 Cargo and pnpm workspaces and GitHub Actions. Review and merge them manually.
-For dependency updates, run `mise run licenses:notices` and commit the regenerated
-inventory if it changed; `mise run licenses:check` rejects stale notices. Review
+For dependency updates, `mise run licenses:check` verifies that Cargo and production UI
+dependencies stay on accepted permissive licenses, and `mise run licenses:bundle`
+generates the distribution inventory and upstream license texts under
+`dist/licenses/` during CI and packaging. Review
 Tauri Rust and JavaScript updates together when they need to land in sync.
 
 For the GitHub cutover, remove this repository from the old updater's app
@@ -311,7 +313,7 @@ Jobs:
 - **Workflow lint:** actionlint + locked ShellCheck; zizmor remains local/hook-only.
 - **Rust lint:** fmt and clippy.
 - **Rust tests:** locked workspace and doc tests.
-- **Desktop UI:** lint, typecheck, unit and browser tests, frontend build, helper lint/tests, and license and version checks.
+- **Desktop UI:** helper lint/tests, license and version checks, eslint, typecheck, unit tests, frontend build, and browser tests.
 
 `.github/workflows/release.yml` runs only on manual dispatch. It tests the selected commit, builds macOS ARM64 and Debian amd64 packages, runs native Linux and Debian 12/13 installation checks, and uploads a checksummed `release-candidate` Actions artifact. It does not publish a release. See [QA builds](releases.md).
 
