@@ -3,6 +3,11 @@
 
 min_version = "2026.9.15"
 
+[settings]
+experimental = true
+lockfile = true
+minimum_release_age = "1d"
+
 [monorepo]
 config_roots = ["apps/cli", "apps/desktop", "apps/server"]
 
@@ -91,8 +96,8 @@ description = "Lint and typecheck the desktop UI"
 run = "cd apps/desktop/ui && pnpm run lint && pnpm run typecheck"
 
 [tasks."actions:audit"]
-description = "Audit GitHub Actions workflows with zizmor"
-run = "if [ -d .github/workflows ]; then zizmor .github --offline --persona=auditor; else echo 'No .github/workflows/ found, skipping.'; fi"
+description = "Audit GitHub Actions workflows and Dependabot config with strict zizmor settings"
+run = "if [ -d .github ]; then zizmor --pedantic --no-ignores .github; else echo 'No .github/ found, skipping.'; fi"
 
 [tasks.actionlint]
 description = "Lint GitHub Actions workflows with actionlint"
