@@ -36,15 +36,19 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/pr-paths.sh
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.10.25
+          version: 2026.12.3
           install: false
           cache: true
       - name: Install workflow tools
-        run: mise install --locked actionlint shellcheck
+        run: mise install --locked actionlint github:zizmorcore/zizmor shellcheck
       - name: Lint workflows
         run: mise run actionlint
+      - name: Audit workflows
+        env:
+          ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
+        run: mise run actions:audit
 
   rust-lint:
     name: Rust lint
@@ -68,9 +72,9 @@ jobs:
         with:
           profile: desktop
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.10.25
+          version: 2026.12.3
           install: false
           cache: true
       - name: Install locked Rust toolchain and components
@@ -109,15 +113,15 @@ jobs:
         with:
           profile: desktop
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.10.25
+          version: 2026.12.3
           install: false
           cache: true
       - name: Install locked Rust toolchain
         run: mise install --locked rust mr-boxington
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        uses: taiki-e/install-action@25f51f6b1bf4e18876107cece836f4f77ac17c8c # v2.90.7
         with:
           tool: cargo-nextest@0.9.150
       - name: Restore Rust cache
@@ -147,9 +151,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up mise
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
-          version: 2026.10.25
+          version: 2026.12.3
           install: false
           cache: true
       - name: Install locked tools and dependencies
@@ -157,6 +161,8 @@ jobs:
           mise install --locked node pnpm rust mr-boxington shellcheck
           mise exec -- rustup component add rust-docs
           pnpm install --frozen-lockfile
+      - name: Audit dependencies
+        run: pnpm audit -r
       - name: Install browser system dependencies
         timeout-minutes: 8
         uses: $/.github/actions/setup-apt
