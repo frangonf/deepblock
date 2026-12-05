@@ -50,3 +50,20 @@ export function developmentConfig(environment: Environment = process.env, interf
   delete env.VITE_WS_URL;
   return { host, frontendPort, backendPort, origins, proxyTarget, url: origins[0], env };
 }
+
+export function viteCliArgs(
+  mode: 'all' | 'web' | 'preview',
+  host: string,
+  frontendPort: number,
+  helpText: string,
+): string[] {
+  return [
+    ...(mode === 'preview' ? ['preview'] : []),
+    '--host',
+    host,
+    '--port',
+    String(frontendPort),
+    '--strictPort',
+    ...(helpText.includes('--bypass-lock') ? ['--bypass-lock'] : []),
+  ];
+}

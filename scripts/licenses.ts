@@ -1,12 +1,14 @@
-// Dependency license gate and THIRD-PARTY-NOTICES.md generator.
+// Dependency license gate and distribution notice/license generator.
 //
-//   node scripts/licenses.ts check     Fail when Rust or desktop-UI dependencies
-//                                      carry licenses outside the accepted list.
-//   node scripts/licenses.ts generate  Rewrite THIRD-PARTY-NOTICES.md from the
-//                                      locked dependency graphs.
+//   node scripts/licenses.ts check         Fail when Rust or desktop-UI dependencies
+//                                          carry licenses outside the accepted list.
+//   node scripts/licenses.ts generate      Write dist/licenses/THIRD-PARTY-NOTICES.md
+//                                          from the locked dependency graphs.
+//   node scripts/licenses.ts distribution  Verify license policy and write distribution
+//                                          notices and upstream license texts under dist/licenses/.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { atomicWrite, distributionLicensePath, releaseTargets } from './release-core.ts';
@@ -15,7 +17,6 @@ import {
   applyLicenseOverrides,
   evaluateLicenseExpression,
   groupByLicense,
-  noticesMatch,
   parseCargoMetadata,
   parsePnpmLicenses,
   renderNotices,
@@ -23,7 +24,9 @@ import {
 } from './licenses-core.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const noticesPath = path.join(root, 'THIRD-PARTY-NOTICES.md');
+const licenseFile = distributionLicensePath(root);
+const licenseDir = path.dirname(licenseFile);
+const noticesPath = path.join(licenseDir, 'THIRD-PARTY-NOTICES.md');
 const mode = process.argv[2];
 
 // `cargo metadata` emits multi-megabyte JSON for this workspace; Node's 1 MiB
@@ -49,10 +52,9 @@ const pnpmJson = run('pnpm', ['-C', 'apps/desktop/ui', 'licenses', 'list', '--pr
 const rustEntries = applyLicenseOverrides(parseCargoMetadata(cargoJson));
 const uiEntries = applyLicenseOverrides(parsePnpmLicenses(pnpmJson));
 
-const renderedNotices = renderNotices(groupByLicense(rustEntries), groupByLicense(uiEntries));
-
 if (mode === 'generate') {
-  writeFileSync(noticesPath, renderedNotices);
+  mkdirSync(licenseDir, { recursive: true });
+  atomicWrite(noticesPath, renderNotices(groupByLicense(rustEntries), groupByLicense(uiEntries)));
   console.log(`licenses: wrote ${path.relative(root, noticesPath)}`);
 } else {
   const failures: string[] = [];
@@ -67,10 +69,6 @@ if (mode === 'generate') {
         failures.push(`${source} ${entry.name}@${entry.version}: ${verdict.reason}`);
       }
     }
-  }
-  const existingNotices = existsSync(noticesPath) ? readFileSync(noticesPath, 'utf8') : null;
-  if (existingNotices === null || !noticesMatch(existingNotices, renderedNotices)) {
-    failures.push(`${path.relative(root, noticesPath)} is missing or out of date; run \`mise run licenses:notices\``);
   }
   if (failures.length > 0) {
     console.error(`licenses: ${failures.length} check failure(s):`);
@@ -91,10 +89,11 @@ if (mode === 'generate') {
         throw new Error('Missing Rust library copyright notices; run `mise exec -- rustup component add rust-docs`');
       }
       const entries = [...distributionSources(root, cargoJson, shippedRust, pnpmJson, rustEntries, uiEntries), rustStandardLibrary(sysroot, version)];
-      const licenseFile = distributionLicensePath(root);
       const text = renderDistributionLicenses(entries);
-      mkdirSync(path.dirname(licenseFile), { recursive: true });
+      mkdirSync(licenseDir, { recursive: true });
+      atomicWrite(noticesPath, renderNotices(groupByLicense(rustEntries), groupByLicense(uiEntries)));
       atomicWrite(licenseFile, text);
+      console.log(`licenses: wrote ${path.relative(root, noticesPath)}`);
       console.log(`licenses: wrote ${path.relative(root, licenseFile)} (${entries.length} dependencies and assets)`);
     }
   }

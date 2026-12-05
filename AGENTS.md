@@ -66,7 +66,7 @@ mise run test
 mise run build
 mise run build:desktop:bundle
 mise run licenses:check       # dependency license gate (included in mise run lint)
-mise run licenses:notices     # regenerate THIRD-PARTY-NOTICES.md after dependency changes
+mise run licenses:notices     # generate dist/licenses/THIRD-PARTY-NOTICES.md from locked dependencies
 mise run test:property         # generated Rust/TypeScript invariants
 mise run test:mutation         # opt-in local mutation suites; potentially slow
 ```
@@ -89,7 +89,7 @@ pnpm run test:e2e:tauri
 - **Workflow lint** — `actionlint` over `.github/workflows/` (catches workflow syntax errors; the `zizmor` security audit runs **local-only** via `mise run actions:audit` / the pre-commit hook)
 - **Rust lint** — Cargo formatting and clippy (`-D warnings`)
 - **Rust tests** — locked workspace tests via nextest and Cargo doc tests
-- **Desktop UI** — eslint, project-reference typecheck, Vitest, Playwright, Vite build, Node helper lint/tests, and license and version checks
+- **Desktop UI** — helper lint/tests, license and version checks, eslint, project-reference typecheck, Vitest, Vite build, and Playwright
 
 `.github/workflows/release.yml` runs on manual dispatch only. It tests the selected SHA, builds ad-hoc macOS ARM64 and Debian 12 amd64 packages, tests installation on Debian 12/13, and uploads a checksum-verified `release-candidate` Actions artifact. It does not use signing secrets or publish GitHub Releases. See `docs/releases.md` for build and download instructions. macOS-only checks do not establish Debian support.
 

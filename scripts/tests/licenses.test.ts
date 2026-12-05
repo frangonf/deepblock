@@ -5,7 +5,6 @@ import {
   applyLicenseOverrides,
   evaluateLicenseExpression,
   groupByLicense,
-  noticesMatch,
   parseCargoMetadata,
   parsePnpmLicenses,
   renderNotices,
@@ -162,14 +161,11 @@ test('notices retain their license group order across locales', () => {
   assert.equal(render('tr_TR.UTF-8'), english);
 });
 
-test('notices output is deterministic and detects drift', () => {
+test('notices output is deterministic', () => {
   const entries = [
     { name: 'zeta', version: '1.0.0', license: 'MIT' },
     { name: 'alpha', version: '0.2.0', license: 'MIT' },
   ];
   const rendered = renderNotices(groupByLicense(entries), []);
   assert.equal(rendered, renderNotices(groupByLicense(entries), []));
-  assert.equal(noticesMatch(rendered, rendered), true);
-  assert.equal(noticesMatch(rendered.replaceAll('\n', '\r\n'), rendered), true);
-  assert.equal(noticesMatch(`${rendered}\nextra`, rendered), false);
 });
