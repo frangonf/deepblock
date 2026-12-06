@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { copyModeOptions } from '@/components/planner/shared';
+import { copyModeLabels, copyModeOptions } from '@/components/planner/shared';
 import { BlockFields, SelectField, useBlockForm, type BlockFormInitialValues as BlockDialogInitialValues } from './BlockFields';
 
 export type { BlockFormInitialValues as BlockDialogInitialValues } from './BlockFields';
@@ -33,7 +33,7 @@ function BlockDialogForm({
       <DialogHeader>
         <DialogTitle>{block ? 'Edit block' : 'Add block'}</DialogTitle>
         <DialogDescription>
-          Changes join your draft. Save the revised plan when you are ready. Label, start and duration are required.
+          Label, start and duration are required.
         </DialogDescription>
       </DialogHeader>
       <form
@@ -80,7 +80,7 @@ function BlockDialogForm({
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting || isDeleting}>
-              {isSubmitting ? 'Saving...' : 'Apply to draft'}
+              {isSubmitting ? 'Applying…' : 'Apply to draft'}
             </Button>
           </div>
         </div>
@@ -139,7 +139,7 @@ export function RevisionDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Revise the day</DialogTitle>
-          <DialogDescription>Create a new revision column and choose how much of the current plan carries forward.</DialogDescription>
+          <DialogDescription>Create a new revision and choose which blocks carry over.</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -155,7 +155,7 @@ export function RevisionDialog({
             <span>Reason</span>
             <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why is the plan changing?" />
           </label>
-          <SelectField value={copyMode} onChange={(value) => setCopyMode(value as RevisionCopyMode)} options={copyModeOptions} label="Carry forward" />
+          <SelectField value={copyMode} onChange={(value) => setCopyMode(value as RevisionCopyMode)} options={copyModeOptions} labels={copyModeLabels} label="Carry forward" />
           <div className="flex justify-end gap-3">
             <Button variant="ghost" type="button" onClick={() => onOpenChange(false)}>
               Cancel

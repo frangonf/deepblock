@@ -114,7 +114,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     for (const operation of current.operations) {
       if (operation.type === 'create') blocks = applyDraftCreate(blocks, operation.block);
       else {
-        if (!blocks.some((block) => block.id === operation.blockId)) throw new Error('A draft block was deleted remotely. Your draft is retained; discard or adjust it before retrying.');
+        if (!blocks.some((block) => block.id === operation.blockId)) throw new Error('A block in this draft was removed in another window or by the CLI. Your draft is retained; discard or adjust it before retrying.');
         blocks = operation.type === 'update' ? applyDraftUpdate(blocks, operation.blockId, operation.payload) : applyDraftDelete(blocks, operation.blockId);
       }
     }

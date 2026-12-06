@@ -2,12 +2,12 @@ import { useSelectedDate } from '@/hooks/use-selected-date';
 import { DayNavigation } from '@/components/day-navigation';
 import { todayString } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, BrainCircuit, RefreshCcw } from 'lucide-react';
+import { RefreshCcw } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { auditPlan } from '@/lib/api';
 import { useDayPlan } from '@/hooks/use-day-plan';
-import { formatMinutes, getScoreTone, parseTime } from '@/lib/utils';
+import { formatMinutes, getScoreTone, parseTime, plural } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -22,7 +22,7 @@ export function RealityPage() {
   const auditMutation = useMutation({
     mutationFn: auditPlan,
     onSuccess: async () => {
-      toast.success('Reality data updated');
+      toast.success('Activity audit updated');
       await queryClient.invalidateQueries({ queryKey: ['plan'] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -48,7 +48,7 @@ export function RealityPage() {
           <div className="space-y-1 text-sm text-muted">
             <div>Audits use local ActivityWatch data for today. Other dates show saved results.</div>
             <div>
-              {blocks.length} of {allBlocks.length} block(s) audited
+              {blocks.length} of {plural(allBlocks.length, 'block')} audited
               {averageFocusScore !== null ? ` · avg category match ${averageFocusScore}%` : ''}
             </div>
           </div>
@@ -63,7 +63,7 @@ export function RealityPage() {
         {blocks.length === 0 ? (
           <Card>
             <CardContent className="p-6 text-sm text-muted">
-              {date < todayString() ? 'No activity audit was saved for this day.' : hasPastBlocks ? 'No reality data yet. Run an audit after you have completed some blocks.' : 'No completed blocks are ready for audit yet.'}
+              {date < todayString() ? 'No activity audit was saved for this day.' : hasPastBlocks ? 'No audit results yet. Run an audit after you have completed some blocks.' : 'No completed blocks are ready for audit yet.'}
             </CardContent>
           </Card>
         ) : (
@@ -73,10 +73,9 @@ export function RealityPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-base">{block.label}</CardTitle>
-                    <BadgeCheck className="h-4 w-4 text-success" />
                   </div>
                   <CardDescription>
-                    Planned {block.start} · {block.duration} minutes · {block.type}
+                    Planned {block.start} · {formatMinutes(block.duration)} · {formatBlockTypeLabel(block.type)}
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -87,8 +86,7 @@ export function RealityPage() {
                     Top app {block.reality!.top_app}
                   </div>
                   <div className="rounded-full border border-line bg-raised px-3 py-1 text-sm text-muted">
-                    <BrainCircuit className="mr-2 inline h-4 w-4" />
-                    {formatMinutes(Math.round(block.reality!.total_active_seconds / 60))} computer-active
+                    Active {formatMinutes(Math.round(block.reality!.total_active_seconds / 60))}
                   </div>
                 </div>
                 {Object.keys(block.reality!.category_breakdown).length > 0 ? (

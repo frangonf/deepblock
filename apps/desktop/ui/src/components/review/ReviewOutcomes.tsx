@@ -13,6 +13,15 @@ function completion(block: Block): boolean | null {
   return typeof block.metadata.outcome_completed === 'boolean' ? block.metadata.outcome_completed : block.status === 'done' ? true : null;
 }
 
+function outcomeFacts(block: Block): string {
+  const facts = [
+    block.actual_duration == null ? null : `Actual ${formatMinutes(block.actual_duration)}`,
+    block.focus_rating == null ? null : `Self-rated focus ${block.focus_rating}/5`,
+    completion(block) == null ? null : completion(block) ? 'Completed' : 'Not completed',
+  ];
+  return facts.filter(Boolean).join(' · ') || 'No outcome recorded';
+}
+
 function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onClose: () => void }) {
   const client = useQueryClient();
   const [minutes, setMinutes] = useState(String(block.actual_duration ?? ''));
@@ -30,7 +39,7 @@ function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onC
   return <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
     <DialogContent>
       <DialogHeader><DialogTitle>Outcome for {block.label}</DialogTitle>
-        <DialogDescription>Optional self-reported feedback. This does not reschedule the block or create a plan revision. Blank fields clear previously recorded values.</DialogDescription>
+        <DialogDescription>Blank fields clear previously recorded values. Saving does not change the schedule.</DialogDescription>
       </DialogHeader>
       <form className="grid gap-4" onSubmit={(event) => {
         event.preventDefault();
@@ -73,13 +82,13 @@ export function ReviewOutcomes({ date }: { date: string }) {
   const blocks = plan.data?.revisions.at(-1)?.blocks.filter((block) => block.status !== 'cancelled') ?? [];
   return <Card>
     <CardHeader><CardTitle>Record outcomes</CardTitle>
-      <CardDescription>Optional feedback for this day, including next-day reflection. Historical scheduling intent stays unchanged. Completion alone does not establish duration or focus coverage.</CardDescription>
+      <CardDescription>Optional actual minutes, self-rated focus and completion for each block. Saving does not change the schedule.</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-3">
       {plan.isLoading ? <p className="text-sm text-muted">Loading blocks…</p> : plan.error ? <p role="alert" className="text-sm text-danger">Could not load blocks: {plan.error.message}</p> : blocks.length === 0 ? <p className="text-sm text-muted">No planned blocks to reflect on.</p> : blocks.map((block) => <div key={block.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--db-radius)] border border-line p-3">
         <div><p className="font-medium text-ink">{block.label}</p>
           <p className="text-sm text-muted">Planned {block.start} · {formatMinutes(block.duration)}</p>
-          <p className="text-sm text-muted">{block.actual_duration == null ? 'Actual minutes not recorded' : `Actual ${formatMinutes(block.actual_duration)}`} · {block.focus_rating == null ? 'Focus not rated' : `Self-rated focus ${block.focus_rating}/5`} · {completion(block) == null ? 'Completion not recorded' : completion(block) ? 'Completed' : 'Not completed'}</p>
+          <p className="text-sm text-muted">{outcomeFacts(block)}</p>
         </div>
         <Button size="sm" variant="outline" aria-label={`Record outcome for ${block.label}`} disabled={date > todayString()} onClick={() => setSelected(block)}>Record outcome</Button>
       </div>)}

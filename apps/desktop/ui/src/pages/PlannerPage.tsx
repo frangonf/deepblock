@@ -16,7 +16,6 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -46,7 +45,6 @@ import {
 import { PlannerCalendarView } from "@/components/planner/PlannerCalendarView";
 import { PlannerDraftControls } from "@/components/planner/PlannerDraftControls";
 import { PlannerListView } from "@/components/planner/PlannerListView";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -117,7 +115,7 @@ export function PlannerPage() {
   const auditMutation = useMutation({
     mutationFn: auditPlan,
     onSuccess: async () => {
-      toast.success("Reality audit refreshed");
+      toast.success("Activity audit updated");
       await invalidatePlan();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -174,7 +172,7 @@ export function PlannerPage() {
         return null;
       if (submittedDraft.conflict)
         throw new Error(
-          "The saved plan changed. Rebase or discard your retained draft before committing.",
+          "The saved plan changed elsewhere. Your edits are retained. Apply them to the latest plan or discard them before saving.",
         );
 
       const operations = submittedDraft.operations.map<ReplanBatchOperation>(
@@ -323,9 +321,6 @@ export function PlannerPage() {
             onChange={setSelectedDate}
             disabled={isCommittingDraft}
           />
-          {activeRevision ? (
-            <Badge>Active revision {activeRevision.id}</Badge>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -352,7 +347,7 @@ export function PlannerPage() {
               Plan actions
             </summary>
             <div className="absolute right-0 z-20 mt-2 grid w-52 gap-1 rounded-[var(--db-radius)] border border-line bg-surface p-2 shadow-[0_4px_16px_var(--db-shadow)]">
-              {!isToday ? <p className="p-2 text-xs text-muted">These saved-history actions and activity audits are available for today. For future days, edit blocks and save a revised plan.</p> : null}
+              {!isToday ? <p className="p-2 text-xs text-muted">Revise, undo, redo and audit apply to today only. On other days, edit blocks and save a revised plan.</p> : null}
               <Button
                 variant="ghost"
                 size="sm"
@@ -361,7 +356,6 @@ export function PlannerPage() {
                   !isToday || !plan || isCommittingDraft || isDraftDirty
                 }
               >
-                <Sparkles className="h-4 w-4" />
                 Revise
               </Button>
               <Button
@@ -403,7 +397,7 @@ export function PlannerPage() {
                   isDraftDirty
                 }
               >
-                Refresh observed activity
+                Refresh activity audit
               </Button>
             </div>
           </details>

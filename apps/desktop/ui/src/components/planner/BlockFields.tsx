@@ -48,16 +48,17 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
   return { values, update, payload };
 }
 
-export function SelectField({ value, onChange, options, label }: {
+export function SelectField({ value, onChange, options, label, labels }: {
   value: string;
   onChange: (value: string) => void;
   options: string[];
   label: string;
+  labels?: Record<string, string>;
 }) {
   return <label className="grid min-w-0 gap-2 text-sm text-muted">
     <span>{label}</span>
     <Select value={value} onChange={(event) => onChange(event.target.value)}>
-      {options.map((option) => <option key={option} value={option} className="bg-canvas">{option.replace('_', ' ')}</option>)}
+      {options.map((option) => <option key={option} value={option} className="bg-canvas">{labels?.[option] ?? option.replace('_', ' ')}</option>)}
     </Select>
   </label>;
 }

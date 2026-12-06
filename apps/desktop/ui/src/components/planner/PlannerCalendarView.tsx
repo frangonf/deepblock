@@ -19,7 +19,6 @@ import { createDragAndDropPlugin } from "@schedule-x/drag-and-drop";
 import { createEventsServicePlugin } from "@schedule-x/events-service";
 import { ScheduleXCalendar, useCalendarApp } from "@schedule-x/react";
 import { createResizePlugin } from "@schedule-x/resize";
-import { Eye, EyeOff } from "lucide-react";
 import { Temporal } from "temporal-polyfill";
 
 import type {
@@ -260,7 +259,11 @@ function PlannerTimeGridEvent({
         </div>
         <div className="planner-event__metadata">
           <span>{block.type}</span>
-          <span>{calendarEvent.isUnsaved ? "Unsaved" : block.status}</span>
+          {calendarEvent.isUnsaved ? (
+            <span>Unsaved</span>
+          ) : block.status !== "proposed" ? (
+            <span>{block.status}</span>
+          ) : null}
         </div>
         {block.next_action ? (
           <div className="planner-event__next">Next: {block.next_action}</div>
@@ -288,14 +291,9 @@ function RevisionHeader({
           : "border-line bg-surface",
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-semibold text-ink">
-          Revision {revision.id}
-        </span>
-        <Badge className={isActive ? "status-info" : undefined}>
-          {isActive ? "Current plan" : "history"}
-        </Badge>
-      </div>
+      <span className="truncate text-sm font-semibold text-ink">
+        Revision {revision.id}
+      </span>
       <span className="truncate text-xs text-muted">
         {revision.reason ?? "No reason recorded"}
       </span>
@@ -393,7 +391,7 @@ function PlannerInlineEditor({
       aria-label={isNew ? "Draft block" : "Edit block"}
       ref={editorRef}
       data-testid="planner-inline-editor"
-      className="planner-calendar__inline-editor fixed z-40 rounded-[var(--db-radius)] border border-line bg-surface p-4 shadow-2xl shadow-black/40"
+      className="planner-calendar__inline-editor fixed z-40 rounded-[var(--db-radius)] border border-line bg-surface p-4"
       style={position}
     >
       <div className="mb-4 flex items-start justify-between gap-3">
@@ -401,12 +399,9 @@ function PlannerInlineEditor({
           <div className="text-sm font-semibold text-ink">
             {isNew ? "Draft block" : "Edit block"}
           </div>
-          <div className="text-xs text-muted">
-            Apply changes to your draft, then save the revised plan.
-          </div>
         </div>
-        <Badge className={cn("text-xs", labelTone(block.type))}>
-          {block.type}
+        <Badge className={cn("text-xs", labelTone(form.values.type))}>
+          {form.values.type}
         </Badge>
       </div>
       <form
@@ -1197,12 +1192,10 @@ export function PlannerCalendarView({
 
   return (
     <div className="planner-calendar grid gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted">
-          {canEdit
-            ? "Click or drag to plan your day. Edits stay in your draft until saved."
-            : "Earlier intent is preserved in history."}
-        </p>
+      <div className={cn("flex items-center gap-3", canEdit && "justify-between")}>
+        {canEdit ? (
+          <p className="text-xs text-muted">Click or drag on the calendar to add a block.</p>
+        ) : null}
         <Button
           ref={historyTrigger}
           variant="ghost"
@@ -1210,11 +1203,6 @@ export function PlannerCalendarView({
           onClick={() => setShowHistory((current) => !current)}
           disabled={historyRevisions.length === 0}
         >
-          {showHistory ? (
-            <EyeOff className="h-4 w-4" />
-          ) : (
-            <Eye className="h-4 w-4" />
-          )}
           {showHistory ? "Hide history" : "Show history"}
         </Button>
       </div>
@@ -1230,7 +1218,7 @@ export function PlannerCalendarView({
         {showHistory && !narrow && orderedHistoryRevisions.length > 0 ? (
           <aside className="planner-calendar__history-panel order-2 grid gap-4 xl:order-2 xl:sticky xl:top-6 xl:self-start">
             <div className="flex items-center gap-2 px-1 text-sm text-ink">
-              Plan revisions
+              Plan history
             </div>
             {historyContent}
           </aside>
@@ -1259,15 +1247,15 @@ export function PlannerCalendarView({
             </>
           ) : (
             <div className="rounded-[var(--db-radius)] border border-dashed border-line bg-raised p-8 text-sm text-muted">
-              No revision is available for this day yet.
+              No blocks planned for this day.
             </div>
           )}
         </section>
       </div>
       <Dialog open={showHistory && narrow} onOpenChange={setShowHistory}>
         <DialogContent className="planner-history-drawer planner-calendar" onCloseAutoFocus={(event) => { event.preventDefault(); historyTrigger.current?.focus(); }}>
-          <DialogTitle>Plan revisions</DialogTitle>
-          <DialogDescription className="mb-6">Earlier plans remain available as saved revisions.</DialogDescription>
+          <DialogTitle>Plan history</DialogTitle>
+          <DialogDescription className="mb-6">Earlier revisions of this day’s plan.</DialogDescription>
           {historyContent}
         </DialogContent>
       </Dialog>

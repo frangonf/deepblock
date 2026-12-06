@@ -24,10 +24,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { copyModeLabels } from '@/components/planner/shared';
 
 const blockTypes: BlockType[] = ['focus', 'shallow', 'urgent', 'break'];
 const copyModes: RevisionCopyMode[] = ['all', 'from_now', 'empty'];
 const revisionStrategies: ClientConfig['revision_strategy'][] = ['manual', 'timed', 'every_change', 'never'];
+const strategyLabels: Record<ClientConfig['revision_strategy'], string> = {
+  manual: 'Manual',
+  timed: 'Timed',
+  every_change: 'Every change',
+  never: 'Never',
+};
 
 function cliStatusMessage(status: DesktopDistributionStatus | undefined): string {
   if (!status?.supported) {
@@ -100,7 +107,7 @@ export function SettingsPage() {
       if (status.activitywatch.server_reachable) {
         toast.success('ActivityWatch is available');
       } else {
-        toast.success('Bundled ActivityWatch fallback did not replace any existing setup');
+        toast.warning('ActivityWatch is still not reachable. Your existing setup was left unchanged.');
       }
     },
     onError: (error: Error) => toast.error(error.message),
@@ -124,13 +131,13 @@ export function SettingsPage() {
       <Card>
         <CardHeader><CardTitle>About DeepBlock</CardTitle><CardDescription>Local planning with preserved revision history.</CardDescription></CardHeader>
         <CardContent className="text-sm text-muted">
-          {metadataQuery.data ? `Version ${metadataQuery.data.version}` : 'Connecting to backend…'}
+          {metadataQuery.data ? `Version ${metadataQuery.data.version}` : 'Loading…'}
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
           <CardTitle>Planning defaults</CardTitle>
-          <CardDescription>These defaults apply to your plans in both the browser and desktop app.</CardDescription>
+          <CardDescription>Defaults for new blocks and new revisions.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-2 text-sm text-muted">
@@ -142,7 +149,7 @@ export function SettingsPage() {
             >
               {copyModes.map((mode) => (
                 <option key={mode} value={mode} className="bg-canvas">
-                  {mode}
+                  {copyModeLabels[mode]}
                 </option>
               ))}
             </Select>
@@ -156,13 +163,13 @@ export function SettingsPage() {
             >
               {revisionStrategies.map((strategy) => (
                 <option key={strategy} value={strategy} className="bg-canvas">
-                  {strategy}
+                  {strategyLabels[strategy]}
                 </option>
               ))}
             </Select>
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Timed-strategy grace minutes</span>
+            <span>Grace period (minutes)</span>
             <Input
               type="number"
               min={0}
@@ -206,8 +213,7 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle>Time-based block reminders</CardTitle>
           <CardDescription>
-            Optional local notifications from the shared UI. In Tauri they use the native desktop bridge; in the browser
-            they use the Web Notification API when it is available.
+            Show a reminder when a block starts or ends.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -247,9 +253,8 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle>Bundled desktop tools</CardTitle>
           <CardDescription>
-            These controls are specific to the packaged macOS Tauri app. DeepBlock prefers an already installed
-            ActivityWatch instance and only uses the bundled toolchain when you explicitly need it or no system install
-            exists.
+            These controls are available in the macOS desktop app. DeepBlock uses an ActivityWatch install that is
+            already on your machine, and the bundled copy only when there is none.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">

@@ -14,6 +14,8 @@ platform verification, and acceptance through ordinary use are distinct statuses
 
 - [`ui-ux-audit-2026-10-01.md`](ui-ux-audit-2026-10-01.md) — historical interface findings and resolution/validation record; later identity work is documented in [Design System v1](../design-system.md)
 
+- [`ui-smell-review-2026-12-05.md`](ui-smell-review-2026-12-05.md) — open interface review against an LLM UI smell checklist: backend vocabulary in interface copy, badges for perpetual states, naming sprawl and flattened card hierarchy, with file and line references
+
 - [`planning-baseline.md`](planning-baseline.md): dated pre-migration data and performance baseline, reusable regression checks, and revision-specific distribution evidence
 
 Other historical records (removed Python MVP inventory, completed release-planning docs) live in [../archived/](../archived/).

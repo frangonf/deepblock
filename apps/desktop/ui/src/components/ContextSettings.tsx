@@ -218,7 +218,7 @@ export function ContextSettings() {
         </ul>
         {edit && (
           <form
-            className="grid gap-2 rounded border border-line p-3"
+            className="grid gap-2 rounded-[var(--db-radius)] border border-line p-3"
             onSubmit={(e) => {
               e.preventDefault();
               mutation.mutate("edit");
@@ -277,10 +277,6 @@ export function ContextSettings() {
                 </Button>
               )}
             </div>
-            <p className="text-sm text-muted">
-              Identity stays unchanged. Older intent snapshots keep their
-              recorded labels.
-            </p>
           </form>
         )}
       </CardContent>
