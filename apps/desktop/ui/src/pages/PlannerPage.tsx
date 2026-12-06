@@ -172,7 +172,7 @@ export function PlannerPage() {
         return null;
       if (submittedDraft.conflict)
         throw new Error(
-          "The saved plan changed elsewhere. Apply your edits to the latest plan or discard them before saving.",
+          "The saved plan changed elsewhere. Your edits are retained. Apply them to the latest plan or discard them before saving.",
         );
 
       const operations = submittedDraft.operations.map<ReplanBatchOperation>(

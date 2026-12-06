@@ -32,7 +32,7 @@ export function NotesPage() {
         <CardContent className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
           <DayNavigation date={date} onChange={setDate} />
           <div className="flex flex-wrap gap-2 lg:justify-end">
-            <Button variant="outline" onClick={() => ensureMutation.mutate()} disabled={date !== todayString() || ensureMutation.isPending} title={date !== todayString() ? "Creates today’s note file ahead of time. Notes save automatically as you type." : undefined}>
+            <Button variant="outline" onClick={() => ensureMutation.mutate()} disabled={date !== todayString() || ensureMutation.isPending} title={date !== todayString() ? "Available for today only." : undefined}>
               <FolderOpen className="h-4 w-4" />
               Create today’s note
             </Button>

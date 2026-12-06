@@ -94,7 +94,6 @@ export function ReviewPage() {
         <CardContent className="flex flex-wrap items-center gap-6">
           <p className="w-full text-sm text-muted" data-testid="review-coverage">
             {coverageKnown ? `${observed} of ${review.summary.reviewed_blocks} blocks have recorded duration or focus evidence.` : 'Evidence coverage is unavailable.'}
-            {' '}Findings use reported minutes, self-rated focus and computer activity.
           </p>
           <div className="flex flex-col">
             <span className="text-2xl font-semibold text-ink">{review.summary.reviewed_blocks}</span>
