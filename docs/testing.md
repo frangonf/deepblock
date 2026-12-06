@@ -14,9 +14,9 @@ mise run version:check
 - Rust: formatting, clippy with warnings denied, workspace tests/build.
 - Shared UI: ESLint, TypeScript project-reference checking, Vitest, Playwright, Vite build.
 - Node helpers: strict/erasable TypeScript checking, ESLint, Node's native test runner.
-- Shell/workflows: locked ShellCheck/actionlint; strict local offline zizmor audit (no ignored findings).
+- Shell/workflows: locked ShellCheck/actionlint; strict `zizmor --pedantic --no-ignores .github` audit (no ignored findings; runs in CI and locally via `hk.pkl`).
 
-`hk.pkl` checks Node helpers, workflow changes, and product-version agreement in addition to Rust/UI checks. Install hooks with `mise run hooks:install`. Signing warnings for explicitly ad-hoc bundles reflect missing production credentials, not a notarization result.
+`hk.pkl` checks Node helpers, workflow changes (`actionlint` + `actions:audit`), product-version agreement, dependency licenses (`licenses:check`), Markdown formatting, and commit messages in addition to Rust/UI checks. Install hooks with `mise run hooks:install`. Signing warnings for explicitly ad-hoc bundles reflect missing production credentials, not a notarization result.
 
 The PR Rust test job runs pinned `cargo-nextest` across the workspace, followed by
 doc tests. It sets `CARGO_PROFILE_TEST_DEBUG=0` to limit debug-symbol and linker
@@ -33,44 +33,15 @@ CARGO_PROFILE_TEST_DEBUG=0 mise exec -- cargo test --doc --locked --workspace
 
 ## Dependency updates
 
-[Dependabot](../.github/dependabot.yml) opens weekly version-update PRs for the
-Cargo and pnpm workspaces and GitHub Actions. Review and merge them manually.
-For dependency updates, `mise run licenses:check` verifies that Cargo and production UI
-dependencies stay on accepted permissive licenses, and `mise run licenses:bundle`
-generates the distribution inventory and upstream license texts under
-`dist/licenses/` during CI and packaging. Review
-Tauri Rust and JavaScript updates together when they need to land in sync.
+[Dependabot](../.github/dependabot.yml) opens weekly grouped version-update PRs for `cargo` and `pnpm` (`minor`/`patch`) and `github-actions` (all updates) with a 7-day cooldown alongside GitHub's **Grouped security updates**. Review and merge them manually (major updates and Cargo `0.x` bumps still open outside the minor/patch groups). For dependency updates, `mise run licenses:check` verifies that Cargo and production UI dependencies stay on accepted permissive licenses, and `mise run licenses:bundle` generates the distribution inventory and upstream license texts under `dist/licenses/` during CI and packaging. Review Tauri Rust and JavaScript updates together when they need to land in sync.
 
-For the GitHub cutover, remove this repository from the old updater's app
-installation and enable the dependency graph and Dependabot alerts and security
-updates. Keep issues open and align who can open PRs with the README. Require
-approval for workflow runs from all external contributors and leave auto-merge
-off. Once the config lands on `main`, verify that a Dependabot PR opens and runs
-on hosted CI without extra secrets or write permissions. Alerts are not a
-substitute for auditing the lockfile.
+Repository settings keep issues open, keep PR creation aligned with the README, require approval for workflow runs from all external contributors, and enable Dependabot alerts and security updates. Alerts are not a substitute for auditing the lockfile.
 
-Update toolchain pins in `mise.toml` and `mise.lock` manually with
-`mise upgrade --bump --pin --no-global --no-prune`. Also review the workflow's
-mise and nextest pins and update the Debian image digests in `release.yml`
-manually; they aren't Dockerfiles or Dependabot-managed Action refs. Keep
-Debian 12 as the build baseline. Keep third-party Actions SHA-pinned.
-Review changes to the local `.github/actions/setup-apt/action.yml` and its
-scripts with the workflows that use them. See [QA builds](releases.md#what-the-workflow-checks).
+Update toolchain pins in `mise.toml` and `mise.lock` manually with `mise upgrade --bump --pin --no-global --no-prune` (`mise.toml` enforces `lockfile = true` and `minimum_release_age = "1d"`). Also review the workflow's mise and nextest pins and update the Debian image digests in `release.yml` manually; they aren't Dockerfiles or Dependabot-managed Action refs. Keep Debian 12 as the build baseline. Keep third-party Actions SHA-pinned. Review changes to the local `.github/actions/setup-apt/action.yml` and its scripts with the workflows that use them. See [QA builds](releases.md#what-the-workflow-checks).
 
-For manual JavaScript updates, use `pnpm outdated -r` and
-`pnpm update -r --latest --save-exact '!typescript' '!temporal-polyfill'`.
-The workspace enforces a one-day release age, supply-chain trust checks, and
-strict peers. TypeScript stays on 6.0 while typescript-eslint requires `<6.1`;
-Temporal stays on 0.3.2 while Schedule-X requires that exact peer. Revisit those
-holds together with their peer dependencies, especially if an alert affects a
-held package.
+For manual JavaScript updates, use `pnpm outdated -r` and `pnpm update -r --latest --save-exact '!typescript' '!temporal-polyfill'`. The workspace enforces a one-day release age, supply-chain trust checks (`trustPolicy: no-downgrade`), and strict peers. TypeScript stays on 6.0 while typescript-eslint requires `<6.1`; Temporal stays on 0.3.2 while Schedule-X requires that exact peer. Revisit those holds together with their peer dependencies, especially if an alert affects a held package.
 
-Run `pnpm audit --fix=update` before adding overrides. The remaining audited
-`glob`, `minimatch`, and `qs` overrides in `pnpm-workspace.yaml` cover development
-tooling; remove each once upstream resolves patched versions without it. Verify
-with `pnpm audit`, `pnpm install --frozen-lockfile`, and the quality gates above.
-Vitest setup imports `@testing-library/jest-dom/vitest` so runtime matchers and
-their types are registered for Vitest 5.
+Run `pnpm audit -r --fix=update` before adding overrides. The remaining audited `cross-spawn`, `glob`, `minimatch`, and `qs` overrides in `pnpm-workspace.yaml` cover development tooling; remove each once upstream resolves patched versions without it. Verify with `pnpm audit -r`, `pnpm install --frozen-lockfile`, and the quality gates above. Vitest setup imports `@testing-library/jest-dom/vitest` so runtime matchers and their types are registered for Vitest 5.
 
 ## Property testing
 
@@ -225,7 +196,7 @@ pnpm exec playwright test e2e/planner-calendar.spec.ts --browser=webkit --grep "
 
 Playwright starts isolated Rust/Vite services on `8010`/`5173` and runs serially. Existing listeners are refused rather than silently reused. Test fixtures live under ignored `.playwright-data`; each run resets them. The frontend server gets SIGTERM and cleanup time so its supervisor can terminate detached children.
 
-`e2e/lan-proxy.spec.ts` additionally runs the real development helper with independent temporary XDG roots on `8031`/`5193`. It uses an available private interface (loopback fallback on hosts without one), checks the shared app's event socket, same-origin JSON reads/writes, proxied events, Vite HMR connectivity, hostile-origin rejection, planner block creation/saving, and both services stopping. Private-IP HTTP runs assert an insecure browser context with no `crypto.randomUUID`; a unit regression exercises the real `getRandomValues` fallback even on secure loopback test hosts. On multi-interface machines, select `DEEPBLOCK_DEV_BIND` or set `DEEPBLOCK_DEV_LOCAL=1` for a local-only test run. A local browser on a private-IP URL validates proxy behavior, not remote firewall/DNS reachability; separately open the printed URL from your LAN client.
+`e2e/lan-proxy.spec.ts` additionally runs the real development helper with independent temporary XDG roots on `8031`/`5193` (passing `--bypass-lock` when supported by Vite 8.4+ so concurrent dev/test Vite instances on distinct ports coexist cleanly). It uses an available private interface (loopback fallback on hosts without one), checks the shared app's event socket, same-origin JSON reads/writes, proxied events, Vite HMR connectivity, hostile-origin rejection, planner block creation/saving, and both services stopping. Private-IP HTTP runs assert an insecure browser context with no `crypto.randomUUID`; a unit regression exercises the real `getRandomValues` fallback even on secure loopback test hosts. On multi-interface machines, select `DEEPBLOCK_DEV_BIND` or set `DEEPBLOCK_DEV_LOCAL=1` for a local-only test run. A local browser on a private-IP URL validates proxy behavior, not remote firewall/DNS reachability; separately open the printed URL from your LAN client.
 
 `e2e/core-trust.spec.ts` covers autosave/navigation and failed-note recovery, first-plan A and optional revision reasons, equal-start ripple preview/persistence, and historical outcome entry without schedule changes. Vitest additionally covers in-flight note ordering, date isolation, stale reads after acknowledgement, unload warnings after navigation, outcome-field omission, cancelled/overflow scheduling, and legacy empty evidence. Rust discovery/ownership tests use real HTTP listeners and OS file locks; they verify alternate-port reuse, incompatible/unreachable owners, deadlines, and owner-checked cleanup. Desktop unit tests additionally require matching embedded ownership/endpoint and reject exhausted candidate ports. CLI subprocess tests additionally pause a real owner to verify stop works without health, and reject stale PID files pointing at disposable test processes. These do not establish native GUI or signed-package behavior.
 
@@ -292,7 +263,7 @@ docker run --rm --platform linux/amd64 \
   --mount "type=bind,source=$PWD/scripts/debian-smoke.sh,target=/smoke.sh,readonly" \
   --mount "type=bind,source=$PWD/scripts/ci-apt.sh,target=/ci-apt.sh,readonly" \
   --env DEBIAN_FRONTEND=noninteractive \
-  debian:12-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 \
+  debian:12-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3 \
   bash -e -c 'bash /ci-apt.sh configure && exec bash /smoke.sh'
 ```
 
@@ -310,10 +281,10 @@ Keep path filtering at the job level for PRs. Skipping the entire workflow would
 
 Jobs:
 
-- **Workflow lint:** actionlint + locked ShellCheck; zizmor remains local/hook-only.
+- **Workflow lint:** actionlint + locked ShellCheck + strict zizmor audit (`mise run actions:audit` over `.github`).
 - **Rust lint:** fmt and clippy.
 - **Rust tests:** locked workspace and doc tests.
-- **Desktop UI:** helper lint/tests, license and version checks, eslint, typecheck, unit tests, frontend build, and browser tests.
+- **Desktop UI:** `pnpm audit -r`, fail-fast helper lint/tests, license bundle/policy checks, and version checks before Chromium setup, then eslint, typecheck, unit tests, frontend build, and browser tests.
 
 `.github/workflows/release.yml` runs only on manual dispatch. It tests the selected commit, builds macOS ARM64 and Debian amd64 packages, runs native Linux and Debian 12/13 installation checks, and uploads a checksummed `release-candidate` Actions artifact. It does not publish a release. See [QA builds](releases.md).
 
