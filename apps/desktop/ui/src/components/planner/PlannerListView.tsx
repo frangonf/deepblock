@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
+  Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardPenLine,
-  Eye,
-  EyeOff,
   GripVertical,
   PencilLine,
-  Trash2,
-  Check,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 
 import type { Block, BlockStatus, Revision } from "@/lib/api";
@@ -109,12 +109,7 @@ export function PlannerListView({
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                Revision {revision.id}
-                {isActiveRevision ? (
-                  <Badge className="status-info">{canEdit ? "editable" : "read-only"}</Badge>
-                ) : null}
-              </CardTitle>
+              <CardTitle>Revision {revision.id}</CardTitle>
               <CardDescription>
                 {revision.reason ||
                   (revisionIndex === 0 && !isActiveRevision
@@ -122,7 +117,6 @@ export function PlannerListView({
                     : "No reason recorded")}
               </CardDescription>
             </div>
-            <Badge>{revision.blocks.length} blocks</Badge>
           </div>
         </CardHeader>
         <CardContent className="grid gap-3">
@@ -186,7 +180,9 @@ export function PlannerListView({
                             <Badge className={labelTone(block.type)}>
                               {block.type}
                             </Badge>
-                            <Badge>{block.status}</Badge>
+                            {block.status !== "proposed" ? (
+                              <Badge>{block.status}</Badge>
+                            ) : null}
                           </div>
                           <div className="text-sm text-muted">
                             {block.start} · {formatMinutes(block.duration)}
@@ -286,6 +282,7 @@ export function PlannerListView({
                               !canEdit || !isActiveRevision || blockIndex === 0
                             }
                           >
+                            <ChevronUp className="h-3.5 w-3.5" />
                             Up
                           </Button>
                           <Button
@@ -298,6 +295,7 @@ export function PlannerListView({
                               blockIndex === revision.blocks.length - 1
                             }
                           >
+                            <ChevronDown className="h-3.5 w-3.5" />
                             Down
                           </Button>
                           <Button
@@ -357,11 +355,6 @@ export function PlannerListView({
           onClick={() => setShowHistory((current) => !current)}
           disabled={revisions.length <= 1}
         >
-          {showHistory ? (
-            <EyeOff className="h-4 w-4" />
-          ) : (
-            <Eye className="h-4 w-4" />
-          )}
           {showHistory ? "Hide history" : "Show history"}
         </Button>
       </div>

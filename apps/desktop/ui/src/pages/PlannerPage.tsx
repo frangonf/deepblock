@@ -16,7 +16,6 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -46,7 +45,6 @@ import {
 import { PlannerCalendarView } from "@/components/planner/PlannerCalendarView";
 import { PlannerDraftControls } from "@/components/planner/PlannerDraftControls";
 import { PlannerListView } from "@/components/planner/PlannerListView";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -323,9 +321,6 @@ export function PlannerPage() {
             onChange={setSelectedDate}
             disabled={isCommittingDraft}
           />
-          {activeRevision ? (
-            <Badge>Active revision {activeRevision.id}</Badge>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -361,7 +356,6 @@ export function PlannerPage() {
                   !isToday || !plan || isCommittingDraft || isDraftDirty
                 }
               >
-                <Sparkles className="h-4 w-4" />
                 Revise
               </Button>
               <Button

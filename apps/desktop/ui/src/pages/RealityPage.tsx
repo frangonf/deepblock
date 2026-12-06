@@ -2,7 +2,7 @@ import { useSelectedDate } from '@/hooks/use-selected-date';
 import { DayNavigation } from '@/components/day-navigation';
 import { todayString } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, BrainCircuit, RefreshCcw } from 'lucide-react';
+import { RefreshCcw } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { auditPlan } from '@/lib/api';
@@ -73,7 +73,6 @@ export function RealityPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-base">{block.label}</CardTitle>
-                    <BadgeCheck className="h-4 w-4 text-success" />
                   </div>
                   <CardDescription>
                     Planned {block.start} · {formatMinutes(block.duration)} · {formatBlockTypeLabel(block.type)}
@@ -87,7 +86,6 @@ export function RealityPage() {
                     Top app {block.reality!.top_app}
                   </div>
                   <div className="rounded-full border border-line bg-raised px-3 py-1 text-sm text-muted">
-                    <BrainCircuit className="mr-2 inline h-4 w-4" />
                     Active {formatMinutes(Math.round(block.reality!.total_active_seconds / 60))}
                   </div>
                 </div>

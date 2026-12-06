@@ -19,7 +19,6 @@ import { createDragAndDropPlugin } from "@schedule-x/drag-and-drop";
 import { createEventsServicePlugin } from "@schedule-x/events-service";
 import { ScheduleXCalendar, useCalendarApp } from "@schedule-x/react";
 import { createResizePlugin } from "@schedule-x/resize";
-import { Eye, EyeOff } from "lucide-react";
 import { Temporal } from "temporal-polyfill";
 
 import type {
@@ -260,7 +259,11 @@ function PlannerTimeGridEvent({
         </div>
         <div className="planner-event__metadata">
           <span>{block.type}</span>
-          <span>{calendarEvent.isUnsaved ? "Unsaved" : block.status}</span>
+          {calendarEvent.isUnsaved ? (
+            <span>Unsaved</span>
+          ) : block.status !== "proposed" ? (
+            <span>{block.status}</span>
+          ) : null}
         </div>
         {block.next_action ? (
           <div className="planner-event__next">Next: {block.next_action}</div>
@@ -288,14 +291,9 @@ function RevisionHeader({
           : "border-line bg-surface",
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-semibold text-ink">
-          Revision {revision.id}
-        </span>
-        <Badge className={isActive ? "status-info" : undefined}>
-          {isActive ? "Current plan" : "history"}
-        </Badge>
-      </div>
+      <span className="truncate text-sm font-semibold text-ink">
+        Revision {revision.id}
+      </span>
       <span className="truncate text-xs text-muted">
         {revision.reason ?? "No reason recorded"}
       </span>
@@ -1205,11 +1203,6 @@ export function PlannerCalendarView({
           onClick={() => setShowHistory((current) => !current)}
           disabled={historyRevisions.length === 0}
         >
-          {showHistory ? (
-            <EyeOff className="h-4 w-4" />
-          ) : (
-            <Eye className="h-4 w-4" />
-          )}
           {showHistory ? "Hide history" : "Show history"}
         </Button>
       </div>

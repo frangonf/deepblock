@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, CheckCheck, Clock3, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -135,7 +135,6 @@ export function BacklogPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="font-medium text-ink">{item.label}</div>
-                        <div className="mt-1 text-xs text-muted">{item.id}</div>
                       </div>
                       <div className="flex flex-wrap justify-end gap-2">
                         {item.status !== "done" ? (
@@ -158,11 +157,6 @@ export function BacklogPage() {
                             })
                           }
                         >
-                          {item.status === "done" ? (
-                            <Clock3 className="h-3.5 w-3.5" />
-                          ) : (
-                            <CheckCheck className="h-3.5 w-3.5" />
-                          )}
                           {item.status === "done"
                             ? "Reopen"
                             : item.status === "todo"

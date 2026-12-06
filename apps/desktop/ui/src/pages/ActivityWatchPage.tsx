@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useConfig } from '@/hooks/use-config';
 import { Input } from '@/components/ui/input';
 import { useQuery } from '@tanstack/react-query';
-import { Clock3, Globe2, Laptop2, RefreshCcw } from 'lucide-react';
+import { RefreshCcw } from 'lucide-react';
 
 import { getActivityWatchSummary, type ActivityWatchRankedItem } from '@/lib/api';
 import { formatMinutes } from '@/lib/utils';
@@ -159,10 +159,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <Clock3 className="h-4 w-4" />
-              Active today
-            </div>
+            <div className="text-sm text-muted">Active today</div>
             <div className="text-2xl font-semibold text-ink">{formatDurationSeconds(summary.today.active_seconds)}</div>
             <div className="text-xs text-muted">From periods when you were at the computer.</div>
           </CardContent>
@@ -182,10 +179,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
 
         <Card>
           <CardContent className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <Laptop2 className="h-4 w-4" />
-              Current app
-            </div>
+            <div className="text-sm text-muted">Current app</div>
             <div className="text-lg font-semibold text-ink">{summary.current_window?.app ?? 'Unavailable'}</div>
             <div className="line-clamp-2 text-xs text-muted">
               {summary.current_window?.title ?? 'No window data yet.'}
@@ -195,10 +189,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
 
         <Card>
           <CardContent className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <Globe2 className="h-4 w-4" />
-              Current tab
-            </div>
+            <div className="text-sm text-muted">Current tab</div>
             <div className="text-lg font-semibold text-ink">{summary.current_web_tab?.domain ?? 'Unavailable'}</div>
             <div className="line-clamp-2 text-xs text-muted">
               {summary.current_web_tab?.title ?? 'No browser data yet.'}
