@@ -53,10 +53,10 @@ urgency = "normal"
 
 ### `[server]`
 
-| Key    | Default     | Notes                                            |
-| ------ | ----------- | ------------------------------------------------ |
+| Key    | Default     | Notes                                             |
+| ------ | ----------- | ------------------------------------------------- |
 | `host` | `127.0.0.1` | Loopback IP address, such as `127.0.0.1` or `::1` |
-| `port` | `8000`      | Rust server port                                 |
+| `port` | `8000`      | Rust server port                                  |
 
 Non-loopback and wildcard bind addresses are rejected. To reach a backend running on another machine, keep it on loopback there and use an SSH tunnel.
 
