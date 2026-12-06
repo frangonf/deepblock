@@ -107,7 +107,7 @@ export function SettingsPage() {
       if (status.activitywatch.server_reachable) {
         toast.success('ActivityWatch is available');
       } else {
-        toast.success('Bundled ActivityWatch fallback did not replace any existing setup');
+        toast.warning('ActivityWatch is still not reachable. Your existing setup was left unchanged.');
       }
     },
     onError: (error: Error) => toast.error(error.message),
