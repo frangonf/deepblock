@@ -15,7 +15,7 @@ export function MultiDayReview({ date }: { date: string }) {
   const [range, setRange] = useState({ start: first, end: date });
   const query = useQuery({ queryKey: ['plan', 'range-review', range.start, range.end], queryFn: () => getRangeReview(range.start, range.end) });
   const totals = query.data?.totals;
-  return <Card><CardHeader><CardTitle>Multi-day review</CardTitle><CardDescription>One final saved plan per day. Feedback is voluntary; missing entries remain unknown.</CardDescription></CardHeader>
+  return <Card><CardHeader><CardTitle>Multi-day review</CardTitle><CardDescription>Based on the final saved plan of each day. Only outcomes you record are counted.</CardDescription></CardHeader>
     <CardContent className="grid min-w-0 gap-4">
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setRange({ start, end }); }}>
         <label className="grid gap-2 text-sm">Review start<Input aria-label="Review start" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
@@ -33,6 +33,6 @@ export function MultiDayReview({ date }: { date: string }) {
         <summary className="cursor-pointer">{formatPlanDate(day.date)} · {day.revision_id === null ? 'No saved plan' : `Revision ${day.revision_id}`} · {day.totals.planned_minutes} planned · {day.totals.reported_minutes === null ? 'No reported minutes' : `${day.totals.reported_minutes} reported`}</summary>
         <p className="mt-2 text-muted">Minutes coverage: {day.totals.minutes_reported_blocks}/{day.totals.eligible_blocks} blocks. Revision reasons: {day.revision_reasons.join('; ') || 'None recorded'}.</p>
       </details>)}</div>
-      <p className="text-xs text-muted">Cancelled blocks are excluded. Breaks are included. Focus is the mean of recorded block ratings. These summaries do not measure attention or distraction.</p>
+      <p className="text-xs text-muted">Cancelled blocks are excluded and breaks are included. Focus is the average self-rated focus.</p>
     </CardContent></Card>;
 }

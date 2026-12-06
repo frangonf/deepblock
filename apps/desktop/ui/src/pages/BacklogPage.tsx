@@ -21,7 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { todayString } from "@/lib/utils";
+import { plural, todayString } from "@/lib/utils";
 
 const columns: Array<{ status: BacklogStatus; title: string }> = [
   { status: "todo", title: "To do" },
@@ -120,8 +120,7 @@ export function BacklogPage() {
             <CardHeader>
               <CardTitle>{column.title}</CardTitle>
               <CardDescription>
-                {backlog.filter((item) => item.status === column.status).length}{" "}
-                task(s)
+                {plural(backlog.filter((item) => item.status === column.status).length, "task")}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">

@@ -34,6 +34,16 @@ function statusTone(status: string) {
   return 'border-line bg-raised text-muted';
 }
 
+function statusLabel(status: string) {
+  if (status === 'not-afk') {
+    return 'At computer';
+  }
+  if (status === 'afk') {
+    return 'Away';
+  }
+  return status;
+}
+
 function RankedList({
   title,
   description,
@@ -90,11 +100,11 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Today · live snapshot</CardTitle>
-          <CardDescription>This panel only appears when a local ActivityWatch runtime is available.</CardDescription>
+          <CardTitle>ActivityWatch</CardTitle>
+          <CardDescription>ActivityWatch is not running, so there is no activity to show.</CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-muted">
-          DeepBlock hides the explorer and skips ActivityWatch API reads until the ActivityWatch server becomes reachable.
+          Start ActivityWatch and enable it in your configuration. This page then appears in the navigation.
         </CardContent>
       </Card>
     );
@@ -112,8 +122,8 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Today · live snapshot</CardTitle>
-          <CardDescription>The ActivityWatch snapshot could not be loaded right now.</CardDescription>
+          <CardTitle>Today’s activity</CardTitle>
+          <CardDescription>ActivityWatch activity could not be loaded right now.</CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-danger">{summaryQuery.error.message}</CardContent>
       </Card>
@@ -130,14 +140,14 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
     <div className="grid gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Today · live snapshot</CardTitle>
+          <CardTitle>Today’s activity</CardTitle>
           <CardDescription>
-            Local activity snapshot from ActivityWatch on {summary.hostname} running {summary.server_version}.
+            Computer activity recorded by ActivityWatch on {summary.hostname}.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-muted">
-            This page always shows today and your latest local activity, regardless of the plan date selected elsewhere.
+            Always today’s activity, whichever plan date is selected elsewhere.
           </div>
           <Button variant="secondary" onClick={() => void summaryQuery.refetch()} disabled={summaryQuery.isFetching}>
             <RefreshCcw className="h-4 w-4" />
@@ -154,7 +164,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
               Active today
             </div>
             <div className="text-2xl font-semibold text-ink">{formatDurationSeconds(summary.today.active_seconds)}</div>
-            <div className="text-xs text-muted">Derived from not-AFK periods when available.</div>
+            <div className="text-xs text-muted">From periods when you were at the computer.</div>
           </CardContent>
         </Card>
 
@@ -162,10 +172,10 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
           <CardContent className="flex h-full flex-col justify-between gap-2 p-5">
             <div className="text-sm text-muted">Current status</div>
             <div className={`inline-flex w-fit rounded-full border px-3 py-1 text-sm ${statusTone(summary.current_status)}`}>
-              {summary.current_status}
+              {statusLabel(summary.current_status)}
             </div>
             <div className="text-xs text-muted">
-              {summary.current_window ? `Last window at ${timestamp(summary.current_window.timestamp)}` : 'No current window sample yet.'}
+              {summary.current_window ? `Last window at ${timestamp(summary.current_window.timestamp)}` : 'No window recorded yet.'}
             </div>
           </CardContent>
         </Card>
@@ -178,7 +188,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
             </div>
             <div className="text-lg font-semibold text-ink">{summary.current_window?.app ?? 'Unavailable'}</div>
             <div className="line-clamp-2 text-xs text-muted">
-              {summary.current_window?.title ?? 'No active window watcher data is available yet.'}
+              {summary.current_window?.title ?? 'No window data yet.'}
             </div>
           </CardContent>
         </Card>
@@ -191,7 +201,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
             </div>
             <div className="text-lg font-semibold text-ink">{summary.current_web_tab?.domain ?? 'Unavailable'}</div>
             <div className="line-clamp-2 text-xs text-muted">
-              {summary.current_web_tab?.title ?? 'No browser watcher data is available for the current snapshot.'}
+              {summary.current_web_tab?.title ?? 'No browser data yet.'}
             </div>
           </CardContent>
         </Card>
@@ -200,15 +210,15 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
       <div className="grid gap-6 xl:grid-cols-2">
         <RankedList
           title="Top apps today"
-          description="Active window time after AFK filtering when the AFK watcher is present."
+          description="Time in each application, excluding time away from the computer."
           items={summary.today.top_apps}
           emptyLabel="No app activity has been recorded for today yet."
         />
         <RankedList
           title="Top sites today"
-          description="Browser domains from the ActivityWatch web watcher when that bucket exists."
+          description="Time on each site, from the browser watcher."
           items={summary.today.top_domains}
-          emptyLabel="No browser activity bucket was available for the current machine."
+          emptyLabel="The browser watcher is not reporting data on this machine."
         />
       </div>
 
@@ -241,17 +251,15 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Watcher health</CardTitle>
-          <CardDescription>The ActivityWatch buckets DeepBlock is currently reading from this machine.</CardDescription>
+          <CardDescription>The ActivityWatch watchers DeepBlock reads on this machine.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {summary.watchers.map((watcher) => (
             <div key={watcher.bucket_id} className="rounded-[var(--db-radius)] border border-line bg-raised p-4 text-sm">
               <div className="font-medium capitalize text-ink">{watcher.kind} watcher</div>
               <div className="mt-1 text-muted">{watcher.client}</div>
-              <div className="mt-3 text-xs text-muted">{watcher.bucket_id}</div>
               <div className="mt-2 text-xs text-muted">
-                {watcher.event_type}
-                {watcher.last_updated ? ` · last update ${timestamp(watcher.last_updated)}` : ''}
+                {watcher.last_updated ? `Last update ${timestamp(watcher.last_updated)}` : 'No updates yet'}
               </div>
             </div>
           ))}

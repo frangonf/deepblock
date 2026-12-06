@@ -178,13 +178,13 @@ describe('PlannerCalendarView', () => {
       const { onCommitDraft, onDiscardDraft } = renderPlannerCalendarView();
 
       fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
-      expect(screen.getByText('Plan revisions')).toBeInTheDocument();
+      expect(screen.getByText('Plan history')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Hide history' }));
-      expect(screen.queryByText('Plan revisions')).not.toBeInTheDocument();
+      expect(screen.queryByText('Plan history')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
-      expect(screen.getByText('Plan revisions')).toBeInTheDocument();
+      expect(screen.getByText('Plan history')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('planner-discard-draft'));
       fireEvent.click(screen.getByTestId('planner-commit-replan'));

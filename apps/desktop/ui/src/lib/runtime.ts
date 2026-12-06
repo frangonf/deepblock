@@ -90,7 +90,7 @@ export async function resolveBrowserApiBaseUrl(explicitBaseUrl?: string) {
 
 export async function invokeTauriCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauriRuntime()) {
-    throw new Error(`Tauri command '${command}' is only available in the desktop shell.`);
+    throw new Error('This action is only available in the desktop app.');
   }
 
   const { invoke } = await import('@tauri-apps/api/core');

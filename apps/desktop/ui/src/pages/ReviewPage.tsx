@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileCheck2, AlertCircle, AlertTriangle, Info } from 'lucide-react';
 
 import { getPlanReview, type VarianceReport, type VarianceSeverity } from '@/lib/api';
+import { describeVarianceData } from '@/lib/variance';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 function severityIcon(severity: VarianceSeverity) {
@@ -39,9 +40,9 @@ function formatVarianceType(type: string) {
 function renderReportData(report: VarianceReport) {
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      {Object.entries(report.data).map(([key, value]) => (
-        <div key={key} className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
-          {key.replace(/_/g, ' ')}: {String(value)}
+      {describeVarianceData(report).map((fact) => (
+        <div key={fact} className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
+          {fact}
         </div>
       ))}
     </div>
@@ -92,8 +93,8 @@ export function ReviewPage() {
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-6">
           <p className="w-full text-sm text-muted" data-testid="review-coverage">
-            {coverageKnown ? `${observed} of ${review.summary.reviewed_blocks} blocks have recorded duration or focus evidence.` : 'Evidence coverage is unavailable from this server.'}
-            {' '}Findings use self-reported duration/focus and local computer activity. ActivityWatch category mix is not task duration or measured attention quality.
+            {coverageKnown ? `${observed} of ${review.summary.reviewed_blocks} blocks have recorded duration or focus evidence.` : 'Evidence coverage is unavailable.'}
+            {' '}Findings use reported minutes, self-rated focus and computer activity.
           </p>
           <div className="flex flex-col">
             <span className="text-2xl font-semibold text-ink">{review.summary.reviewed_blocks}</span>
@@ -106,7 +107,7 @@ export function ReviewPage() {
             </div>
             <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-warning/10 p-3 px-4">
               <span className="text-xl font-medium text-warning">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.medium}</span>
-              <span className="text-xs text-warning">Med variance</span>
+              <span className="text-xs text-warning">Medium variance</span>
             </div>
             <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-accent/10 p-3 px-4">
               <span className="text-xl font-medium text-accent">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.low}</span>
@@ -126,7 +127,7 @@ export function ReviewPage() {
               <FileCheck2 className="h-10 w-10 text-muted" />
               <div>
                 <div className="text-base font-medium text-muted">{noEvidence ? 'No recorded evidence yet' : !coverageKnown ? 'Evidence coverage unavailable' : partial ? 'Review is incomplete' : 'No discrepancies reported'}</div>
-                <div className="text-sm">{noEvidence ? 'Record a duration or focus rating, or run today’s activity audit to start your review.' : !coverageKnown ? 'This server does not report evidence coverage, so an empty findings list cannot establish whether the day was reviewed.' : partial ? 'No discrepancies were reported for the available evidence. Blocks without evidence remain unassessed.' : 'Available evidence is within the review thresholds. This does not confirm that every block went as planned.'}</div>
+                <div className="text-sm">{noEvidence ? 'Record a duration or focus rating, or run today’s activity audit to start your review.' : !coverageKnown ? 'Evidence coverage is unavailable, so an empty findings list cannot show whether the day was reviewed.' : partial ? 'No discrepancies were reported for the available evidence. Blocks without evidence remain unassessed.' : 'Available evidence is within the review thresholds. This does not confirm that every block went as planned.'}</div>
               </div>
             </CardContent>
           </Card>

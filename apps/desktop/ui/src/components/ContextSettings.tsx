@@ -277,10 +277,6 @@ export function ContextSettings() {
                 </Button>
               )}
             </div>
-            <p className="text-sm text-muted">
-              Identity stays unchanged. Older intent snapshots keep their
-              recorded labels.
-            </p>
           </form>
         )}
       </CardContent>

@@ -31,7 +31,7 @@ export function ensureDataset(baseUrl: string): Promise<string> {
         unavailable: boolean;
       };
       if (status.unavailable)
-        throw new Error("Storage recovery required. Restart the backend.");
+        throw new Error("DeepBlock’s data needs recovery. Restart DeepBlock, then reload this page.");
       generation = status.generation;
       return generation;
     })
@@ -46,7 +46,7 @@ export async function checkDataset(baseUrl: string) {
   const response = await fetch(`${baseUrl}/storage/status`, {
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Could not check dataset identity.");
+  if (!response.ok) throw new Error("Could not confirm the dataset is unchanged. Try again.");
   const status = (await response.json()) as { generation: string };
   if (status.generation !== expected) retireDataset();
 }

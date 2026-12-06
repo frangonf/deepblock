@@ -144,7 +144,7 @@ describe('ReviewPage', () => {
       summary: { reviewed_blocks: 5, total_reports: 0, high: 0, medium: 0, low: 0 }, reports: [] });
     renderPage();
     expect(await screen.findByText('Evidence coverage unavailable')).toBeInTheDocument();
-    expect(screen.getByText(/cannot establish whether the day was reviewed/)).toBeInTheDocument();
+    expect(screen.getByText(/cannot show whether the day was reviewed/)).toBeInTheDocument();
   });
 
   it.each([
@@ -209,13 +209,13 @@ describe('ReviewPage', () => {
     expect(screen.getByText('Deep Work Session')).toBeInTheDocument();
     expect(screen.getByText('Duration Mismatch')).toBeInTheDocument();
     expect(screen.getByText('Try breaking this down into smaller chunks.')).toBeInTheDocument();
-    expect(screen.getByText('planned duration: 60')).toBeInTheDocument();
-    expect(screen.getByText('observed duration: 120')).toBeInTheDocument();
+    expect(screen.getByText('Planned 1h')).toBeInTheDocument();
+    expect(screen.getByText('Actual 2h')).toBeInTheDocument();
 
     // Check second report
     expect(screen.getByText('Quick sync')).toBeInTheDocument();
     expect(screen.getByText('Overrun')).toBeInTheDocument();
     expect(screen.getByText('Check if this meeting is actually needed.')).toBeInTheDocument();
-    expect(screen.getByText('overrun minutes: 15')).toBeInTheDocument();
+    expect(screen.getByText('Overran by 15 min')).toBeInTheDocument();
   });
 });

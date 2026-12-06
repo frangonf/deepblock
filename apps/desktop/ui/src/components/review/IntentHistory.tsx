@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getIntentHistory } from "@/lib/api";
+import { formatMinutes, formatPlanDate, plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,8 +19,7 @@ export function IntentHistory({ date }: { date: string }) {
       <CardHeader>
         <CardTitle>Intent history</CardTitle>
         <CardDescription>
-          Saved intentions for {date}. Historical labels and schedules remain as
-          recorded.
+          Each time the plan or its project and goal assignments were saved on {formatPlanDate(date)}.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -31,27 +31,34 @@ export function IntentHistory({ date }: { date: string }) {
           </p>
         )}
         {query.data?.length === 0 && (
-          <p>No saved intent snapshots for this day.</p>
+          <p>Nothing saved for this day yet.</p>
         )}
         {query.data?.map((snapshot) => (
           <details key={snapshot.version}>
             <summary className="cursor-pointer text-sm">
-              {snapshot.recorded_at} · Revision {snapshot.revision_id} ·{" "}
-              {snapshot.blocks.length} blocks
+              {snapshot.recorded_at} · Revision {snapshot.revision_id} · {plural(snapshot.blocks.length, "block")}
             </summary>
             <ul className="mt-2 grid gap-2 text-sm">
-              {snapshot.blocks.map((block) => (
-                <li key={block.block_id}>
-                  {block.start} · {block.duration} min · {block.label} ·{" "}
-                  {block.status}
-                  <br />
-                  {block.project
-                    ? `${block.project.name} · ${block.project.ownership}`
-                    : "Unassigned project"}{" "}
-                  · {block.goal?.label ?? "Unassigned goal"}
-                  {block.next_action && <p>Next action: {block.next_action}</p>}
-                </li>
-              ))}
+              {snapshot.blocks.map((block) => {
+                const association = [
+                  block.project && `${block.project.name} · ${block.project.ownership}`,
+                  block.goal?.label,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <li key={block.block_id}>
+                    {block.start} · {formatMinutes(block.duration)} · {block.label} · {block.status}
+                    {association && (
+                      <>
+                        <br />
+                        {association}
+                      </>
+                    )}
+                    {block.next_action && <p>Next action: {block.next_action}</p>}
+                  </li>
+                );
+              })}
             </ul>
           </details>
         ))}

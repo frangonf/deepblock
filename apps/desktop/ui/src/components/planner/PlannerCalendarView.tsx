@@ -401,9 +401,6 @@ function PlannerInlineEditor({
           <div className="text-sm font-semibold text-ink">
             {isNew ? "Draft block" : "Edit block"}
           </div>
-          <div className="text-xs text-muted">
-            Apply changes to your draft, then save the revised plan.
-          </div>
         </div>
         <Badge className={cn("text-xs", labelTone(block.type))}>
           {block.type}
@@ -1197,12 +1194,10 @@ export function PlannerCalendarView({
 
   return (
     <div className="planner-calendar grid gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted">
-          {canEdit
-            ? "Click or drag to plan your day. Edits stay in your draft until saved."
-            : "Earlier intent is preserved in history."}
-        </p>
+      <div className={cn("flex items-center gap-3", canEdit && "justify-between")}>
+        {canEdit ? (
+          <p className="text-xs text-muted">Click or drag on the calendar to add a block.</p>
+        ) : null}
         <Button
           ref={historyTrigger}
           variant="ghost"
@@ -1230,7 +1225,7 @@ export function PlannerCalendarView({
         {showHistory && !narrow && orderedHistoryRevisions.length > 0 ? (
           <aside className="planner-calendar__history-panel order-2 grid gap-4 xl:order-2 xl:sticky xl:top-6 xl:self-start">
             <div className="flex items-center gap-2 px-1 text-sm text-ink">
-              Plan revisions
+              Plan history
             </div>
             {historyContent}
           </aside>
@@ -1259,15 +1254,15 @@ export function PlannerCalendarView({
             </>
           ) : (
             <div className="rounded-[var(--db-radius)] border border-dashed border-line bg-raised p-8 text-sm text-muted">
-              No revision is available for this day yet.
+              No blocks planned for this day.
             </div>
           )}
         </section>
       </div>
       <Dialog open={showHistory && narrow} onOpenChange={setShowHistory}>
         <DialogContent className="planner-history-drawer planner-calendar" onCloseAutoFocus={(event) => { event.preventDefault(); historyTrigger.current?.focus(); }}>
-          <DialogTitle>Plan revisions</DialogTitle>
-          <DialogDescription className="mb-6">Earlier plans remain available as saved revisions.</DialogDescription>
+          <DialogTitle>Plan history</DialogTitle>
+          <DialogDescription className="mb-6">Earlier revisions of this day’s plan.</DialogDescription>
           {historyContent}
         </DialogContent>
       </Dialog>
