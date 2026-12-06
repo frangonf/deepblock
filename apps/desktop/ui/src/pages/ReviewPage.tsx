@@ -18,7 +18,7 @@ function severityIcon(severity: VarianceSeverity) {
     case 'medium':
       return <AlertTriangle className="h-5 w-5 text-warning" />;
     case 'low':
-      return <Info className="h-5 w-5 text-accent" />;
+      return <Info className="h-5 w-5 text-info" />;
   }
 }
 
@@ -108,9 +108,9 @@ export function ReviewPage() {
               <span className="text-xl font-medium text-warning">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.medium}</span>
               <span className="text-xs text-warning">Medium variance</span>
             </div>
-            <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-accent/10 p-3 px-4">
-              <span className="text-xl font-medium text-accent">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.low}</span>
-              <span className="text-xs text-accent">Low variance</span>
+            <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-info/10 p-3 px-4">
+              <span className="text-xl font-medium text-info">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.low}</span>
+              <span className="text-xs text-info">Low variance</span>
             </div>
           </div>
         </CardContent>
@@ -143,8 +143,8 @@ export function ReviewPage() {
                       {report.variance_type === 'focus_mismatch' && report.data.focus_source === 'activitywatch' ? 'Activity category mix' : formatVarianceType(report.variance_type)}
                     </CardDescription>
                   </div>
-                  <div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-wider ${severityTone(report.severity)}`}>
-                    {report.severity}
+                  <div className={`rounded-full border px-3 py-1 text-xs ${severityTone(report.severity)}`}>
+                    {formatVarianceType(report.severity)}
                   </div>
                 </div>
 

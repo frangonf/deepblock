@@ -29,7 +29,7 @@ export function MultiDayReview({ date }: { date: string }) {
         <p>{totals.minutes_reported_blocks} of {totals.eligible_blocks} blocks have reported minutes; {totals.focus_rated_blocks} have a self-rated focus score.</p>
         <p>Self-rated focus: {totals.focus_mean === null ? 'Not reported' : `${totals.focus_mean.toFixed(1)} / 5`} · Completion reported for {totals.completion_reported_blocks} blocks ({totals.completed_blocks} completed).</p>
       </div>}
-      <div className="grid gap-2">{query.data?.days.map((day) => <details key={day.date} className="rounded-lg border border-line p-3 text-sm">
+      <div className="grid gap-2">{query.data?.days.map((day) => <details key={day.date} className="rounded-[var(--db-radius)] border border-line p-3 text-sm">
         <summary className="cursor-pointer">{formatPlanDate(day.date)} · {day.revision_id === null ? 'No saved plan' : `Revision ${day.revision_id}`} · {day.totals.planned_minutes} planned · {day.totals.reported_minutes === null ? 'No reported minutes' : `${day.totals.reported_minutes} reported`}</summary>
         <p className="mt-2 text-muted">Minutes coverage: {day.totals.minutes_reported_blocks}/{day.totals.eligible_blocks} blocks. Revision reasons: {day.revision_reasons.join('; ') || 'None recorded'}.</p>
       </details>)}</div>

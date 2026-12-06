@@ -9,7 +9,7 @@ export function PlannerContext({ blocks, onUpdate, disabled }: { blocks: Block[]
   const [selected, setSelected] = useState('');
   const [open, setOpen] = useState(false);
   const block = blocks.find((b) => b.id === selected) ?? blocks[0];
-  return <details className="rounded-xl border border-line p-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <details className="rounded-[var(--db-radius)] border border-line p-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-medium">Project and goal associations</summary>
     <p className="my-3 text-sm text-muted">Optionally associate a block with a project and a goal. Changes are saved with Save revised plan. <Link to="/settings">Manage projects and goals</Link>.</p>
     {catalog.isError && <p role="alert">Projects and goals could not be loaded. Your plan remains editable.</p>}
