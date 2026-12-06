@@ -102,7 +102,7 @@ export function PlannerListView({
     return (
       <Card
         key={revision.id}
-        className={isActiveRevision ? "border-sky-400/40" : undefined}
+        className={isActiveRevision ? "border-accent/40" : undefined}
         data-testid="revision-column"
         data-revision-id={revision.id}
       >
@@ -364,12 +364,10 @@ export function PlannerListView({
           : null}
 
         {showHistory && historyRevisions.length > 0 ? (
-          <div className="grid gap-6 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="grid gap-6">
             <div className="flex items-center gap-4 py-2 opacity-50">
               <div className="h-px flex-1 bg-line" />
-              <span className="text-xs uppercase tracking-widest text-ink">
-                Past intent
-              </span>
+              <span className="text-sm text-ink">Plan history</span>
               <div className="h-px flex-1 bg-line" />
             </div>
             {historyRevisions.map((revision, index) =>

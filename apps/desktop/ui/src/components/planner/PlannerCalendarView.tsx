@@ -391,7 +391,7 @@ function PlannerInlineEditor({
       aria-label={isNew ? "Draft block" : "Edit block"}
       ref={editorRef}
       data-testid="planner-inline-editor"
-      className="planner-calendar__inline-editor fixed z-40 rounded-[var(--db-radius)] border border-line bg-surface p-4 shadow-2xl shadow-black/40"
+      className="planner-calendar__inline-editor fixed z-40 rounded-[var(--db-radius)] border border-line bg-surface p-4"
       style={position}
     >
       <div className="mb-4 flex items-start justify-between gap-3">
