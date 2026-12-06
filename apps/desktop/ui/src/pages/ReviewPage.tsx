@@ -5,7 +5,7 @@ import { formatPlanDate } from '@/lib/utils';
 import { DayNavigation } from '@/components/day-navigation';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { useQuery } from '@tanstack/react-query';
-import { FileCheck2, AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Info } from 'lucide-react';
 
 import { getPlanReview, type VarianceReport, type VarianceSeverity } from '@/lib/api';
 import { describeVarianceData } from '@/lib/variance';
@@ -124,7 +124,6 @@ export function ReviewPage() {
         {review.reports.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center text-muted">
-              <FileCheck2 className="h-10 w-10 text-muted" />
               <div>
                 <div className="text-base font-medium text-muted">{noEvidence ? 'No recorded evidence yet' : !coverageKnown ? 'Evidence coverage unavailable' : partial ? 'Review is incomplete' : 'No discrepancies reported'}</div>
                 <div className="text-sm">{noEvidence ? 'Record a duration or focus rating, or run today’s activity audit to start your review.' : !coverageKnown ? 'Evidence coverage is unavailable, so an empty findings list cannot show whether the day was reviewed.' : partial ? 'No discrepancies were reported for the available evidence. Blocks without evidence remain unassessed.' : 'Available evidence is within the review thresholds. This does not confirm that every block went as planned.'}</div>

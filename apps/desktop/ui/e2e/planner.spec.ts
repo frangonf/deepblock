@@ -4,12 +4,13 @@ test('planner supports add, artifact, and revise flows', async ({ page }) => {
   const suffix = Date.now().toString().slice(-6);
   const blockLabel = `Deep Work ${suffix}`;
   const artifact = `https://example.com/${suffix}`;
-  const activeRevisionBadge = page.getByText(/Active revision /);
+  const activeRevisionId = () =>
+    page.getByTestId('revision-column').first().getAttribute('data-revision-id');
 
   await page.goto('/planner');
   await page.getByTestId('planner-view-list').click();
 
-  const initialActiveRevision = await activeRevisionBadge.textContent();
+  const initialActiveRevision = await activeRevisionId();
 
   await page.getByRole('button', { name: 'Add block' }).click();
   await page.getByLabel('Label').fill(blockLabel);
@@ -32,7 +33,7 @@ test('planner supports add, artifact, and revise flows', async ({ page }) => {
   await page.getByRole('button', { name: 'Create revision' }).click();
 
   await expect
-    .poll(async () => await activeRevisionBadge.textContent())
+    .poll(async () => await activeRevisionId())
     .not.toBe(initialActiveRevision);
 
   await page.getByRole('button', { name: 'Show history' }).click();
