@@ -64,7 +64,7 @@ function routeTitle(pathname: string) {
     case '/compare':
       return 'Compare revisions';
     case '/reality':
-      return 'Observed activity';
+      return 'Reality';
     case '/review':
       return 'Day review';
     case '/activitywatch':
@@ -165,7 +165,7 @@ function DatasetApp() {
           }
           if (hasConnectedOnce && !disconnectToastShown) {
             disconnectToastShown = true;
-            toast.warning('Realtime sync disconnected. The app will continue with manual refreshes.');
+            toast.warning('Live updates paused. Reload the page if the data looks stale.');
           }
           scheduleReconnect();
         };
@@ -211,7 +211,7 @@ function DatasetApp() {
           className="ml-auto"
           onClick={() => modeMutation.mutate(nextMode)}
           disabled={modeMutation.isPending || modeQuery.isLoading}
-          title="Focus: work on your plan. Reflect: review your day. This shared marker does not change reminders or block editing."
+          title="Focus while you work on your plan. Reflect while you review it."
           aria-label={`Current intent: ${currentMode}. Switch to ${nextMode}`}
         >
           Intent: {currentMode}

@@ -11,6 +11,7 @@ import {
   type StorageCounts,
 } from "@/lib/api";
 import { draftNamespace, pendingDrafts, hasDirtyForms } from "@/lib/dataset";
+import { plural } from "@/lib/utils";
 import { invokeTauriCommand, isTauriRuntime } from "@/lib/runtime";
 import {
   Card,
@@ -28,7 +29,15 @@ import {
 } from "@/components/ui/dialog";
 
 function countDescription(value: StorageCounts) {
-  return `${value.days} days, ${value.revisions} revisions, ${value.intent_snapshots} intent snapshots, ${value.backlog_items} backlog items, ${value.projects} projects, ${value.goals} goals and ${value.notes} notes`;
+  return [
+    plural(value.days, 'day'),
+    plural(value.revisions, 'revision'),
+    plural(value.intent_snapshots, 'intent snapshot'),
+    plural(value.backlog_items, 'backlog item'),
+    plural(value.projects, 'project'),
+    plural(value.goals, 'goal'),
+    `and ${plural(value.notes, 'note')}`,
+  ].join(', ');
 }
 export function DataSettings() {
   const client = useQueryClient();

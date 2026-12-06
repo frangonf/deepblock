@@ -53,7 +53,7 @@ it('keeps legacy empty ActivityWatch logs unassessed rather than showing zero fo
   const block = { id: 'offline', label: 'Offline work', start: '09:00', duration: 60, status: 'proposed', type: 'focus', reality: { total_active_seconds: 0, focus_score: 0, top_app: 'Unknown', category_breakdown: {} } } as api.Block;
   vi.mocked(api.getPlan).mockResolvedValue({ ...plan, revisions: [{ ...plan.revisions[0], blocks: [block] }] });
   page(<RealityPage />);
-  expect(await screen.findByText('0 of 1 block(s) audited')).toBeInTheDocument();
+  expect(await screen.findByText('0 of 1 block audited')).toBeInTheDocument();
   expect(screen.queryByText(/Focus score 0/)).not.toBeInTheDocument();
 });
 it('retains block fields across parent renders and submits their draft values', async () => {
@@ -76,11 +76,11 @@ it('retains block fields across parent renders and submits their draft values', 
   expect(close).toHaveBeenCalledWith(false);
 });
 it('explains form limits before submission', () => { page(<BlockDialog open block={null} onOpenChange={vi.fn()} onSubmit={vi.fn()} />); expect(screen.getByLabelText('Label')).toBeRequired(); expect(screen.getByText('15–480 minutes; must finish before midnight.')).toBeInTheDocument(); expect(screen.getByText('Optional · 1 (low) to 5 (high).')).toBeInTheDocument(); });
-it('labels ActivityWatch as live and keeps event details collapsed', async () => {
+it('labels ActivityWatch as today’s activity and keeps event details collapsed', async () => {
   const { ActivityWatchPage } = await import('./ActivityWatchPage');
   vi.mocked(api.getActivityWatchSummary).mockResolvedValue({ device_id: 'test-device', hostname: 'local', server_version: 'test', current_status: 'not-afk', current_window: null, current_web_tab: null, watchers: [], today: { active_seconds: 0, top_apps: [], top_domains: [], recent_windows: [{ timestamp: '2026-10-01T12:00:00', duration_seconds: 60, app: 'Editor', title: 'Example', url: null, domain: null, status: null }] } });
   page(<ActivityWatchPage available />);
-  expect(await screen.findByText('Today · live snapshot')).toBeInTheDocument();
+  expect(await screen.findByText('Today’s activity')).toBeInTheDocument();
   const disclosure = screen.getByText('Recent active windows (1)').closest('details');
   expect(disclosure).not.toHaveAttribute('open');
   fireEvent.click(screen.getByText('Recent active windows (1)'));

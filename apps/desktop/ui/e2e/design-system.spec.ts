@@ -210,7 +210,7 @@ test('narrow history opens a modal and returns keyboard focus', async ({ page, r
   await page.goto('/planner');
   const trigger = page.getByRole('button', { name: 'Show history' });
   await trigger.click();
-  const drawer = page.getByRole('dialog', { name: 'Plan revisions' });
+  const drawer = page.getByRole('dialog', { name: 'Plan history' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText(firstIntent)).toBeVisible();
   await page.keyboard.press('Escape');

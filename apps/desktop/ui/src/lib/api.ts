@@ -310,7 +310,7 @@ export async function getDesktopDistributionStatus(): Promise<DesktopDistributio
 
 export async function installBundledDesktopCli(): Promise<DesktopDistributionStatus> {
   if (!isTauriRuntime()) {
-    throw new Error('Bundled desktop tools are only available in the Tauri desktop app.');
+    throw new Error('Bundled desktop tools are only available in the desktop app.');
   }
 
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_install_bundled_cli');
@@ -318,7 +318,7 @@ export async function installBundledDesktopCli(): Promise<DesktopDistributionSta
 
 export async function launchBundledActivityWatch(): Promise<DesktopDistributionStatus> {
   if (!isTauriRuntime()) {
-    throw new Error('Bundled ActivityWatch controls are only available in the Tauri desktop app.');
+    throw new Error('Bundled ActivityWatch controls are only available in the desktop app.');
   }
 
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_launch_bundled_activitywatch');

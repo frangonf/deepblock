@@ -5,6 +5,11 @@ import { formatTime, parseTime } from '@/lib/utils';
 export const typeOptions: BlockType[] = ['focus', 'shallow', 'urgent', 'break'];
 export const statusOptions: BlockStatus[] = ['proposed', 'confirmed', 'cancelled', 'done'];
 export const copyModeOptions: RevisionCopyMode[] = ['all', 'from_now', 'empty'];
+export const copyModeLabels: Record<RevisionCopyMode, string> = {
+  all: 'All blocks',
+  from_now: 'Blocks from now on',
+  empty: 'No blocks',
+};
 
 export function labelTone(type: BlockType) {
   return `block-type block-type--${type}`;

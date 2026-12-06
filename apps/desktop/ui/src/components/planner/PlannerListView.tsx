@@ -140,7 +140,7 @@ export function PlannerListView({
                 void handleBlockDrop(revision, 0);
               }}
             >
-              No blocks scheduled in this revision.
+              No blocks planned.
             </div>
           ) : (
             <>

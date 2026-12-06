@@ -17,7 +17,7 @@ export function NotesPage() {
   const noteQuery = useQuery({ queryKey: ['notes', date], queryFn: () => getNote(date) });
   const ensureMutation = useMutation({
     mutationFn: ensureNote,
-    onSuccess: (response) => toast.success(`Note ready at ${response.path}`),
+    onSuccess: () => toast.success("Today’s note created"),
     onError: (error: Error) => toast.error(error.message),
   });
   const autosave = useNoteAutosave(date, noteQuery.error ? undefined : noteQuery.data?.content);
@@ -27,14 +27,14 @@ export function NotesPage() {
       <Card>
         <CardHeader>
           <CardTitle>Daily note</CardTitle>
-          <CardDescription>Keep a daily note alongside your plan. Edits save automatically.</CardDescription>
+          <CardDescription>Keep a daily note alongside your plan.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
           <DayNavigation date={date} onChange={setDate} />
           <div className="flex flex-wrap gap-2 lg:justify-end">
-            <Button variant="outline" onClick={() => ensureMutation.mutate()} disabled={date !== todayString() || ensureMutation.isPending} title={date !== todayString() ? "This creates today’s note file; editing automatically saves the selected day’s note" : undefined}>
+            <Button variant="outline" onClick={() => ensureMutation.mutate()} disabled={date !== todayString() || ensureMutation.isPending} title={date !== todayString() ? "Creates today’s note file ahead of time. Notes save automatically as you type." : undefined}>
               <FolderOpen className="h-4 w-4" />
-              Create today’s note file
+              Create today’s note
             </Button>
             {autosave.error ? <Button onClick={autosave.retry}>Retry save</Button> : null}
           </div>
@@ -44,7 +44,7 @@ export function NotesPage() {
       <Card>
         <CardHeader>
           <CardTitle>Markdown editor</CardTitle>
-          <CardDescription>Use this as the daily narrative layer behind revisions, focus shifts, and audit findings.</CardDescription>
+          <CardDescription>Markdown. Edits save automatically after a brief pause.</CardDescription>
         </CardHeader>
         <CardContent>
           <Textarea
