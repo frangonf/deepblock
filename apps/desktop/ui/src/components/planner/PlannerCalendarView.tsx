@@ -400,8 +400,8 @@ function PlannerInlineEditor({
             {isNew ? "Draft block" : "Edit block"}
           </div>
         </div>
-        <Badge className={cn("text-xs", labelTone(block.type))}>
-          {block.type}
+        <Badge className={cn("text-xs", labelTone(form.values.type))}>
+          {form.values.type}
         </Badge>
       </div>
       <form
