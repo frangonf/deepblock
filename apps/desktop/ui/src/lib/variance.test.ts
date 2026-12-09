@@ -17,12 +17,16 @@ describe('variance report facts', () => {
     expect(describeVarianceData(report({ planned_duration: 45, observed_duration: 45, variance_minutes: 0 }))).toEqual(['Planned 45 min', 'Actual 45 min']);
   });
   it('distinguishes self-rated focus from category match', () => {
-    expect(describeVarianceData(report({ focus_score: 40, focus_threshold: 60, focus_source: 'focus_rating' }))).toEqual(['Self-rated focus 2/5']);
+    expect(describeVarianceData(report({ focus_score: 40, focus_threshold: 60, focus_source: 'focus_rating', focus_rating: 2 }))).toEqual(['Self-rated focus 2/5']);
+    expect(describeVarianceData(report({ focus_score: 40, focus_threshold: 60, focus_source: 'focus_rating' }))).toEqual([]);
     expect(describeVarianceData(report({ focus_score: 40, focus_threshold: 60, focus_source: 'activitywatch' }))).toEqual(['Category match 40%']);
   });
   it('describes an overrun without raw keys or block identifiers', () => {
     expect(describeVarianceData(report({ next_block_id: 'abc123', next_block_label: 'Sync', overrun_minutes: 15, assumed_start: '09:00', duration_source: 'actual_duration' })))
       .toEqual(['Overran by 15 min', 'Reached into Sync', 'Assuming a 09:00 start', 'From reported minutes']);
+  });
+  it('omits an unrecognised duration source instead of showing its raw key', () => {
+    expect(describeVarianceData(report({ overrun_minutes: 10, duration_source: 'some_new_source' }))).toEqual(['Overran by 10 min']);
   });
   it('returns nothing when no fact is recognised', () => {
     expect(describeVarianceData(report({ something_else: 1 }))).toEqual([]);

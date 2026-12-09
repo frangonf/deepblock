@@ -3,7 +3,6 @@ import { formatMinutes } from '@/lib/utils';
 
 const durationSources: Record<string, string> = {
   actual_duration: 'reported minutes',
-  activitywatch: 'computer activity',
 };
 
 /** Facts from a variance report's data, in reading order and without raw keys or identifiers. */
@@ -22,9 +21,11 @@ export function describeVarianceData(report: VarianceReport): string[] {
   }
 
   const score = number('focus_score');
-  if (score !== null) {
-    // A self-rated focus of 1–5 is reported as a percentage (rating × 20).
-    facts.push(text('focus_source') === 'focus_rating' ? `Self-rated focus ${score / 20}/5` : `Category match ${score}%`);
+  const rating = number('focus_rating');
+  if (text('focus_source') === 'focus_rating') {
+    if (rating !== null) facts.push(`Self-rated focus ${rating}/5`);
+  } else if (score !== null) {
+    facts.push(`Category match ${score}%`);
   }
 
   const overrun = number('overrun_minutes');
@@ -35,6 +36,7 @@ export function describeVarianceData(report: VarianceReport): string[] {
   if (assumedStart) facts.push(`Assuming a ${assumedStart} start`);
 
   const source = text('duration_source');
-  if (source) facts.push(`From ${durationSources[source] ?? source}`);
+  const sourceLabel = source ? durationSources[source] : undefined;
+  if (sourceLabel) facts.push(`From ${sourceLabel}`);
   return facts;
 }

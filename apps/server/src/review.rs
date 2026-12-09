@@ -143,6 +143,11 @@ fn build_focus_mismatch_report(block: &Block) -> Option<VarianceReport> {
         json!(FOCUS_SCORE_WARNING_PERCENT),
     );
     data.insert("focus_source".to_string(), json!(source));
+    if source == "focus_rating"
+        && let Some(focus_rating) = block.focus_rating
+    {
+        data.insert("focus_rating".to_string(), json!(focus_rating));
+    }
 
     Some(VarianceReport {
         block_id: block.id.clone(),
@@ -274,6 +279,7 @@ mod tests {
             .expect("a rating of 1 is below the warning threshold");
         assert_eq!(focus_mismatch.severity, VarianceSeverity::High);
         assert_eq!(focus_mismatch.data["focus_source"], json!("focus_rating"));
+        assert_eq!(focus_mismatch.data["focus_rating"], json!(1));
         assert!(
             focus_mismatch.suggestion.contains("Shrink the block"),
             "rating-sourced advice: {}",
@@ -295,6 +301,7 @@ mod tests {
             .find(|report| report.variance_type == VarianceType::FocusMismatch)
             .expect("an activity focus score below the threshold reports");
         assert_eq!(focus_mismatch.data["focus_source"], json!("activitywatch"));
+        assert!(!focus_mismatch.data.contains_key("focus_rating"));
         assert!(
             focus_mismatch.suggestion.contains("Computer activity"),
             "activity-sourced advice: {}",
