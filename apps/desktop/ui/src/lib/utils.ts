@@ -65,6 +65,11 @@ export function formatPlanDate(value: string) {
   return new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** Title-cases a snake_case identifier, e.g. `duration_mismatch` → `Duration Mismatch`. */
+export function titleCase(value: string) {
+  return value.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
 }

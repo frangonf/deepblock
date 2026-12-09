@@ -107,7 +107,7 @@ export function SettingsPage() {
       if (status.activitywatch.server_reachable) {
         toast.success('ActivityWatch is available');
       } else {
-        toast.warning('ActivityWatch is still not reachable. Your existing setup was left unchanged.');
+        toast.warning('ActivityWatch is not reachable yet. If it is starting, check again in a moment.');
       }
     },
     onError: (error: Error) => toast.error(error.message),

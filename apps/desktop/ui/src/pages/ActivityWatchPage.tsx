@@ -254,6 +254,17 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
               </div>
             </div>
           ))}
+          <details className="text-xs text-muted md:col-span-2 xl:col-span-3">
+            <summary className="cursor-pointer">Technical details</summary>
+            <ul className="mt-2 grid gap-1">
+              <li>ActivityWatch server {summary.server_version}</li>
+              {summary.watchers.map((watcher) => (
+                <li key={watcher.bucket_id}>
+                  {watcher.bucket_id} · {watcher.event_type}
+                </li>
+              ))}
+            </ul>
+          </details>
         </CardContent>
       </Card>
     </div>

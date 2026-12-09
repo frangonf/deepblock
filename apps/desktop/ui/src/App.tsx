@@ -165,7 +165,7 @@ function DatasetApp() {
           }
           if (hasConnectedOnce && !disconnectToastShown) {
             disconnectToastShown = true;
-            toast.warning('Live updates paused. Reload the page if the data looks stale.');
+            toast.warning('Live updates paused. Reconnecting…');
           }
           scheduleReconnect();
         };

@@ -1,7 +1,7 @@
 import { IntentHistory } from '@/components/review/IntentHistory';
 import { ReviewOutcomes } from '@/components/review/ReviewOutcomes';
 import { MultiDayReview } from '@/components/review/MultiDayReview';
-import { formatPlanDate } from '@/lib/utils';
+import { formatPlanDate, titleCase } from '@/lib/utils';
 import { DayNavigation } from '@/components/day-navigation';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { useQuery } from '@tanstack/react-query';
@@ -31,10 +31,6 @@ function severityTone(severity: VarianceSeverity) {
     case 'low':
       return 'status-info';
   }
-}
-
-function formatVarianceType(type: string) {
-  return type.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
 function renderReportData(report: VarianceReport) {
@@ -140,11 +136,11 @@ export function ReviewPage() {
                       {severityIcon(report.severity)}
                     </div>
                     <CardDescription className="mt-1">
-                      {report.variance_type === 'focus_mismatch' && report.data.focus_source === 'activitywatch' ? 'Activity category mix' : formatVarianceType(report.variance_type)}
+                      {report.variance_type === 'focus_mismatch' && report.data.focus_source === 'activitywatch' ? 'Activity category mix' : titleCase(report.variance_type)}
                     </CardDescription>
                   </div>
                   <div className={`rounded-full border px-3 py-1 text-xs ${severityTone(report.severity)}`}>
-                    {formatVarianceType(report.severity)}
+                    {titleCase(report.severity)}
                   </div>
                 </div>
 
