@@ -6,7 +6,10 @@ import { formatTime, formatMinutes, todayString } from '@/lib/utils';
 import { readCalendar } from '@/lib/feed';
 import type { Occurrence } from '@/lib/calendar';
 
-export function CalendarContext({ first, last, report }: { first: string; last: string; report: (events: Occurrence[] | null) => void }) {
+// Undefined means no overlay. Null means that an enabled calendar is unavailable.
+export type CalendarWindow = { first:string; last:string; events:Occurrence[] } | null | undefined;
+
+export function CalendarContext({ first, last, report }: { first: string; last: string; report: (events: CalendarWindow) => void }) {
   const { t } = useTranslation();
   const [file, setFile] = useState<File>();
   const [state, setState] = useState<{ file: File; first: string; last: string; events?: Occurrence[] }>();
@@ -22,7 +25,7 @@ export function CalendarContext({ first, last, report }: { first: string; last: 
       clearTimeout(timer);
       worker.terminate();
       setState({ first, last, file: source, events });
-      report(events ?? null);
+      report(events ? {first,last,events} : null);
     }
     const timer = setTimeout(() => finish(), 5000);
     worker.onmessage = event => finish(event.data ?? undefined);
@@ -51,14 +54,14 @@ export function CalendarContext({ first, last, report }: { first: string; last: 
     </form>
     {failed && <p role="alert">{t('capacity.failed')}</p>}
     <input disabled={loading} ref={input} type="file" accept=".ics,text/calendar" className="max-w-full text-sm" aria-label={t('calendar.file')}
-      onChange={event => { setFile(event.target.files?.[0]); report(event.target.files?.length ? null : []); setState(undefined); setFailed(false); setUrl(''); }} />
+      onChange={event => { setFile(event.target.files?.[0]); report(event.target.files?.length ? null : undefined); setState(undefined); setFailed(false); setUrl(''); }} />
     {(file || failed) && <Button variant="ghost" onClick={() => {
       if (input.current) input.current.value = '';
       setFile(undefined);
       setState(undefined);
       setFailed(false);
       setUrl('');
-      report([]);
+      report(undefined);
     }}>{t('calendar.clear')}</Button>}
     {file && (state?.file !== file || state.first !== first || state.last !== last ? <p role="status">{t('calendar.loading')}</p>
       : !state.events ? <p role="alert">{t('calendar.failed')}</p>

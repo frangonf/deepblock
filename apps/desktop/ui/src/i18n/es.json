@@ -806,7 +806,10 @@
     "copy": "Copiar a fecha",
     "copyDay": "Proponer una copia",
     "next": "Mes siguiente",
-    "previous": "Mes anterior"
+    "previous": "Mes anterior",
+    "spread": "Previsualizar sesiones en varios días",
+    "breakdown": "Estimación {{estimate}} · ya programado en esta vista {{linked}} · pendiente tras las propuestas {{remaining}}",
+    "separate": "Abre cada propuesta por separado. Solo cuentan los bloques guardados. Cada propuesta respeta la duración mínima."
   },
   "journal": {
     "title": "Diario y búsqueda",
