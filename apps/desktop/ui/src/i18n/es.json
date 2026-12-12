@@ -850,5 +850,17 @@
     "restored": "Restaurado",
     "undo": "Deshacer el último cambio",
     "failed": "Comprueba el gestor de ventanas, el espacio actual y el bloque guardado. Espera 30 segundos entre cambios."
+  },
+  "insights": {
+    "title": "Patrones de planificación de siete días",
+    "overview": "{{first}} – {{last}} · {{time}} previstos en {{days}} días. El bloque de concentración más largo fue de {{longest}}.",
+    "changes": "Desde las primeras revisiones guardadas, {{moved}} bloques cambiaron de hora y {{dropped}} se eliminaron o cancelaron.",
+    "basis": "Con al menos tres duraciones registradas de un tipo, prueba la mediana de la proporción entre minutos registrados y previstos. Se omiten los datos ausentes.",
+    "estimate": "Tu próxima estimación en minutos",
+    "reports": "{{value}} duraciones registradas",
+    "adjusted": "Estimación ajustada de {{time}}",
+    "reserve": "Experimentar con minutos sin asignar",
+    "experiment": "Dejar {{minutes}} minutos libres al día la próxima semana. ¿Ha ayudado?",
+    "add": "Añadir experimento · {{label}}"
   }
 }

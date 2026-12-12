@@ -850,5 +850,17 @@
     "restored": "Restored",
     "undo": "Undo latest switch",
     "failed": "Check the window manager, current workspace and saved block. Wait 30 seconds between switches."
+  },
+  "insights": {
+    "title": "Planning patterns over seven days",
+    "overview": "{{first}} – {{last}} · {{time}} planned across {{days}} days. Longest planned focus block was {{longest}}.",
+    "changes": "Compared with the first saved revisions, {{moved}} blocks changed start time and {{dropped}} were removed or cancelled.",
+    "basis": "With at least three reported durations of a type, try the median ratio of reported to planned minutes. Missing reports are ignored.",
+    "estimate": "Your next estimate in minutes",
+    "reports": "{{value}} durations reported",
+    "adjusted": "Adjusted estimate of {{time}}",
+    "reserve": "Experiment with unallocated minutes",
+    "experiment": "Leave {{minutes}} minutes open each day next week. Did this help?",
+    "add": "Add experiment · {{label}}"
   }
 }
