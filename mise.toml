@@ -123,6 +123,10 @@ run = "pnpm -C apps/desktop/ui exec vitest run --maxWorkers=2 src/components/pla
 description = "Check critical planning, revision and accessibility journeys"
 run = "pnpm -C apps/desktop/ui exec playwright test planning-day.spec.ts fixed-time.spec.ts revision-timeline.spec.ts restore-revision.spec.ts plan-alternatives.spec.ts planner-visual.spec.ts planner-accessibility.spec.ts"
 
+[tasks."bench:planner"]
+description = "Measure a dense planner day and a long saved history (local only)"
+run = "pnpm -C apps/desktop/ui exec playwright test --config playwright.bench.config.ts"
+
 [tasks."test:mutation:planner"]
 description = "Measure targeted planner mutations with Vitest (local only)"
 run = "node scripts/planner-mutations.ts"

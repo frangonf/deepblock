@@ -1,0 +1,137 @@
+import { writeFile } from 'node:fs/promises';
+import { test, expect, type APIRequestContext, type Page } from './fixtures';
+import type { components } from '../src/lib/contract';
+
+const date = '2064-06-08';
+const api = 'http://127.0.0.1:8010/plan/';
+const blocks = 96;
+const revisions = 32;
+type Plan = components['schemas']['DayPlan'];
+
+async function seed(request: APIRequestContext) {
+  async function save(operations: unknown[], number: number): Promise<Plan> {
+    const response = await request.post(api + 'replan?date=' + date, {
+      data: { operations, reason: 'Snapshot ' + number },
+    });
+    expect(response.ok()).toBe(true);
+    const plan = await response.json();
+    await response.dispose();
+    return plan;
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  let plan = await save(
+    Array.from({ length: blocks }, (_, i) => ({
+      op: 'create',
+      label: 'Block ' + i,
+      start: pad(Math.floor(i / 4)) + ':' + pad((i % 4) * 15),
+      duration: 15,
+    })),
+    1,
+  );
+  const first = plan.revisions[0].blocks[0];
+  const writes: number[] = [];
+  for (let i = 2; i <= revisions; i++) {
+    const start = performance.now();
+    plan = await save([{ op: 'update', block_id: first.id, label: 'Edit ' + i }], i);
+    writes.push(Math.round(performance.now() - start));
+  }
+  expect(plan.revisions).toHaveLength(revisions);
+  for (const revision of plan.revisions) expect(revision.blocks).toHaveLength(blocks);
+  expect(plan.revisions[0].blocks[0].label).toBe('Block 0');
+  return { plan, earlyWrites: stats(writes.slice(0, 5)), lateWrites: stats(writes.slice(-5)) };
+}
+
+// Wait for the expected DOM and allow a frame for layout and paint. Include
+// Playwright round trips in all timings so local runs use the same boundaries.
+async function rendered(page: Page, count: number) {
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('[data-testid="calendar-event"]').length === n,
+    count,
+  );
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+}
+
+async function sample(runs: number, work: () => Promise<void>, prepare?: () => Promise<void>) {
+  await work();
+  const ms: number[] = [];
+  for (let i = 0; i < runs; i++) {
+    await prepare?.();
+    const start = performance.now();
+    await work();
+    ms.push(Math.round(performance.now() - start));
+  }
+  return stats(ms);
+}
+
+function stats(ms: number[]) {
+  return { median: ms.toSorted((a, b) => a - b)[Math.floor(ms.length / 2)], ms };
+}
+
+test.use({
+  viewport: { width: 1280, height: 800 },
+  reducedMotion: 'reduce',
+  locale: 'en-GB',
+  timezoneId: 'UTC',
+});
+
+test('measure a dense day and its revision history', async ({ request, page, browser }, info) => {
+  test.setTimeout(300_000);
+  const { plan, earlyWrites, lateWrites } = await seed(request);
+  const read = async (): Promise<Plan> => {
+    const response = await request.get(api + date);
+    expect(response.ok()).toBe(true);
+    const result = await response.json();
+    await response.dispose();
+    return result;
+  };
+  const readPlan = await sample(11, async () => {
+    expect((await read()).revisions).toHaveLength(revisions);
+  });
+  const calendar = await sample(5, async () => {
+    await page.goto('/planner?date=' + date);
+    await rendered(page, blocks);
+  });
+  await expect(page.getByTestId('calendar-event').filter({ hasText: 'Edit ' + revisions })).toHaveCount(1);
+
+  const history = await sample(
+    3,
+    async () => {
+      await page.getByText('Show history', { exact: true }).click();
+      await rendered(page, blocks * revisions);
+    },
+    async () => {
+      await page.getByText('Hide history', { exact: true }).click();
+      await rendered(page, blocks);
+    },
+  );
+  await page.getByText('Review changes', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Review changes' });
+  const slider = dialog.getByRole('slider');
+  const latest = plan.revisions[revisions - 1];
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Revision ' + latest.id);
+  const timeline = await sample(7, async () => {
+    await slider.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Revision A');
+    await expect(dialog.getByText('Snapshot 1', { exact: true })).toBeVisible();
+    await slider.press('End');
+    await expect(dialog).toContainText('Snapshot ' + revisions);
+  });
+  expect(await read()).toEqual(plan);
+
+  const output = JSON.stringify({
+    platform: process.platform,
+    chromium: browser.version(),
+    blocks,
+    revisions,
+    earlyWrites,
+    lateWrites,
+    readPlan,
+    calendar,
+    history,
+    timeline,
+  });
+  console.log(output);
+  await writeFile(info.outputPath('planner-timings.json'), output + '\n');
+});
