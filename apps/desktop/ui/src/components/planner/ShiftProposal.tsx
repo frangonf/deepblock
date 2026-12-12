@@ -8,6 +8,7 @@ import { applyDraftUpdate } from './calendarDraft';
 
 export function ShiftProposal({ blocks, apply }: {blocks:Block[]; apply:(edits:{blockId:string;payload:{start:string}}[])=>void}) {
   const { t } = useTranslation();
+  const [open,toggle] = useState(false);
   const [selected,setSelected] = useState<string[]>([]);
   const [delay,setDelay] = useState(30);
   const changes = shiftProposal(blocks,selected,delay);
@@ -20,8 +21,9 @@ export function ShiftProposal({ blocks, apply }: {blocks:Block[]; apply:(edits:{
     } catch { return false; }
   }
   const valid = edits && safe();
-  return <details className="rounded border border-line p-3 text-sm">
+  return <details onToggle={e=>toggle(e.currentTarget.open)} className="rounded border border-line p-3 text-sm">
     <summary className="cursor-pointer">{t('shift.title')}</summary>
+    {open && <>
     <p className="my-2">{t('shift.hint')}</p>
     <label>{t('shift.delay')}<Input type="number" min={1} max={1439} value={delay} onChange={e=>setDelay(Number(e.target.value))}/></label>
     {blocks.filter(b=>['confirmed','proposed'].includes(b.status)).map(b=>
@@ -31,5 +33,6 @@ export function ShiftProposal({ blocks, apply }: {blocks:Block[]; apply:(edits:{
       </label>)}
     {selected.length>0 && !valid && <p role="status">{t('shift.blocked')}</p>}
     <Button size="sm" disabled={!valid} onClick={()=>{ if(edits && valid){apply(edits);setSelected([]);} }}>{t('shift.apply')}</Button>
+    </>}
   </details>;
 }
