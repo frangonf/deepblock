@@ -742,7 +742,8 @@
     "retention": "Keep new samples for this many days",
     "summary": "{{seconds}} observed seconds · {{gaps}} unknown intervals",
     "forget": "Remove interval",
-    "confirmInterval": "Delete samples including endpoints"
+    "confirmInterval": "Delete samples including endpoints",
+    "contextual": "Optional app identifier for local adapter aliases. Missing or stale hints leave gaps."
   },
   "evidence": {
     "title": "Projects and intentions",

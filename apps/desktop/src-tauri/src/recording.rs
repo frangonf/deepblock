@@ -28,6 +28,7 @@ struct Session {
     generation: String,
     excluded: Vec<String>,
     days: u8,
+    contextual: String,
     started: Instant,
     sequence: i64,
     paused: bool,
@@ -39,6 +40,8 @@ pub enum Control {
     Start {
         excluded: Vec<String>,
         days: u8,
+        #[serde(default)]
+        contextual: String,
     },
     Forget {
         first: i64,
@@ -86,6 +89,51 @@ impl From<&str> for Foreground {
             app: app.into(),
             workspace: Some(0),
         }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hint {
+    at: i64,
+    app: String,
+    source: String,
+    alias: String,
+    surface: String,
+}
+
+impl Hint {
+    fn resolve(self, app: &str, now: i64, elapsed: Duration) -> Option<String> {
+        let age = now.checked_sub(self.at)?;
+        if self.app != app
+            || !(0..=10000).contains(&age)
+            || age as u128 > elapsed.as_millis()
+            || !matches!(
+                self.source.as_str(),
+                "git"
+                    | "tmux"
+                    | "ssh"
+                    | "nvim"
+                    | "vscode"
+                    | "browser"
+                    | "github"
+                    | "gitlab"
+                    | "agent"
+            )
+            || [&self.alias, &self.surface].iter().any(|v| {
+                v.is_empty()
+                    || v.len() > 48
+                    || !v
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+            })
+        {
+            return None;
+        }
+        Some(format!(
+            "{app} · {} · {} · {}",
+            self.source, self.surface, self.alias
+        ))
     }
 }
 
@@ -235,7 +283,14 @@ impl Inner {
                     )
                     .map_err(|_| ERROR)?;
             }
-            Control::Start { excluded, days } => {
+            Control::Start {
+                excluded,
+                days,
+                contextual,
+            } => {
+                if contextual.len() > 256 {
+                    return Err(ERROR);
+                }
                 if !(1..=7).contains(&days) {
                     return Err(ERROR);
                 }
@@ -251,6 +306,7 @@ impl Inner {
                     id: Uuid::new_v4().to_string(),
                     generation,
                     days,
+                    contextual,
                     started: Instant::now(),
                     sequence: 0,
                     paused: false,
@@ -297,6 +353,21 @@ impl Inner {
         session.sequence += 1;
         self.fault = app.is_none();
         let observation = app.filter(|item| !session.excluded.contains(&item.app.to_lowercase()));
+        let observation = observation.and_then(|mut source| {
+            if !session.contextual.is_empty()
+                && session.contextual.eq_ignore_ascii_case(&source.app)
+            {
+                let now = Utc::now().timestamp_millis();
+                let file = path.join("context.json");
+                let info = file.symlink_metadata().ok()?;
+                if !info.is_file() || info.len() > 2048 {
+                    return None;
+                }
+                let hint: Hint = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+                source.app = hint.resolve(&source.app, now, session.started.elapsed())?;
+            }
+            Some(source)
+        });
         let name = observation.as_ref().map(|item| &item.app);
         let workspace = observation.as_ref().and_then(|item| item.workspace);
         database(path)?
@@ -496,6 +567,29 @@ mod tests {
     }
 
     #[test]
+    fn hints_only_refine_a_fresh_visible_surface() {
+        let resolve = |app: &str, source: &str, surface: &str, alias: &str, at: i64| {
+            Hint {
+                at,
+                app: app.into(),
+                source: source.into(),
+                surface: surface.into(),
+                alias: alias.into(),
+            }
+            .resolve("kitty", 20000, Duration::from_secs(8))
+        };
+        assert_ne!(
+            resolve("kitty", "ssh", "tmux1", "home", 19000).unwrap(),
+            resolve("kitty", "ssh", "tmux2", "work", 19000).unwrap()
+        );
+        for at in [0, 11000, 21000] {
+            assert!(resolve("kitty", "ssh", "pane", "work", at).is_none());
+        }
+        assert!(resolve("browser", "github", "tab", "review", 19000).is_none());
+        assert!(resolve("kitty", "git", "shell", "/private/path", 19000).is_none());
+    }
+
+    #[test]
     fn consent_exclusion_epoch_and_deletion() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().to_path_buf();
@@ -506,6 +600,7 @@ mod tests {
                 Control::Start {
                     excluded: vec!["Private".into()],
                     days: 1,
+                    contextual: String::new(),
                 },
                 "one".into(),
                 &path,

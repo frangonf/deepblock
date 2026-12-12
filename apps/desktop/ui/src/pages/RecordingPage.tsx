@@ -24,6 +24,7 @@ export function RecordingPage() {
     mutationFn: ({ id, project }: { id: number; project: string }) => mapProject(id, project || null),
     onSuccess: () => client.invalidateQueries({ queryKey: ['observations'] }),
   });
+  const [contextual, setContextual] = useState('');
   const [days, setDays] = useState(7);
   const [removing, setRemoving] = useState<{id:number;first:number;last:number}>();
   const forget = useMutation({
@@ -36,7 +37,7 @@ export function RecordingPage() {
   const [excluded, setExcluded] = useState('');
   const [confirm, setConfirm] = useState(false);
   const control = useMutation({
-    mutationFn: (action: RecordingAction) => changeRecording(action, excluded.split(',').map(value => value.trim()).filter(Boolean), days),
+    mutationFn: (action: RecordingAction) => changeRecording(action, excluded.split(',').map(value => value.trim()).filter(Boolean), days, contextual.trim()),
     onSuccess: async (value, action) => {
       await client.cancelQueries({ queryKey: ['recording'] });
       client.setQueryData(['recording'], value);
@@ -63,6 +64,9 @@ export function RecordingPage() {
           <Select value={days} onChange={event => setDays(Number(event.target.value))}>
             {[1,2,3,4,5,6,7].map(value=><option key={value} value={value}>{value}</option>)}
           </Select>
+        </label>}
+        {state === 'off' && status.data?.supported && <label className="text-sm">{t('record.contextual')}
+          <Input maxLength={256} value={contextual} onChange={event => setContextual(event.target.value)} />
         </label>}
         <fieldset className="flex flex-wrap gap-2" disabled={control.isPending}>
           {state === 'off' && status.data?.supported && <Button onClick={() => control.mutate('start')}>{t('record.start')}</Button>}
