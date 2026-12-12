@@ -613,7 +613,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   >
                     {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
                   </Button>}
-                  {showHistory && plannerView !== "overview" && (isDraftDirty || plan.revisions.length > 1) &&
+                  {showHistory && plannerView !== "overview" && activeRevision &&
                     <Button variant="outline" size="sm" onClick={()=>setInspect(true)}>{t('inspect.title')}</Button>}
 
                 </div>

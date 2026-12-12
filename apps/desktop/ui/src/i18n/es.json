@@ -919,12 +919,17 @@
   "inspect": {
     "title": "Revisar cambios",
     "draft": "Borrador sin guardar",
-    "hint": "Elige una versión para ver qué cambió desde un plan anterior.",
+    "hint": "Recorre los planes del día o elige dos versiones para compararlas.",
     "from": "Basado en la revisión {{id}}",
     "later": "{{time}} más tarde",
     "earlier": "{{time}} antes",
     "longer": "{{time}} más",
-    "shorter": "{{time}} menos"
+    "shorter": "{{time}} menos",
+    "timeline": "Cronología de versiones",
+    "previous": "Anterior",
+    "schedule": "Ver horario",
+    "changes": "Ver cambios",
+    "flow": "La versión anterior está arriba y la elegida abajo. Selecciona un nombre para seguir el bloque."
   },
   "guard": {
     "fixed": "Horario fijo",

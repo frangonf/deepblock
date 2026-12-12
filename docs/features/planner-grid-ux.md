@@ -186,7 +186,7 @@ Add block suggests the next gap that fits the default duration, from the current
 
 ## Inspect a revision
 
-Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Compare still defaults to the first nonempty version and latest saved plan. Both inspections are read-only. Timing changes include the amount moved, shortened or extended.
+Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Drag the slider or use the arrow keys, Home and End to move between snapshots, including the original plan. Previous follows the selection. Choose an earlier baseline to hold it while advancing. The upper and lower strips show scheduled times before and after the change. Select a changed block name to highlight its path. Cancelled blocks stay out of the time strips. View schedule shows the selected plan, including unchanged blocks. The timestamp is when the revision was created. Compare still defaults to the first nonempty version and latest saved plan. Both inspections are read-only. Timing changes include the amount moved, shortened or extended.
 
 ## Fixed time and interruptions
 

@@ -7,7 +7,8 @@ import { formatMinutes, parseTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { blockTime } from './DayOverview';
+import { RevisionFlow } from './RevisionFlow';
+import { DayOverview, blockTime } from './DayOverview';
 
 function changes(before: Block[], after: Block[]) {
   const prior = new Map(before.map((b) => [b.id, b]));
@@ -57,18 +58,35 @@ type Props = {
 };
 
 export function RevisionInspector({ revisions, draft, reason, timeFormat, close }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const snapshots = draft
     ? [...revisions, { id: 'draft', blocks: draft, reason, created_at: '' }]
     : revisions;
   const [picked, pick] = useState(snapshots.at(-1)?.id);
   const [base, setBase] = useState<string>();
-  const index = snapshots.findIndex((item) => item.id === picked);
-  const target = snapshots[index > 0 ? index : snapshots.length - 1];
-  const earlier = snapshots.slice(0, snapshots.indexOf(target));
+  const [focus, setFocus] = useState<string>();
+  const [full, setFull] = useState(false);
+  const target = snapshots.find((item) => item.id === picked) ?? snapshots.at(-1);
+  if (!target) return null;
+  const index = snapshots.indexOf(target);
+  const earlier = snapshots.slice(0, index);
   const source = earlier.find((item) => item.id === base) ?? earlier.at(-1);
-  if (!source || !target) return null;
-  const rows = changes(source.blocks, target.blocks);
+  const rows = source ? changes(source.blocks, target.blocks) : [];
+  function select(id: string) {
+    pick(id);
+    setFocus(undefined);
+  }
+  const created = new Date(target.created_at);
+  const stamp = Number.isFinite(created.getTime())
+    ? created.toLocaleString(i18n.language, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hourCycle: timeFormat === '12h' ? 'h12' : 'h23',
+      })
+    : '';
   const range = (b: Block) => {
     const start = parseTime(b.start);
     return blockTime(start, timeFormat) + ' – ' + blockTime(start + b.duration, timeFormat);
@@ -96,71 +114,128 @@ export function RevisionInspector({ revisions, draft, reason, timeFormat, close 
         if (!open) close();
       }}
     >
-      <DialogContent>
+      <DialogContent className="h-[min(44rem,calc(100dvh-32px))]">
         <DialogHeader>
           <DialogTitle>{t('inspect.title')}</DialogTitle>
           <DialogDescription>{t('inspect.hint')}</DialogDescription>
         </DialogHeader>
-        <div
-          className="flex gap-2 overflow-x-auto py-1"
-          role="group"
-          aria-label={t('compare.compareRevision')}
-        >
-          {snapshots.slice(1).map((item) => (
-            <Button
-              key={item.id}
-              variant={target === item ? 'default' : 'outline'}
-              size="sm"
-              aria-pressed={target === item}
-              title={caption(item)}
-              onClick={() => {
-                pick(item.id);
-                setBase(undefined);
-              }}
-            >
-              {title(item)}
-            </Button>
-          ))}
+        {snapshots.length > 1 && (
+          <>
+            <input
+              type="range"
+              min={0}
+              max={snapshots.length - 1}
+              step={1}
+              value={index}
+              className="block h-8 w-full cursor-pointer accent-[var(--db-accent)]"
+              aria-label={t('inspect.timeline')}
+              aria-valuetext={title(target)}
+              onChange={(event) => select(snapshots[event.target.valueAsNumber].id)}
+            />
+            <div className="mb-3 grid grid-cols-2 gap-3 text-sm text-muted">
+              <label className="min-w-0">
+                {t('compare.baseRevision')}
+                <Select
+                  className="mt-1"
+                  disabled={!source}
+                  value={earlier.some((item) => item.id === base) ? base : ''}
+                  onChange={(event) => {
+                    setBase(event.target.value);
+                    setFocus(undefined);
+                  }}
+                >
+                  <option value="">{t('inspect.previous')}</option>
+                  {earlier.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {title(item)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="min-w-0">
+                {t('compare.compareRevision')}
+                <Select className="mt-1" value={target.id} onChange={(event) => select(event.target.value)}>
+                  {snapshots.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {title(item)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </div>
+          </>
+        )}
+        <div aria-live="polite" aria-atomic="true">
+          <div className="flex flex-wrap items-baseline justify-between gap-1">
+            <h3 className="break-words font-medium">
+              {source && !full ? title(source) + ' → ' : ''}
+              {title(target)}
+            </h3>
+            {stamp && (
+              <time dateTime={target.created_at} className="text-xs text-muted">
+                {stamp}
+              </time>
+            )}
+          </div>
+          <p className="mb-2 break-words text-sm text-muted">{caption(target)}</p>
         </div>
-        <label className="my-3 grid gap-1 text-sm text-muted">
-          {t('compare.baseRevision')}
-          <Select value={source.id} onChange={(event) => setBase(event.target.value)}>
-            {earlier.map((item) => (
-              <option key={item.id} value={item.id}>
-                {title(item)} · {caption(item)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <h3 className="break-words font-medium">
-          {title(source)} → {title(target)}
-        </h3>
-        <p className="mb-4 break-words text-sm text-muted">{caption(target)}</p>
-        {rows.length === 0 && <p>{t('compare.noChanges')}</p>}
-        <ol className="grid grid-cols-1 gap-2">
-          {rows.map(({ block, from, to, details }) => (
-            <li key={block.id} className="min-w-0 break-words rounded border border-line p-3 text-sm">
-              <div className="flex flex-wrap justify-between gap-1">
-                <strong className="min-w-0 break-words">{block.label}</strong>
-                <span className={!from ? 'text-success' : !to ? 'text-danger' : 'text-warning'}>
-                  {!from ? t('compare.added') : !to ? t('compare.removed') : summary(from, to)}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2 tabular-nums">
-                {from && <span className="text-muted">{range(from)}</span>}
-                {from && to && (from.start !== to.start || from.duration !== to.duration) && (
-                  <span>→ {range(to)}</span>
-                )}
-                {!from && to && <span>{range(to)}</span>}
-              </div>
-              {details.map((line, i) => (
-                <p key={i} className="text-muted">
-                  {line}
-                </p>
+        {source && (
+          <Button variant="outline" size="sm" onClick={() => setFull(!full)}>
+            {full ? t('inspect.changes') : t('inspect.schedule')}
+          </Button>
+        )}
+        {!source || full ? (
+          <div className="mt-3">
+            <DayOverview blocks={target.blocks} timeFormat={timeFormat} />
+          </div>
+        ) : (
+          <>
+            {rows.length === 0 ? (
+              <p className="mt-3">{t('compare.noChanges')}</p>
+            ) : (
+              <>
+                <RevisionFlow
+                  before={source.blocks}
+                  after={target.blocks}
+                  timeFormat={timeFormat}
+                  focus={focus}
+                />
+                <p className="mb-2 text-xs text-muted">{t('inspect.flow')}</p>
+              </>
+            )}
+            <ol className="grid grid-cols-1 gap-2">
+              {rows.map(({ block, from, to, details }) => (
+                <li key={block.id} className="min-w-0 break-words rounded border border-line p-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-1">
+                    <button
+                      type="button"
+                      className="min-w-0 break-words text-left font-semibold underline decoration-dotted underline-offset-4 aria-pressed:text-accent"
+                      aria-pressed={focus === block.id}
+                      onClick={() => setFocus(focus === block.id ? undefined : block.id)}
+                    >
+                      {block.label}
+                    </button>
+                    <span className={!from ? 'text-success' : !to ? 'text-danger' : 'text-warning'}>
+                      {!from ? t('compare.added') : !to ? t('compare.removed') : summary(from, to)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 tabular-nums">
+                    {from && <span className="text-muted">{range(from)}</span>}
+                    {from && to && (from.start !== to.start || from.duration !== to.duration) && (
+                      <span>→ {range(to)}</span>
+                    )}
+                    {!from && to && <span>{range(to)}</span>}
+                  </div>
+                  {details.map((line, i) => (
+                    <p key={i} className="text-muted">
+                      {line}
+                    </p>
+                  ))}
+                </li>
               ))}
-            </li>
-          ))}
-        </ol>
+            </ol>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
