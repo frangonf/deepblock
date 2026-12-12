@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { revisionReason } from '@/i18n';
 import { useMutation } from '@tanstack/react-query';
@@ -32,6 +32,7 @@ export function RevisionInspector({
   close,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const opener = useRef<HTMLElement | null>(null);
   const snapshots = draft
     ? [...revisions, { id: 'draft', blocks: draft, reason, created_at: '' }]
     : revisions;
@@ -85,7 +86,18 @@ export function RevisionInspector({
         if (!open && !restore.isPending) close();
       }}
     >
-      <DialogContent className="h-[min(44rem,calc(100dvh-32px))]">
+      <DialogContent
+        className="h-[min(44rem,calc(100dvh-32px))]"
+        onOpenAutoFocus={() => {
+          if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('inspect.title')}</DialogTitle>
           <DialogDescription>{preview ? t('restore.hint') : t('inspect.hint')}</DialogDescription>

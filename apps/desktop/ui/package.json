@@ -49,6 +49,7 @@
     "temporal-polyfill": "0.3.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@crabnebula/tauri-driver": "2.0.9",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",

@@ -8,7 +8,7 @@ test('a calendar block moves with the pointer and stays in the draft until saved
   })).ok()).toBe(true);
   await page.goto(`/planner?date=${date}`);
   const calendar = page.getByTestId('planner-calendar');
-  const event = calendar.getByRole('button', { name: /^Write proposal,/ });
+  const event = calendar.getByRole('button', { name: /^Write proposal \d{2}:\d{2} / });
   await event.scrollIntoViewIfNeeded();
   const box = (await event.boundingBox())!;
   const grid = (await calendar.locator('.sx__time-grid-day').boundingBox())!;
@@ -19,7 +19,7 @@ test('a calendar block moves with the pointer and stays in the draft until saved
   await page.mouse.move(x, y + grid.height / 48, { steps: 4 });
   await page.mouse.up();
 
-  await expect(event).toHaveAccessibleName(/^Write proposal, 09:30 to 10:30,/);
+  await expect(event).toHaveAccessibleName(/^Write proposal 09:30 – 10:30 ·/);
   await expect(page.getByTestId('planner-inline-editor')).toHaveCount(0);
   const before = await (await request.get(planUrl)).json();
   expect(before.revisions.at(-1).blocks[0].start).toBe('09:00');
@@ -38,7 +38,7 @@ test('resizing previews displaced blocks before release and stages the result wi
   }
   await page.goto(`/planner?date=${date}`);
   const calendar = page.getByTestId('planner-calendar');
-  const focus = calendar.getByRole('button', { name: /^Focus session,/ });
+  const focus = calendar.getByRole('button', { name: /^Focus session \d{2}:\d{2} / });
   const handle = focus.locator('.sx__time-grid-event-resize-handle');
   await handle.scrollIntoViewIfNeeded();
   const box = (await handle.boundingBox())!;
@@ -54,12 +54,12 @@ test('resizing previews displaced blocks before release and stages the result wi
   await expect(preview).toContainText(/Follow-up.*11:15/);
   await expect(page.getByText('All changes saved')).toBeVisible();
   await page.mouse.up();
-  await expect(calendar.getByRole('button', { name: /^Follow-up, 11:15 to 12:15,/ })).toBeVisible();
+  await expect(calendar.getByRole('button', { name: /^Follow-up 11:15 – 12:15 ·/ })).toBeVisible();
   await expect(preview).toHaveCount(0);
   await expect(page.getByTestId('planner-inline-editor')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo edit', exact: true }).click();
-  await expect(focus).toHaveAccessibleName(/^Focus session, 09:00 to 10:00,/);
-  await expect(calendar.getByRole('button', { name: /^Follow-up, 11:00 to 12:00,/ })).toBeVisible();
+  await expect(focus).toHaveAccessibleName(/^Focus session 09:00 – 10:00 ·/);
+  await expect(calendar.getByRole('button', { name: /^Follow-up 11:00 – 12:00 ·/ })).toBeVisible();
 });
 
 test('the calendar can create and reopen a block ending exactly at midnight', async ({ page, request }) => {
@@ -81,7 +81,7 @@ test('the calendar can create and reopen a block ending exactly at midnight', as
   await expect(page.getByText('All changes saved')).toBeVisible();
   const result = await (await request.get(`http://127.0.0.1:8010/plan/${date}`)).json();
   expect(result.revisions.at(-1).blocks[0]).toMatchObject({ label: 'Finish day', start: '23:45', duration: 15 });
-  const block = calendar.getByRole('button', { name: /^Finish day, 23:45 to 24:00,/ });
+  const block = calendar.getByRole('button', { name: /^Finish day 23:45 – 24:00 ·/ });
   await expect(block).toBeVisible();
   await block.click();
   await expect(editor.getByLabel('Label', { exact: true })).toHaveValue('Finish day');
@@ -93,7 +93,7 @@ test('keyboard editing preserves typed fields through a resize and a rejected ti
     data: { label: 'Draft outline', start: '09:00', duration: 60, type: 'focus' },
   })).ok()).toBe(true);
   await page.goto(`/planner?date=${date}`);
-  const block = page.getByRole('button', { name: /^Draft outline,/ });
+  const block = page.getByRole('button', { name: /^Draft outline \d{2}:\d{2} / });
   await block.press('Enter');
   const editor = page.getByTestId('planner-inline-editor');
   const label = editor.getByLabel('Label', { exact: true });
@@ -160,7 +160,7 @@ test('dragging to create follows scrolling and only stages a block after applyin
   await expect(page.getByText('All changes saved')).toBeVisible();
   await editor.getByLabel('Label', { exact: true }).fill('Extended slot');
   await editor.getByRole('button', { name: 'Apply to draft' }).click();
-  await expect(calendar.getByRole('button', { name: /^Extended slot, 09:00 to 10:45,/ })).toBeVisible();
+  await expect(calendar.getByRole('button', { name: /^Extended slot 09:00 – 10:45 ·/ })).toBeVisible();
   await expect(page.getByText('1 unsaved change')).toBeVisible();
 });
 
@@ -222,7 +222,7 @@ test('quick touch swipes over blocks pan, and holding first moves or resizes a b
     const client = await context.newCDPSession(page);
     const calendar = page.getByTestId('planner-calendar');
     const column = calendar.getByTestId('planner-calendar-column');
-    const block = calendar.getByRole('button', { name: /^Touch-safe block,/ });
+    const block = calendar.getByRole('button', { name: /^Touch-safe block \d{2}:\d{2} / });
     const swipe = async (x: number, y: number, dx: number, dy: number, hold = false) => {
       const point = (fraction: number) => ({ x: x + dx * fraction, y: y + dy * fraction, id: 1 });
       await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] });
@@ -239,7 +239,7 @@ test('quick touch swipes over blocks pan, and holding first moves or resizes a b
     let box = (await block.boundingBox())!;
     await swipe(box.x + 32, box.y + 36, 0, -80);
     await expect.poll(() => column.evaluate((element) => element.scrollTop)).toBeGreaterThan(before + 20);
-    await expect(block).toHaveAccessibleName(/^Touch-safe block, 09:00 to 10:00,/);
+    await expect(block).toHaveAccessibleName(/^Touch-safe block 09:00 – 10:00 ·/);
     await expect(page.getByText('All changes saved')).toBeVisible();
 
     await page.reload();
@@ -256,11 +256,11 @@ test('quick touch swipes over blocks pan, and holding first moves or resizes a b
     box = (await block.boundingBox())!;
     const grid = (await calendar.locator('.sx__time-grid-day').boundingBox())!;
     await swipe(box.x + 32, box.y + 18, 0, grid.height / 48, true);
-    await expect(block).toHaveAccessibleName(/^Touch-safe block, 09:30 to 10:30,/);
+    await expect(block).toHaveAccessibleName(/^Touch-safe block 09:30 – 10:30 ·/);
     await centerBlock();
     const handle = (await block.locator('.sx__time-grid-event-resize-handle').boundingBox())!;
     await swipe(handle.x + handle.width / 2, handle.y + handle.height / 2, 0, grid.height / 96, true);
-    await expect(block).toHaveAccessibleName(/^Touch-safe block, 09:30 to 10:45,/);
+    await expect(block).toHaveAccessibleName(/^Touch-safe block 09:30 – 10:45 ·/);
   } finally {
     await context.close();
   }
@@ -312,7 +312,7 @@ test('the editor tracks its block while scrolling and docks when it leaves the g
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/planner?date=${date}`);
   const calendar = page.getByTestId('planner-calendar');
-  const block = calendar.getByRole('button', { name: /^Anchor this editor,/ });
+  const block = calendar.getByRole('button', { name: /^Anchor this editor \d{2}:\d{2} / });
   const column = calendar.getByTestId('planner-calendar-column');
   await block.scrollIntoViewIfNeeded();
   await column.evaluate((element) => {
@@ -346,7 +346,7 @@ test('calendar zoom preserves the visible time and the current draft', async ({ 
   await expect.poll(async () => (await grid.boundingBox())?.height ?? 0).toBeGreaterThan(height);
   const zoomedHeight = (await grid.boundingBox())!.height;
   await expect.poll(async () => Math.round(await column.evaluate((element) => element.scrollTop) * 1440 / zoomedHeight)).toBe(720);
-  await expect(calendar.getByRole('button', { name: /^Retain this draft, 13:00 to 14:00,/ })).toBeVisible();
+  await expect(calendar.getByRole('button', { name: /^Retain this draft 13:00 – 14:00 ·/ })).toBeVisible();
   await expect(page.getByText('1 unsaved change')).toBeVisible();
 });
 
@@ -374,7 +374,7 @@ test('inline editing keeps scheduling fields upfront and optional details within
     data: { label: 'Tidy planner', start: '09:00', duration: 60, type: 'focus' },
   })).ok()).toBe(true);
   await page.goto(`/planner?date=${date}`);
-  await page.getByRole('button', { name: /^Tidy planner,/ }).press('Enter');
+  await page.getByRole('button', { name: /^Tidy planner \d{2}:\d{2} / }).press('Enter');
   const editor = page.getByTestId('planner-inline-editor');
   await expect(editor.getByLabel('Start', { exact: true })).toBeVisible();
   await expect(editor.getByLabel('Artifact path', { exact: true })).toBeHidden();
@@ -382,7 +382,7 @@ test('inline editing keeps scheduling fields upfront and optional details within
   await editor.getByLabel('Next action', { exact: true }).fill('Review the calendar');
   await editor.getByRole('button', { name: 'Apply to draft' }).click();
   await expect(page.getByText('1 unsaved change')).toBeVisible();
-  await page.getByRole('button', { name: /^Tidy planner,/ }).press('Enter');
+  await page.getByRole('button', { name: /^Tidy planner \d{2}:\d{2} / }).press('Enter');
   await editor.getByText('Block details', { exact: true }).click();
   await expect(editor.getByLabel('Next action', { exact: true })).toHaveValue('Review the calendar');
 });
@@ -518,7 +518,7 @@ test('history shows read-only revision columns aligned to the current timeline',
   await readOnly.click();
   await expect(page.getByTestId('planner-inline-editor')).toHaveCount(0);
 
-  const currentBlock = active.getByRole('button', { name: /^Current revision block,/ });
+  const currentBlock = active.getByRole('button', { name: /^Current revision block \d{2}:\d{2} / });
   await currentBlock.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const block = (await currentBlock.boundingBox())!;
   const grid = (await active.locator('.sx__time-grid-day').boundingBox())!;
@@ -528,7 +528,7 @@ test('history shows read-only revision columns aligned to the current timeline',
   await page.mouse.down();
   await page.mouse.move(x, y + grid.height / 48, { steps: 4 });
   await page.mouse.up();
-  await expect(currentBlock).toHaveAccessibleName(/^Current revision block, 14:30 to 15:00,/);
+  await expect(currentBlock).toHaveAccessibleName(/^Current revision block 14:30 – 15:00 ·/);
 });
 
 test('late display settings keep calendar clicks aligned with the visible hours', async ({ page, request }) => {

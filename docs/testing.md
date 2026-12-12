@@ -18,6 +18,10 @@ Linux Chromium compares six focused regions in normal Playwright runs. They cove
 
 Run `pnpm -C apps/desktop/ui exec playwright test planner-visual.spec.ts`. On an intentional design change, inspect the expected, actual and diff images in the UI test results before using `--update-snapshots`. Review the changed PNGs and rerun without that flag. Keep the synthetic dates reserved for these fixtures.
 
+### Planner accessibility
+
+`pnpm -C apps/desktop/ui exec playwright test planner-accessibility.spec.ts` runs axe checks for WCAG A and AA rules through 2.2 on the calendar, fixed-time conflict, alternatives, mobile timeline and restore preview. The tests exercise keyboard opening, closing and focus return, with English dark and Spanish light themes. Automation covers specific states and rules. Physical touch and screen reader checks still require an observed session.
+
 ### Observed session on a physical device
 
 Use mock commitments. Ask for consent before taking notes. Leave activity recording off. Give the participant the goal before naming any controls.

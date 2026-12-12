@@ -228,12 +228,22 @@ function PlannerTimeGridEvent({
   );
   const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: formatMinutes(block.duration), type: displayValue(block.type), status: displayValue(block.status), suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" }) + (isFixed(block) ? " · " + t("guard.fixed") : "");
 
+  // Put the visible words in their on-screen order for speech input. Keep
+  // the complete interval and state accessible even when the card is compact.
+  const buttonName = [
+    block.label, start, '–', finish, '·', formatMinutes(block.duration), displayValue(block.type),
+    calendarEvent.isUnsaved ? t('planner.unsaved') : block.status !== 'proposed' && displayValue(block.status),
+    block.next_action && t('planner.next'), block.next_action,
+    (calendarEvent.isUnsaved || block.status === 'proposed') && displayValue(block.status),
+    isFixed(block) && t('guard.fixed'),
+  ].filter(Boolean).join(' ');
+
   useEffect(() => {
     const event = cardRef.current?.closest<HTMLElement>(".sx__time-grid-event");
     if (!event) return;
     event.setAttribute("title", accessibleSummary);
     if (calendarEvent.isEditable) {
-      event.setAttribute("aria-label", accessibleSummary);
+      event.setAttribute("aria-label", buttonName);
       event.setAttribute("role", "button");
       event.setAttribute('aria-keyshortcuts', 'Enter Space Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown');
       event.tabIndex = 0;
@@ -243,7 +253,7 @@ function PlannerTimeGridEvent({
       event.removeAttribute("aria-keyshortcuts");
       event.removeAttribute("tabindex");
     }
-  }, [accessibleSummary, calendarEvent.isEditable]);
+  }, [accessibleSummary, buttonName, calendarEvent.isEditable]);
 
   return (
     <div
@@ -263,20 +273,20 @@ function PlannerTimeGridEvent({
       <div className="planner-event__content">
         <div className="planner-event__heading">
           {isFixed(block) && <LockKeyhole className="size-3 shrink-0" aria-hidden="true" />}
-          <span className="planner-event__title">{block.label}</span>
+          <span className="planner-event__title">{block.label}</span>{' '}
           <span className="planner-event__short-time">{start}</span>
-        </div>
+        </div>{' '}
         <div className="planner-event__time">
           {start} – {finish} · {formatMinutes(block.duration)}
-        </div>
+        </div>{' '}
         <div className="planner-event__metadata">
-          <span>{displayValue(block.type)}</span>
+          <span>{displayValue(block.type)}</span>{' '}
           {calendarEvent.isUnsaved ? (
             <span>{t('planner.unsaved')}</span>
           ) : block.status !== "proposed" ? (
             <span>{displayValue(block.status)}</span>
           ) : null}
-        </div>
+        </div>{' '}
         {block.next_action ? (
           <div className="planner-event__next">{t('planner.next')} {block.next_action}</div>
         ) : null}
@@ -974,6 +984,10 @@ function RevisionCalendarRuntime({
     let frame = 0;
     let aligned = false;
     const syncGrid = () => {
+      // Schedule-X supplies a date label on a generic container.
+      for (const grid of column.querySelectorAll('.sx__date-grid[aria-label]:not([role])')) {
+        grid.setAttribute('role', 'group');
+      }
       if (isHistory) {
         const view = column.querySelector<HTMLElement>('.sx__view-container');
         if (view) view.tabIndex = -1;
