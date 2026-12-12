@@ -170,6 +170,28 @@ are outside automatic mutation coverage. Existing shell/workflow regression test
 still execute in the Node suite; native Tauri runtime and packaging checks remain
 separate. A mutation score does not establish that every requirement is tested.
 
+## Daily planning and review checks
+
+On a production web build with disposable storage, open Notes directly with
+ActivityWatch unavailable. Check the browser network panel. The page should
+load the translation catalogs and defer the Planner JavaScript until the
+planner opens. A cold-load size comparison must include all module preloads.
+
+1. Write a note. Navigate to Backlog during autosave and schedule a task for today.
+2. Save the first draft, move the block and save again. Compare should report
+   one modified block. Inspect both start times in history.
+3. Open Review with no activity data. Return to Notes and check that the text
+   survived navigation. Switch to Spanish, reload and reopen the planner.
+4. Repeat with a second session editing the note. Resolve the conflict and
+   verify both the saved result and the original plan history.
+
+The browser suite covers these interactions in `core-trust`, `reliability`,
+`note-conflicts`, `focus`, `schedule`, `template` and `language`. Automated
+replays cannot establish usability over ordinary days. During everyday use,
+record the platform and revision, approximate time to plan, interruptions
+while revising and any useful observation from voluntary review. Compare
+against the [product criteria](project-analysis/mindful-self-direction.md#acceptance-through-real-use).
+
 ## Browser and LAN tests
 
 ```bash

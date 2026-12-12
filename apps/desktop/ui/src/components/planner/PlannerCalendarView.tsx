@@ -1,3 +1,6 @@
+// Schedule-X needs Temporal during initialization. Load it with this lazy
+// route so opening Notes or Review directly does not initialize the calendar.
+import 'temporal-polyfill/global';
 import { revisionReason, displayValue, calendarLocale } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useThemeMode } from "@/hooks/use-theme-mode";

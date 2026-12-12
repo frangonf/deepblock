@@ -23,6 +23,17 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Keep both languages immediately available offline and cache their
+        // text separately from the executable application shell.
+        codeSplitting: {
+          groups: [{ name: 'translations', test: /[\\/]src[\\/]i18n[\\/](en|es)\.json$/ }],
+        },
+      },
+    },
+  },
   server: {
     host: process.env.DEEPBLOCK_DEV_BIND ?? '127.0.0.1',
     port: Number(process.env.DEEPBLOCK_DEV_PORT ?? 5173),
