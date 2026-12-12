@@ -405,6 +405,22 @@ export async function revisePlan(payload: { reason?: string; copy_mode?: Revisio
   });
 }
 
+export type ScheduleProposal = {
+  source: string;
+  block: Block;
+  dates: string[];
+  kind: 'move' | 'repeat';
+  start: string;
+  latest: string | null;
+};
+
+export function scheduleBlock(proposal: ScheduleProposal, fingerprint?: string) {
+  return apiFetch<{ slots: Record<string, string | null>; fingerprint: string }>('/plan/schedule', {
+    method: 'POST',
+    body: JSON.stringify({ proposal, mode: fingerprint ? 'commit' : 'preview', fingerprint }),
+  });
+}
+
 export type RestoreRequest = {
   base_revision: Revision;
   source_revision: Revision;

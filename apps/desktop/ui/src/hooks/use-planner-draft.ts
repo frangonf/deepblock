@@ -269,5 +269,5 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     delete value.recoveryKey;
     return value;
   }, [current]);
-  return { recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
+  return { draftDates: Object.keys(drafts), recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
 }

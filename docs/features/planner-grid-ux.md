@@ -224,3 +224,11 @@ Focus an editable calendar block and press Alt+Up or Alt+Down to move it by one 
 After a staged edit, the planner keeps a recovery copy in local storage for this browser profile, dataset and date. Reopen the same day and choose **Recover draft** or **Delete recovery copy**. Copies across windows appear newest first. Recovery never sends a save request. A changed base requires conflict review. A failed or interrupted save keeps the checkpoint, including when a response was lost. Check the saved timeline before replaying changes.
 
 Saving, discarding or undoing the final edit removes that working copy. A storage warning means the latest edits may only exist in the open window. Recovery copies contain planning data in plain text and exclude the block's tracker evidence. They are separate from named alternatives, [terminal recovery](terminal-planner.md) and portable exports. Clearing site data removes them.
+
+## Move or repeat a saved block
+
+Open **Plan actions → Move or repeat a block** after saving the current draft. Move a flexible commitment to another day, or add 1–52 daily or weekly occurrences. Set an exact start, or choose **Find the first free slot** and a latest acceptable start. DeepBlock uses local calendar dates and wall times. It keeps existing blocks in place. The window applies to this proposal only.
+
+Inspect the times, skip individual repeats or edit the proposal. Each saved occurrence is independent and can be edited or deleted through the usual draft. A repeat carries the label, duration, type, next action, project, goal and time protection. Attachments, recorded outcomes and task links stay with the original. A move keeps block identity and references. Protected blocks, cancelled work and blocks with outcomes cannot move.
+
+The local `POST /plan/schedule` endpoint previews a finite list of dates. Commit rechecks the proposal and all active plans under ordered date locks, then appends all affected heads, undo snapshots, projections and intent changes in one SQLite transaction. Conflicts require a fresh preview. If a response is lost, inspect the affected days before retrying. Later undo and revision restoration still act on one day at a time.

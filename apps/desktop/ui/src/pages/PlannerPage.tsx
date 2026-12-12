@@ -60,6 +60,7 @@ import {
   type BlockDialogInitialValues,
   RevisionDialog,
 } from "@/components/planner/PlannerDialogs";
+import { ScheduleDialog } from "@/components/planner/ScheduleDialog";
 import { PlannerCalendarView } from "@/components/planner/PlannerCalendarView";
 import { PlannerDraftControls } from "@/components/planner/PlannerDraftControls";
 import { PlannerListView } from "@/components/planner/PlannerListView";
@@ -75,6 +76,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const [selectedDate, setSelectedDate] = useSelectedDate();
   const [finding, setFinding] = useState(false);
   const activeColumn = useRef<HTMLElement>(null);
+  const [scheduling, setScheduling] = useState(false);
   const [inspect, setInspect] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [plannerView, setPlannerView] = useState<PlannerViewMode>(searchParams.has("block") ? "list" : "calendar");
@@ -491,6 +493,12 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     setShowTemplate(true);
                   }}>{t('planner.useTemplate')}</Button>
                 )}
+                {canEdit && activeRevision?.blocks.some(b => b.status !== 'cancelled') && (
+                  <Button variant="ghost" size="sm" disabled={isCommittingDraft || isDraftDirty} onClick={event => {
+                    event.currentTarget.closest('details')?.removeAttribute('open');
+                    setScheduling(true);
+                  }}>{t('multiDay.title')}</Button>
+                )}
                 {!isToday ? <p className="p-2 text-xs text-muted">{t('planner.todayOnly')}{canEdit && t('planner.futureEditing')}</p> : null}
                 <Button
                   variant="ghost"
@@ -759,6 +767,9 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           destination.focus({ preventScroll: true });
           destination.scrollIntoView({ block: 'center', inline: 'nearest' });
         }} />}
+      {scheduling && activeRevision && <ScheduleDialog key={selectedDate} source={selectedDate}
+        blocks={activeRevision.blocks.filter(b => b.status !== 'cancelled')} draftDates={draft.draftDates}
+        timeFormat={configQuery.data?.time_format ?? '24h'} onSaved={invalidatePlan} close={() => setScheduling(false)} />}
       {inspect && plan && historyQuery.isSuccess && (
         <RevisionInspector key={selectedDate} date={selectedDate} editable={canEdit && !isCommittingDraft}
           onRestored={invalidatePlan} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}

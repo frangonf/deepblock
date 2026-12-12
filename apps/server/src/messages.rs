@@ -632,3 +632,35 @@ message!(
     "This note changed elsewhere. Review the saved version before replacing it.",
     "La nota cambió en otro lugar. Revisa la versión guardada antes de sustituirla."
 );
+
+message!(
+    schedule_dates(),
+    "Choose 1–52 distinct dates from today onwards. Move to one other day or repeat after the original day.",
+    "Elige de 1 a 52 fechas distintas a partir de hoy. Mueve a otro día o repite después del día original."
+);
+message!(
+    schedule_fixed(),
+    "Moving requires an unfinished flexible block without recorded outcomes.",
+    "Solo se puede mover un bloque flexible sin terminar y sin resultados registrados."
+);
+message!(
+    schedule_conflict(),
+    "One or more dates have no free slot or already contain this occurrence. Preview again.",
+    "Una o más fechas no tienen hueco o ya contienen esta repetición. Vuelve a previsualizar."
+);
+message!(
+    schedule_changed(),
+    "The proposal or a day has changed. Preview again before saving.",
+    "La propuesta o un día ha cambiado. Vuelve a previsualizar antes de guardar."
+);
+message!(schedule_move(date), "Moved to {date}", "Movido al {date}");
+message!(
+    schedule_from(date),
+    "Moved from {date}",
+    "Movido desde el {date}"
+);
+message!(
+    schedule_repeat(date),
+    "Repeated from {date}",
+    "Repetido desde el {date}"
+);

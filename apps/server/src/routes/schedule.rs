@@ -1,0 +1,262 @@
+//! A finite series and a move use the same preview and atomic date-set commit.
+use std::collections::{BTreeMap, BTreeSet};
+
+use axum::{Json, extract::State};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use super::{
+    blocks::{parse_hhmm, validate_block_request},
+    plans::start_revision,
+    restore::fixed,
+};
+use crate::{
+    error::{AppError, AppResult},
+    messages,
+    models::{Block, BlockStatus, DayPlan, now_timestamp, today_string, validate_date_param},
+    revision::normalize_blocks,
+    state::AppState,
+};
+
+#[derive(Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum Kind {
+    Move,
+    Repeat,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Proposal {
+    kind: Kind,
+    source: String,
+    block: Block,
+    dates: Vec<String>,
+    start: String,
+    // Optional inclusive latest start, expressed in local wall time.
+    latest: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+enum Mode {
+    Preview,
+    Commit { fingerprint: String },
+}
+
+#[derive(Deserialize)]
+pub(super) struct Request {
+    #[serde(flatten)]
+    mode: Mode,
+    proposal: Proposal,
+}
+
+#[derive(Serialize)]
+pub(super) struct Preview {
+    fingerprint: String,
+    slots: BTreeMap<String, Option<String>>,
+}
+
+fn digest(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut hex = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        write!(hex, "{byte:02x}").expect("writing to a string");
+    }
+    hex
+}
+
+impl Proposal {
+    fn dates(&self) -> AppResult<BTreeSet<String>> {
+        let invalid = || AppError::BadRequest(messages::schedule_dates());
+        if self.dates.is_empty()
+            || self.dates.len() > 52
+            || (self.kind == Kind::Move && self.dates.len() != 1)
+        {
+            return Err(invalid());
+        }
+        let today = today_string();
+        let mut dates = BTreeSet::from([self.source.clone()]);
+        validate_date_param(&self.source)?;
+        if self.source < today {
+            return Err(invalid());
+        }
+        for date in &self.dates {
+            validate_date_param(date)?;
+            if date < &today
+                || !dates.insert(date.clone())
+                || (self.kind == Kind::Repeat && date <= &self.source)
+            {
+                return Err(invalid());
+            }
+        }
+        Ok(dates)
+    }
+
+    fn validate_source(&self, saved: &DayPlan) -> AppResult<()> {
+        let b = &self.block;
+        if !saved
+            .active_revision()
+            .is_some_and(|head| head.blocks.contains(b))
+        {
+            return Err(AppError::Conflict(messages::schedule_changed()));
+        }
+        if b.status == BlockStatus::Cancelled
+            || (self.kind == Kind::Move
+                && (fixed(b)
+                    || b.status == BlockStatus::Done
+                    || b.actual_duration.is_some()
+                    || b.focus_rating.is_some()
+                    || b.reality.is_some()
+                    || b.metadata.contains_key("outcome_completed")))
+        {
+            return Err(AppError::Conflict(messages::schedule_fixed()));
+        }
+        validate_block_request(&self.start, b.duration)?;
+        if let Some(latest) = &self.latest {
+            validate_block_request(latest, b.duration)?;
+            if latest < &self.start || fixed(b) {
+                return Err(AppError::BadRequest(messages::schedule_fixed()));
+            }
+        }
+        Ok(())
+    }
+
+    fn occurrence(&self, date: &str) -> AppResult<Block> {
+        let mut block = self.block.clone();
+        if self.kind == Kind::Repeat {
+            let origin = serde_json::to_vec(&(&self.source, &block.id, date))?;
+            // Stable per source and day, including after a lost response.
+            block.id = digest(&origin)[..16].to_owned();
+            block.created_at = now_timestamp();
+            block.reality = None;
+            block.focus_rating = None;
+            block.actual_duration = None;
+            block.artifacts.clear();
+            block.content_path = None;
+            block.status = if fixed(&self.block) {
+                BlockStatus::Confirmed
+            } else {
+                BlockStatus::Proposed
+            };
+            block
+                .metadata
+                .retain(|key, _| matches!(key.as_str(), "project_id" | "goal_id" | "fixed_time"));
+            block
+                .metadata
+                .insert("repeat_source_date".into(), self.source.clone().into());
+            block
+                .metadata
+                .insert("repeat_source_block".into(), self.block.id.clone().into());
+        }
+        Ok(block)
+    }
+
+    fn slot(&self, block: &Block, day: &DayPlan) -> AppResult<Option<String>> {
+        let head = day
+            .active_revision()
+            .ok_or_else(|| AppError::BadRequest(messages::missing_revision()))?;
+        if head.blocks.iter().any(|b| b.id == block.id) {
+            return Ok(None);
+        }
+        let mut start = parse_hhmm(&self.start)?;
+        let latest = parse_hhmm(self.latest.as_ref().unwrap_or(&self.start))?;
+        let mut busy = head
+            .blocks
+            .iter()
+            .filter(|b| b.status != BlockStatus::Cancelled)
+            .collect::<Vec<_>>();
+        busy.sort_by_key(|b| &b.start);
+        for other in busy {
+            let time = parse_hhmm(&other.start)?;
+            if time >= start.saturating_add(block.duration) {
+                break;
+            }
+            start = start.max(time.saturating_add(other.duration));
+            if start > latest {
+                return Ok(None);
+            }
+        }
+        Ok(Some(format!("{:02}:{:02}", start / 60, start % 60)))
+    }
+}
+
+fn revise(
+    (mut day, offset): (DayPlan, usize),
+    reason: String,
+    edit: impl FnOnce(&mut Vec<Block>),
+) -> AppResult<(DayPlan, usize)> {
+    start_revision(&mut day, offset, Some(reason), None)?;
+    let position = offset + day.revisions.len() - 1;
+    day.revisions.drain(..day.revisions.len() - 1);
+    edit(&mut day.revisions[0].blocks);
+    normalize_blocks(&mut day.revisions[0].blocks);
+    Ok((day, position))
+}
+
+pub(super) async fn schedule(
+    State(state): State<AppState>,
+    Json(request): Json<Request>,
+) -> AppResult<Json<Preview>> {
+    let Request { mode, proposal } = request;
+    let dates = proposal.dates()?;
+    // Always lock in date order, including for two simultaneous opposite moves.
+    let mut guards = Vec::new();
+    for day in &dates {
+        guards.push(state.lock_for_date(day).lock_owned().await);
+    }
+    let incoming = match proposal.kind {
+        Kind::Move => messages::schedule_from(&proposal.source),
+        Kind::Repeat => messages::schedule_repeat(&proposal.source),
+    }
+    .to_string();
+    let outgoing = messages::schedule_move(&proposal.dates[0]).to_string();
+    let result = state
+        .io(move |state| {
+            let _guards = guards;
+            let store = state.planning_store()?;
+            let mut heads = BTreeMap::new();
+            for day in dates {
+                heads.insert(day.clone(), store.load_active(&day)?);
+            }
+            let fingerprint = digest(&serde_json::to_vec(&(&proposal, &heads))?);
+            if let Mode::Commit {
+                fingerprint: expected,
+            } = &mode
+                && expected != &fingerprint
+            {
+                return Err(AppError::Conflict(messages::schedule_changed()));
+            }
+            let source = heads
+                .remove(&proposal.source)
+                .ok_or_else(|| AppError::BadRequest(messages::schedule_dates()))?;
+            proposal.validate_source(&source.0)?;
+            let mut slots = BTreeMap::new();
+            let mut changes = Vec::new();
+            if proposal.kind == Kind::Move {
+                changes.push(revise(source, outgoing, |blocks| {
+                    blocks.retain(|b| b.id != proposal.block.id);
+                })?);
+            }
+            for (date, day) in heads {
+                let mut block = proposal.occurrence(&date)?;
+                let slot = proposal.slot(&block, &day.0)?;
+                slots.insert(date, slot.clone());
+                if let Some(start) = slot {
+                    block.start = start;
+                    changes.push(revise(day, incoming.clone(), |blocks| blocks.push(block))?);
+                }
+            }
+            if matches!(mode, Mode::Commit { .. }) {
+                if slots.values().any(Option::is_none) {
+                    return Err(AppError::Conflict(messages::schedule_conflict()));
+                }
+                store.append_heads(&changes)?;
+                for (day, _) in changes {
+                    state.events.send_day("plan_revised", &day.date);
+                }
+            }
+            Ok(Preview { fingerprint, slots })
+        })
+        .await?;
+    Ok(Json(result))
+}
