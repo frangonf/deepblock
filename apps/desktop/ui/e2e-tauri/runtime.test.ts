@@ -87,6 +87,7 @@ test.before(async () => {
 
   const sharedEnv = {
     ...process.env,
+    ...(process.env.DEEPBLOCK_TEST_LOCAL_OBSERVATIONS === '1' ? { WAYLAND_DISPLAY: undefined } : {}),
     XDG_DATA_HOME: path.join(fixtureRoot, 'data'),
     XDG_CONFIG_HOME: path.join(fixtureRoot, 'config'),
     XDG_STATE_HOME: path.join(fixtureRoot, 'state'),
@@ -181,4 +182,43 @@ test('desktop pins and reverses only the current saved intention', {
   await waitForBodyText('Unpin intention', 15_000);
   await clickButton('Unpin intention');
   await waitForBodyText('Pin for 15 minutes', 15_000);
+});
+
+test('opt-in observation controls pause, resume and erase in isolated Xvfb', {
+  timeout: 80_000,
+  skip: process.env.DEEPBLOCK_TEST_LOCAL_OBSERVATIONS !== '1' || process.platform !== 'linux',
+}, async () => {
+  assert.ok(fixtureRoot);
+  const display = process.env.DISPLAY;
+  assert.ok(display && /^:\d+$/.test(display));
+  // Do not change X properties or sample a personal desktop.
+  const owner = readFileSync('/tmp/.X' + display.slice(1) + '-lock', 'utf8').trim();
+  assert.match(owner, /^\d+$/);
+  assert.equal(readFileSync('/proc/' + owner + '/comm', 'utf8').trim(), 'Xvfb');
+  const app = spawn('xmessage', ['-name', 'sample', '-title', 'SyntheticWindow', 'Sample'], { stdio: 'ignore' });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 750));
+    const details = execFileSync('xwininfo', ['-name', 'SyntheticWindow'], { encoding: 'utf8' });
+    const id = details.match(/Window id: (0x[0-9a-f]+)/i)?.[1];
+    assert.ok(id);
+    execFileSync('xprop', ['-id', id, '-f', '_NET_WM_DESKTOP', '32c', '-set', '_NET_WM_DESKTOP', '2']);
+    execFileSync('xprop', ['-root', '-f', '_NET_ACTIVE_WINDOW', '32x', '-set', '_NET_ACTIVE_WINDOW', id]);
+    await client.elementClick(elementId(await client.findElement('xpath', "//a[normalize-space()='Recording']")));
+    async function choose(label: string) {
+      await waitForBodyText(label, 10_000);
+      const button = await client.findElement('xpath', "//button[normalize-space()='" + label + "']");
+      await client.elementClick(elementId(button));
+    }
+    await choose('Start local recording');
+    await waitForBodyText('Xmessage', 45_000);
+    await waitForBodyText('Workspace 3');
+    await choose('Pause');
+    await waitForBodyText('Recording paused');
+    await choose('Resume');
+    await choose('Stop');
+    await waitForBodyText('Recording is off');
+    await choose('Delete observations');
+    await choose('Stop and delete all local observations');
+    await waitForBodyText('No observed intervals');
+  } finally { app.kill(); }
 });

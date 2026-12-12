@@ -21,7 +21,7 @@ test('changes language without losing edits and remembers it across reloads', as
 test('Spanish pages fit the minimum desktop window', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('deepblock.language', 'es'));
   await page.setViewportSize({ width: 480, height: 480 });
-  for (const route of ['planner', 'compare', 'reality', 'review', 'notes', 'backlog', 'settings', 'help']) {
+  for (const route of ['planner', 'week', 'compare', 'reality', 'review', 'notes', 'backlog', 'settings', 'help']) {
     await page.goto(`/${route}`);
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(route === 'planner' ? page.getByTestId('planner-workspace') : page.locator('main > .grid')).toBeVisible();
@@ -49,4 +49,22 @@ test('Spanish planner saves the original label and shows localized server valida
   await page.getByLabel('Hora de fin (1–24)').fill('18');
   await page.getByRole('button', { name: 'Guardar ajustes' }).click();
   await expect(page.getByText(/La hora de inicio debe ser anterior a la hora de fin/)).toBeVisible();
+});
+
+test('keyboard commands restore focus and navigate a narrow Spanish week', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('deepblock.language', 'es'));
+  await page.setViewportSize({ width: 480, height: 480 });
+  await page.goto('/week?date=2052-06-02');
+  const next = page.getByRole('button', { name: 'Semana siguiente' });
+  await next.focus();
+  await page.keyboard.press('Meta+k');
+  const input = page.getByRole('textbox', { name: 'Buscar un comando' });
+  await expect(input).toBeFocused();
+  await input.fill('mañana');
+  await input.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Planificar mañana' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(next).toBeFocused();
+  await next.press('Enter');
+  await expect(page).toHaveURL(/date=2052-06-09/);
 });
