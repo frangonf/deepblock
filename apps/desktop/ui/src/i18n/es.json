@@ -765,5 +765,24 @@
     "hint": "Deja margen para imprevistos. Edita el borrador y guarda una revisión. Puedes cambiar de idea después. El registro es opcional.",
     "start": "Planificar un primer paso",
     "dismiss": "Ocultar guía"
+  },
+  "board": {
+    "minutes": "{{value}} min",
+    "rank": "Prioridad {{value}}",
+    "progress": "{{done}} de {{total}} pasos",
+    "depends": "En espera de {{label}}",
+    "next": "Repetir el {{date}}",
+    "details": "Detalles de la tarea",
+    "after": "Depende de",
+    "deadline": "Fecha límite",
+    "estimate": "Estimación en minutos",
+    "repeat_days": "Repetir cada N días desde la fecha seleccionada",
+    "priority": "Prioridad (0–3)",
+    "waiting": "En espera",
+    "step": "Añadir paso",
+    "save": "Guardar detalles",
+    "cancel": "Cancelar",
+    "planned": "Planificadas para este día",
+    "all": "Todos los proyectos"
   }
 }

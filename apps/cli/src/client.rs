@@ -328,6 +328,8 @@ impl DeepBlockClient {
                 .patch(format!("{}/backlog/{task_id}", self.base_url))
                 .json(&UpdateBacklogTaskRequest {
                     status: parse_backlog_status(&status)?,
+                    base: None,
+                    details: None,
                 }),
         )
         .await

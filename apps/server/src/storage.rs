@@ -60,7 +60,8 @@ impl PortablePlanning {
             match key.as_str() {
                 "context" => {}
                 "backlog" => {
-                    let _: Vec<Backlog> = serde_json::from_value(value.clone())?;
+                    let tasks: Vec<Backlog> = serde_json::from_value(value.clone())?;
+                    crate::models::validate_tasks(&tasks)?;
                 }
                 "global" => {
                     let _: GlobalState = serde_json::from_value(value.clone())?;

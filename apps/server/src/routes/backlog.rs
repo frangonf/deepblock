@@ -38,6 +38,7 @@ pub async fn create_backlog_task(
         id: next_backlog_task_id(&backlog),
         label,
         status: BacklogStatus::Todo,
+        details: None,
     });
 
     state.save_backlog_async(&backlog).await?;
@@ -58,7 +59,16 @@ pub async fn update_backlog_task(
         .find(|task| task.id == task_id)
         .ok_or_else(|| AppError::NotFound(crate::messages::task_missing(&task_id)))?;
 
+    if request.base.as_ref().is_some_and(|base| base != task)
+        || (request.details.is_some() && request.base.is_none())
+    {
+        return Err(AppError::Conflict(crate::messages::task_changed()));
+    }
+    if let Some(details) = request.details {
+        task.details = Some(details);
+    }
     task.status = request.status;
+    crate::models::validate_tasks(&backlog)?;
 
     state.save_backlog_async(&backlog).await?;
     state.events.send_refresh("backlog_updated");
@@ -78,6 +88,13 @@ pub async fn delete_backlog_task(
         .ok_or_else(|| AppError::NotFound(crate::messages::task_missing(&task_id)))?;
 
     backlog.remove(task_index);
+    for task in &mut backlog {
+        if let Some(details) = &mut task.details
+            && details.after.as_ref() == Some(&task_id)
+        {
+            details.after = None;
+        }
+    }
 
     state.save_backlog_async(&backlog).await?;
     state.events.send_refresh("backlog_deleted");

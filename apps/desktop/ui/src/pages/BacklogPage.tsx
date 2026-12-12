@@ -1,3 +1,5 @@
+import { TaskEditor } from '@/components/TaskDetails';
+import { Select } from '@/components/ui/select';
 import { useTranslation } from 'react-i18next';
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -11,7 +13,7 @@ import { toast } from "sonner";
 import {
   createBacklogTask,
   deleteBacklogTask,
-  getBacklog,
+  getBacklog, getContext,
   type BacklogItem,
   type BacklogStatus,
   updateBacklogTask,
@@ -50,8 +52,12 @@ export function BacklogPage() {
   const plan = useDayPlan(date);
   const blocks = plan.data?.revisions.at(-1)?.blocks ?? [];
   const { t } = useTranslation();
-  const columns: Array<{ status: BacklogStatus; title: string }> = [
+  const [project, filter] = useState('');
+  const projects = useQuery({queryKey: ['context'],queryFn: getContext}).data?.projects ?? [];
+  const columns: Array<{ status: BacklogStatus | 'planned' | 'waiting'; title: string }> = [
     { status: "todo", title: t('backlog.toDo') },
+    { status: 'planned', title: t('board.planned') },
+    { status: 'waiting', title: t('board.waiting') },
     { status: "inprogress", title: t('backlog.inProgress') },
     { status: "done", title: t('planner.done') },
   ];
@@ -91,7 +97,15 @@ export function BacklogPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const backlog = backlogQuery.data ?? [];
+  const tasks = backlogQuery.data ?? [];
+  const backlog = tasks.filter(task => !project || task.details?.project_id === project)
+    .sort((a,b) => (b.details?.priority ?? 0) - (a.details?.priority ?? 0));
+  const lane = (item:BacklogItem) => {
+    if (item.status === 'done') return item.status;
+    if (item.details?.waiting || tasks.some(dep => dep.id === item.details?.after && dep.status !== 'done')) return 'waiting';
+    if (item.status === 'todo' && blocks.some(block => block.status !== 'cancelled' && block.metadata.backlog_task_id === item.id)) return 'planned';
+    return item.status;
+  };
 
   return (
     <div className="grid gap-6">
@@ -129,6 +143,10 @@ export function BacklogPage() {
         </CardContent>
       </Card>
 
+      {projects.length > 0 && <Select aria-label={t('planner.project')} value={project} onChange={e => filter(e.target.value)}>
+        <option value="">{t('board.all')}</option>
+        {projects.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+      </Select>}
       <DayNavigation date={date} onChange={setDate} />
       {plan.error && <p role="alert">{t('compare.couldNotLoadThisDay')}</p>}
       {selected && backlogQuery.data && !backlog.some(item => item.id === selected) && (
@@ -136,17 +154,17 @@ export function BacklogPage() {
       )}
       {backlogQuery.isLoading ? <p role="status" className="text-sm text-muted">{t('backlog.loadingTasks')}</p> : backlogQuery.error ? <p role="alert" className="text-sm text-danger">{t('backlog.couldNotLoadTasks')} {backlogQuery.error.message}</p> : backlog.length === 0 ? <Card><CardHeader><CardTitle>{t('backlog.yourBacklogIsClear')}</CardTitle><CardDescription>{t('backlog.emptyHint')}</CardDescription></CardHeader></Card> : (
       <div className="grid gap-4 md:grid-cols-3">
-        {columns.map((column) => (
+        {columns.filter(column => column.status !== 'waiting' && column.status !== 'planned' || backlog.some(item => lane(item) === column.status)).map((column) => (
           <Card key={column.status}>
             <CardHeader>
               <CardTitle>{column.title}</CardTitle>
               <CardDescription>
-                {t('counts.task', { count: backlog.filter((item) => item.status === column.status).length })}
+                {t('counts.task', { count: backlog.filter((item) => lane(item) === column.status).length })}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
               {backlog
-                .filter((item) => item.status === column.status)
+                .filter((item) => lane(item) === column.status)
                 .map((item: BacklogItem) => {
                   const linked = blocks.filter(block => block.status !== 'cancelled' && block.metadata.backlog_task_id === item.id);
                   const canComplete = item.status === 'todo' && linked.some(block => block.status === 'done');
@@ -204,10 +222,11 @@ export function BacklogPage() {
                           </Button>
                         </div>
                       </div>
+                      <TaskEditor item={item} tasks={tasks} projects={projects} date={date} />
                     </div>
                   );
                 })}
-              {backlog.filter((item) => item.status === column.status)
+              {backlog.filter((item) => lane(item) === column.status)
                 .length === 0 ? (
                 <div className="rounded-[var(--db-radius)] border border-dashed border-line p-4 text-sm text-muted">
                   {t('backlog.noTasksHereYet')}
