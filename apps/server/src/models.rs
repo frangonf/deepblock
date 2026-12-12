@@ -55,6 +55,7 @@ pub struct GlobalState {
     pub mode: InteractionMode,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockType {
@@ -65,6 +66,7 @@ pub enum BlockType {
     Break,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockStatus {
@@ -75,6 +77,7 @@ pub enum BlockStatus {
     Done,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RevisionCopyMode {
@@ -84,6 +87,7 @@ pub enum RevisionCopyMode {
     Empty,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RevisionStrategy {
@@ -94,6 +98,7 @@ pub enum RevisionStrategy {
     Never,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub enum TimeFormat {
     #[serde(rename = "12h")]
@@ -103,6 +108,7 @@ pub enum TimeFormat {
     TwentyFourHour,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct RealityLog {
     #[serde(default)]
@@ -118,6 +124,7 @@ fn default_top_app() -> String {
     "Unknown".to_string()
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Block {
     pub id: String,
@@ -168,6 +175,7 @@ impl Block {
     }
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Revision {
     pub id: String,
@@ -177,6 +185,7 @@ pub struct Revision {
     pub blocks: Vec<Block>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChangeType {
@@ -187,6 +196,7 @@ pub enum ChangeType {
     Reposition,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ChangeLogEntry {
     pub timestamp: String,
@@ -197,6 +207,7 @@ pub struct ChangeLogEntry {
     pub details: BTreeMap<String, Value>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DayPlan {
     pub schema_version: u8,
@@ -270,6 +281,7 @@ where
     Option::<T>::deserialize(deserializer).map(Some)
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct UpdateBlockRequest {
     #[serde(
@@ -356,6 +368,7 @@ pub struct MoveBlockRequest {
 /// A single operation inside a `POST /plan/replan` batch. The `op` tag is
 /// deliberately not `type` — flattened block payloads already use `type` for
 /// the block type.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ReplanOperation {
@@ -376,6 +389,7 @@ pub enum ReplanOperation {
     },
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct ReplanRequest {
     /// Optional optimistic precondition: a full snapshot, not just a revision
@@ -414,6 +428,7 @@ pub struct ModeRequest {
     pub mode: InteractionMode,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ClientConfigUpdate {
     pub default_revision_copy_mode: Option<RevisionCopyMode>,
@@ -437,6 +452,7 @@ pub struct ClientConfigUpdate {
     pub notify_on_block_end: Option<bool>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ClientConfigResponse {
     pub default_revision_copy_mode: RevisionCopyMode,

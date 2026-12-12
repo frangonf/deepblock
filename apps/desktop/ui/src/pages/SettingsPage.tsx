@@ -83,7 +83,7 @@ export function SettingsPage() {
     onSuccess: async (response, submitted) => {
       // A slow response must not clear edits made after clicking Save.
       setDraft((current) => Object.fromEntries(
-        Object.entries(current).filter(([key, value]) => submitted[key as keyof ClientConfig] !== value),
+        Object.entries(current).filter(([key, value]) => submitted[key as keyof typeof submitted] !== value),
       ));
       queryClient.setQueryData(['config'], response);
       await queryClient.invalidateQueries({ queryKey: ['config'] });

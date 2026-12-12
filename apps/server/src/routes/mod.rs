@@ -91,11 +91,19 @@ async fn validate_local_request(
     next.run(request).await
 }
 
+#[cfg(test)]
+mod contract;
+
+const PLAN: &str = "/plan/{date}";
+const CONFIG: &str = "/config";
+const REPLAN: &str = "/plan/replan";
+const STATUS: &str = "/storage/status";
+
 pub fn router(state: AppState) -> Router {
     let policy = state.request_policy.clone();
     let dataset_state = state.clone();
     Router::new()
-        .route("/storage/status", get(storage::status))
+        .route(STATUS, get(storage::status))
         .route("/storage/export", get(storage::export))
         .route(
             "/storage/import/preview",
@@ -114,9 +122,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/intent/{date}", get(context::get_effective_intent))
         .route("/intent/{date}/history", get(context::get_intents))
-        .route("/plan/{date}", get(plans::get_plan_by_date))
+        .route(PLAN, get(plans::get_plan_by_date))
         .route("/plan/revise", post(plans::revise_plan))
-        .route("/plan/replan", post(plans::replan_batch))
+        .route(REPLAN, post(plans::replan_batch))
         .route("/plan/undo", post(plans::undo_plan))
         .route("/plan/redo", post(plans::redo_plan))
         .route("/plan/compare", get(compare::compare_plan))
@@ -156,10 +164,7 @@ pub fn router(state: AppState) -> Router {
             "/backlog/{task_id}",
             patch(backlog::update_backlog_task).delete(backlog::delete_backlog_task),
         )
-        .route(
-            "/config",
-            get(config::get_config).patch(config::patch_config),
-        )
+        .route(CONFIG, get(config::get_config).patch(config::patch_config))
         .route("/mode", get(mode::get_mode).post(mode::set_mode))
         .route(
             "/ws/events",
