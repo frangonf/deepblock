@@ -199,3 +199,68 @@ async fn restoring_a_different_type_clears_the_audit_but_retains_artifacts() {
             .is_some()
     );
 }
+
+#[tokio::test]
+async fn late_intent_write_failure_rolls_back_the_plan_and_undo_history() {
+    let dir = tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let app = app(state.clone());
+    let payload = seed(&app, false).await;
+    let before = state.load_today_plan().unwrap();
+    let history = state.load_history(&before.date).unwrap();
+    let uri = format!("/intent/{}/history", before.date);
+    let (status, intents) = request(&app, "GET", &uri, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let db =
+        rusqlite::Connection::open(deepblock_server::storage::PlanningStore::path(&state.paths))
+            .unwrap();
+    // commit_day has already written the day (including history) at this point.
+    db.execute_batch("CREATE TRIGGER reject_intent BEFORE INSERT ON intents BEGIN SELECT RAISE(ABORT, 'injected intent failure'); END;").unwrap();
+    let (status, detail) = request(&app, "POST", RESTORE, Some(payload.clone())).await;
+    db.execute_batch("DROP TRIGGER reject_intent").unwrap();
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(!detail.to_string().contains("injected intent failure"));
+    assert_eq!(state.load_today_plan().unwrap(), before);
+    assert_eq!(state.load_history(&before.date).unwrap(), history);
+    assert_eq!(request(&app, "GET", &uri, None).await.1, intents);
+    let (status, version) = request(&app, "POST", RESTORE, Some(payload)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(version["id"], "C");
+    assert_ne!(request(&app, "GET", &uri, None).await.1, intents);
+}
+
+#[tokio::test]
+async fn concurrent_restore_and_replan_share_a_single_winner() {
+    let dir = tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let app = app(state.clone());
+    let payload = seed(&app, false).await;
+    let before = state.load_today_plan().unwrap();
+    let replan = json!({"base_revision":payload["base_revision"],"operations":[{
+        "op":"update","block_id":payload["base_revision"]["blocks"][0]["id"],"start":"07:30"
+    }]});
+    let (restore, edit) = tokio::join!(
+        request(&app, "POST", RESTORE, Some(payload)),
+        request(&app, "POST", "/plan/replan", Some(replan)),
+    );
+    let current = state.load_today_plan().unwrap();
+    assert_eq!(current.revisions.len(), 3);
+    assert_eq!(current.revisions[..2], before.revisions);
+    let winner = &current.revisions[2];
+    let expected = match (restore.0, edit.0) {
+        (StatusCode::OK, StatusCode::CONFLICT) => restore.1,
+        (StatusCode::CONFLICT, StatusCode::OK) => edit.1["revisions"][2].clone(),
+        other => panic!("expected exactly one conflict, got {other:?}"),
+    };
+    assert_eq!(json!(winner), expected);
+    assert_eq!(
+        request(&app, "POST", "/plan/undo", None).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(state.load_today_plan().unwrap(), before);
+    assert_eq!(
+        request(&app, "POST", "/plan/redo", None).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(state.load_today_plan().unwrap(), current);
+}
