@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { isFixed } from "./calendarDraft";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -609,7 +610,7 @@ type RevisionCalendarColumnProps = {
   onDraftDelete?: (blockId: string) => void;
 };
 
-function RevisionCalendarColumn(props: RevisionCalendarColumnProps) {
+const RevisionCalendarColumn = memo(function RevisionCalendarColumn(props: RevisionCalendarColumnProps) {
   const themeMode = useThemeMode();
   const slotStep = Math.max(5, props.config?.rounding_interval ?? 15);
   const timeWindow = revisionTimeWindow({
@@ -634,7 +635,7 @@ function RevisionCalendarColumn(props: RevisionCalendarColumnProps) {
       timeWindow={timeWindow}
     />
   );
-}
+});
 
 function RevisionCalendarRuntime({
   revision,
@@ -1191,6 +1192,23 @@ function RevisionCalendarRuntime({
   );
 }
 
+// Headers stay in the grid so its full width, order and navigation never
+// depend on which Schedule-X instances are mounted. Read-only tracks have
+// equal widths. Measure their actual spacing to include gaps and font scaling.
+function historyWindow(strip: HTMLElement) {
+  const count = strip.children.length - 1;
+  if (count < 4 || strip.scrollWidth <= strip.clientWidth) return { start: 0, end: count };
+  const bounds = strip.getBoundingClientRect();
+  const first = strip.children[0].getBoundingClientRect().left;
+  const stride = strip.children[1].getBoundingClientRect().left - first;
+  if (stride <= 0) return { start: 0, end: count };
+  // Include one extra track on either side while panning.
+  return {
+    start: Math.max(0, Math.floor((bounds.left - first) / stride) - 1),
+    end: Math.min(count, Math.ceil((bounds.right - first) / stride) + 1),
+  };
+}
+
 export function PlannerCalendarView({
   draftReason,
   historyRevisions,
@@ -1227,7 +1245,9 @@ export function PlannerCalendarView({
   const { t } = useTranslation();
   const stripRef = useRef<HTMLElement>(null);
   const mirroredScrolls = useRef(new WeakMap<HTMLElement, number>());
-  const [historyNavigation, setHistoryNavigation] = useState({ overflow: false, earlier: false, current: false });
+  const [historyNavigation, setHistoryNavigation] = useState({
+    overflow: false, earlier: false, current: false, start: 0, end: 0,
+  });
   const historyVisible = showHistory && historyRevisions.length > 0;
   const currentRevisionId = currentRevision?.id;
   const showCurrentTimeLine =
@@ -1235,9 +1255,17 @@ export function PlannerCalendarView({
 
   const updateHistoryNavigation = useCallback((strip: HTMLElement) => {
     const scrollRange = strip.scrollWidth - strip.clientWidth;
-    const next = { overflow: scrollRange > 1, earlier: scrollRange + strip.scrollLeft > 1, current: strip.scrollLeft < -1 };
-    setHistoryNavigation((previous) => previous.overflow === next.overflow && previous.earlier === next.earlier && previous.current === next.current
-      ? previous : next);
+    const next = {
+      overflow: scrollRange > 1,
+      earlier: scrollRange + strip.scrollLeft > 1,
+      current: strip.scrollLeft < -1,
+      ...historyWindow(strip),
+    };
+    setHistoryNavigation((previous) =>
+      previous.overflow === next.overflow && previous.earlier === next.earlier &&
+      previous.current === next.current && previous.start === next.start && previous.end === next.end
+        ? previous : next,
+    );
   }, []);
 
   useLayoutEffect(() => {
@@ -1259,7 +1287,7 @@ export function PlannerCalendarView({
     if (earlier) strip.scrollBy({ left: earlier.getBoundingClientRect().left - left });
   };
 
-  const syncColumnScroll = (source: HTMLElement) => {
+  const syncColumnScroll = useCallback((source: HTMLElement) => {
     const top = source.scrollTop;
     const mirrored = mirroredScrolls.current.get(source);
     mirroredScrolls.current.delete(source);
@@ -1270,7 +1298,7 @@ export function PlannerCalendarView({
       column.scrollTop = top;
       mirroredScrolls.current.set(column, column.scrollTop);
     }
-  };
+  }, []);
 
   return (
     <div className="planner-calendar grid gap-4">
@@ -1306,17 +1334,19 @@ export function PlannerCalendarView({
             style={{ gridColumn: historyRevisions.length - index + 1 }}
           >
             <RevisionHeader revision={revision} isActive={false} />
-            <RevisionCalendarColumn
-              revision={revision}
-              selectedDate={selectedDate}
-              config={config}
-              scrollPositions={scrollPositions}
-              gridScale={gridScale}
-              isEditable={false}
-              isHistory
-              showCurrentTimeLine={false}
-              onColumnScroll={syncColumnScroll}
-            />
+            {index >= historyNavigation.start && index < historyNavigation.end && (
+              <RevisionCalendarColumn
+                revision={revision}
+                selectedDate={selectedDate}
+                config={config}
+                scrollPositions={scrollPositions}
+                gridScale={gridScale}
+                isEditable={false}
+                isHistory
+                showCurrentTimeLine={false}
+                onColumnScroll={syncColumnScroll}
+              />
+            )}
           </section>
         ))}
         <section

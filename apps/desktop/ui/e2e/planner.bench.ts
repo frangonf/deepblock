@@ -43,10 +43,23 @@ async function seed(request: APIRequestContext) {
 
 // Wait for the expected DOM and allow a frame for layout and paint. Include
 // Playwright round trips in all timings so local runs use the same boundaries.
-async function rendered(page: Page, count: number) {
+async function rendered(page: Page, columns: number) {
   await page.waitForFunction(
-    (n) => document.querySelectorAll('[data-testid="calendar-event"]').length === n,
-    count,
+    ({ columns, blocks }) => {
+      const current = document.querySelector('[data-testid="planner-calendar"]');
+      const strip = current?.parentElement;
+      if (!strip || strip.children.length !== columns) return false;
+      const bounds = strip.getBoundingClientRect();
+      let visible = 0;
+      for (const column of strip.children) {
+        const rect = column.getBoundingClientRect();
+        if (rect.left >= bounds.right || rect.right <= bounds.left) continue;
+        visible++;
+        if (column.querySelectorAll('[data-testid="calendar-event"]').length !== blocks) return false;
+      }
+      return visible > (columns === 1 ? 0 : 1);
+    },
+    { columns, blocks },
   );
   await page.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
@@ -91,7 +104,7 @@ test('measure a dense day and its revision history', async ({ request, page, bro
   });
   const calendar = await sample(5, async () => {
     await page.goto('/planner?date=' + date);
-    await rendered(page, blocks);
+    await rendered(page, 1);
   });
   await expect(page.getByTestId('calendar-event').filter({ hasText: 'Edit ' + revisions })).toHaveCount(1);
 
@@ -99,13 +112,15 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     3,
     async () => {
       await page.getByText('Show history', { exact: true }).click();
-      await rendered(page, blocks * revisions);
+      await rendered(page, revisions);
     },
     async () => {
       await page.getByText('Hide history', { exact: true }).click();
-      await rendered(page, blocks);
+      await rendered(page, 1);
     },
   );
+  const mountedColumns = await page.getByTestId('planner-calendar-column').count();
+  await expect(page.getByTestId('calendar-resource-header')).toHaveCount(revisions);
   await page.getByText('Review changes', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Review changes' });
   const slider = dialog.getByRole('slider');
@@ -131,6 +146,7 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     calendar,
     history,
     timeline,
+    mountedColumns,
   });
   console.log(output);
   await writeFile(info.outputPath('planner-timings.json'), output + '\n');

@@ -41,7 +41,9 @@ switching views. Calendar shows read-only revisions from oldest to newest,
 with the current plan on the right. The view opens on the current plan, and
 you can scroll left to see earlier revisions. When the columns overflow,
 **Earlier revision** and **Current plan** move between them. The columns share
-the same hours, vertical scroll, and zoom. With the revision area focused, use
+the same hours, vertical scroll, and zoom. For long histories the calendar keeps
+all headings in place and renders the visible schedules and their immediate
+neighbors as you scroll. The active calendar stays mounted. With the revision area focused, use
 the arrow keys to scroll or Escape to close history and return to the toggle.
 If the day has no earlier saved revisions, the planner says so. Artifact links
 remain saved-block metadata: save or discard draft changes before managing them.
