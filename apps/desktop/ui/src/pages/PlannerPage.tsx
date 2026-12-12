@@ -699,7 +699,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       </div>
 
       {inspect && plan && (
-        <RevisionInspector key={selectedDate} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}
+        <RevisionInspector key={selectedDate} date={selectedDate} editable={canEdit && !isCommittingDraft}
+          onRestored={invalidatePlan} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}
           reason={draft.reason} timeFormat={configQuery.data?.time_format ?? '24h'} close={()=>setInspect(false)} />
       )}
       {canEdit && activeRevision && (

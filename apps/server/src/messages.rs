@@ -434,6 +434,31 @@ message!(
     "No se encontró el entregable «{artifact}» en el bloque «{id}»"
 );
 message!(
+    restore_date(),
+    "Only today or a future day can be restored.",
+    "Solo se puede restaurar el plan de hoy o de un día futuro."
+);
+message!(
+    restore_source(),
+    "This version is no longer available. Choose an earlier saved version.",
+    "Esta versión ya no está disponible. Elige una versión anterior guardada."
+);
+message!(
+    restore_same(),
+    "This schedule already matches the saved plan.",
+    "Este horario ya coincide con el plan guardado."
+);
+message!(
+    restore_fixed(label, start),
+    "Restoring would affect '{label}', fixed at {start}. Unlock it first.",
+    "Restaurar afectaría a «{label}», con horario fijo a las {start}. Desbloquéalo primero."
+);
+message!(
+    restore_reason(id),
+    "Restored from revision {id}",
+    "Plan restaurado a partir de la versión {id}"
+);
+message!(
     outcome_date(),
     "Outcomes can only be recorded for today or past days.",
     "Solo se pueden registrar resultados de hoy o de días anteriores."

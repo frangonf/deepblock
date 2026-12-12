@@ -949,5 +949,13 @@
     "changed": "{{label}} in draft at {{start}} for {{duration}}",
     "value": "{{start}} · {{duration}} min",
     "help": "Focus a calendar block and press Alt+↑ or Alt+↓ to move it. Add Shift to shorten or extend it. Open the block and choose Adjust time for the same controls without dragging. All changes stay in your draft."
+  },
+  "restore": {
+    "hint": "Preview only. Saving adds a revision and keeps earlier versions. Shared blocks keep their current feedback and attachments.",
+    "preview": "Preview restore",
+    "save": "Save as new revision",
+    "back": "Back to history",
+    "dirty": "Save or discard your draft before restoring a version.",
+    "stale": "The plan changed. Go back and preview again."
   }
 }

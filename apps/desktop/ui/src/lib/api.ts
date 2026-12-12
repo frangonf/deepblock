@@ -385,6 +385,19 @@ export async function revisePlan(payload: { reason?: string; copy_mode?: Revisio
   });
 }
 
+export type RestoreRequest = {
+  base_revision: Revision;
+  source_revision: Revision;
+  mode: 'preview' | 'commit';
+};
+
+export async function restoreRevision(payload: RestoreRequest, date: string): Promise<Revision> {
+  return apiFetch<Revision>(withDate('/plan/restore-revision', date), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export type ReplanBatchOperation = components['schemas']['ReplanOperation'];
 
 export async function replanBatch(

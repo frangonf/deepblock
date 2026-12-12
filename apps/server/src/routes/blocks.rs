@@ -39,7 +39,7 @@ pub(crate) fn resolve_plan_date(date: Option<String>) -> AppResult<String> {
     }
 }
 
-fn parse_hhmm(value: &str) -> AppResult<u16> {
+pub(super) fn parse_hhmm(value: &str) -> AppResult<u16> {
     if value.len() != 5
         || !value.bytes().enumerate().all(|(i, b)| {
             if i == 2 {
