@@ -12,6 +12,12 @@ pnpm exec playwright test overview.spec.ts quick-block.spec.ts revision-inspecto
 
 The Spanish planning-day scenario starts in a 390 × 844 viewport, follows a change of plans and ends in a 1280 × 720 revision review. The smaller English scenarios isolate keyboard, touch and scheduling behavior. Browser assertions establish the resulting plan and revision history. They cannot establish whether a person can discover the controls unaided.
 
+### Planner visual regression
+
+Linux Chromium compares six focused regions in normal Playwright runs. They cover a small empty planner, a dense schedule, a protected overlap, an alternative, the Spanish timeline and a restore preview. The fixtures use a fixed clock, UTC, the bundled Inter font, explicit themes, reduced motion and a mask over the server-generated timestamp. On other platforms, continue to run the behavioral journeys. The pixel reference is Linux only.
+
+Run `pnpm -C apps/desktop/ui exec playwright test planner-visual.spec.ts`. On an intentional design change, inspect the expected, actual and diff images in the UI test results before using `--update-snapshots`. Review the changed PNGs and rerun without that flag. Keep the synthetic dates reserved for these fixtures.
+
 ### Observed session on a physical device
 
 Use mock commitments. Ask for consent before taking notes. Leave activity recording off. Give the participant the goal before naming any controls.
