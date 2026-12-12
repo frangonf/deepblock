@@ -5,6 +5,8 @@ mod revisions;
 #[cfg(test)]
 mod snapshot_tests;
 mod snapshots;
+#[cfg(test)]
+mod wal_tests;
 use crate::{
     config::DeepBlockPaths,
     context::{ContextCatalog, IntentSnapshot},
@@ -173,7 +175,17 @@ impl PlanningStore {
 
     pub fn open(paths: &DeepBlockPaths) -> AppResult<Self> {
         let target = Self::path(paths);
-        if !target.exists() {
+        if !target.try_exists()? {
+            // Never activate an unrelated database over recovery files.
+            for suffix in ["-wal", "-shm", "-journal"] {
+                if paths
+                    .data_root
+                    .join(format!("planning.sqlite3{suffix}"))
+                    .try_exists()?
+                {
+                    return Err(AppError::BadRequest(crate::messages::orphan_journal()));
+                }
+            }
             let legacy = read_legacy(paths)?;
             Self::activate(paths, &legacy)?;
         }
@@ -205,6 +217,14 @@ impl PlanningStore {
             projections::install(&tx)?;
             tx.commit()?;
         }
+        // Change journal mode only after validating the published database.
+        // SQLite replays committed frames on open. The WAL is never detached
+        // from the live database, even during whole-dataset replacement.
+        let mode: String = connection.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+        if !mode.eq_ignore_ascii_case("wal") {
+            return Err(AppError::BadRequest(crate::messages::wal_unavailable()));
+        }
+        connection.execute_batch("PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=1000;")?;
         let store = Self {
             connection: Mutex::new(connection),
         };
@@ -495,6 +515,15 @@ impl PlanningStore {
             destination,
             Some(|_: rusqlite::backup::Progress| {}),
         )?;
+        // SQLite backup includes committed WAL frames. Publish a portable
+        // rollback-mode copy so read-only restores never require sidecars.
+        let copy =
+            Connection::open_with_flags(destination, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let mode: String = copy.query_row("PRAGMA journal_mode=DELETE", [], |r| r.get(0))?;
+        if !mode.eq_ignore_ascii_case("delete") {
+            return Err(AppError::BadRequest(crate::messages::backup_manifest()));
+        }
+        copy.close().map_err(|(_, e)| e)?;
         Ok(())
     }
 }
@@ -792,6 +821,8 @@ pub fn backup_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<(
     fs::File::open(staged.path().join("planning.sqlite3"))?.sync_all()?;
     sync_staged_tree(staged.path())?;
     fs::rename(staged.path(), destination)?;
+    #[cfg(unix)]
+    fs::File::open(parent)?.sync_all()?;
     Ok(())
 }
 

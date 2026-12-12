@@ -31,8 +31,19 @@ Use foreign keys, a bounded busy timeout and FULL synchronous durability.
 Versioned migrations run inside a transaction. Unknown future database or export
 versions fail closed. Initial migration uses the rollback journal so closing the
 staging connection produces a self-contained database suitable for activation.
-WAL is unnecessary for the initial single-writer/small-workload design; if adopted
-later, backup must remain [WAL-aware](https://www.sqlite.org/wal.html).
+After validation and migration the live connection enables [write-ahead
+logging](https://www.sqlite.org/wal.html), FULL synchronization and automatic
+checkpoints at 1,000 pages. Keep the data root on a writable local filesystem.
+SQLite can recover committed frames even when the previous process exited
+during an incomplete checkpoint. This does not relax the single-owner lock.
+
+Keep `planning.sqlite3`, `planning.sqlite3-wal` and `planning.sqlite3-shm`
+together. Never remove sidecars to resolve a start failure. A missing database
+alongside journal files blocks new activation. Preserve the directory and
+restore a verified backup into a fresh root. Stop the owner and use
+`deepb storage backup` for a consistent SQLite snapshot. The backup API reads
+committed frames and the resulting copy uses rollback journaling so that it
+can be opened independently.
 
 Database schema version 2 adds an operational dataset generation row.
 The transactional upgrade preserves existing planning values. Generation changes
