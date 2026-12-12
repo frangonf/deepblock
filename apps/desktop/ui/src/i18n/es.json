@@ -25,7 +25,9 @@
     "restoreHint": "Vuelve a cargar la página para ver los datos restaurados. Los borradores anteriores siguen disponibles en Recuperación de datos, en Ajustes.",
     "reloadRestoredData": "Cargar datos restaurados",
     "connectingToStorage": "Conectando al almacenamiento de planes…",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "notifications": "Notificaciones",
+    "dismissNotification": "Cerrar notificación"
   },
   "advancedModulesStatus": {
     "optionalModules": "Módulos opcionales",
@@ -360,11 +362,13 @@
     "untitledWindow": "Ventana sin título",
     "watcherHealth": "Estado de los monitores",
     "watchersHint": "Monitores de ActivityWatch que DeepBlock consulta en este equipo.",
-    "watcher": "monitor",
+    "watcher": "Monitor de {{kind}}",
     "lastUpdate": "Última actualización: {{time}}",
     "noUpdatesYet": "Sin actualizaciones",
     "technicalDetails": "Detalles técnicos",
-    "activitywatchServer": "Servidor de ActivityWatch"
+    "activitywatchServer": "Servidor de ActivityWatch",
+    "otherWatcher": "Otro monitor",
+    "uncategorized": "Sin categoría"
   },
   "backlog": {
     "toDo": "Por hacer",
@@ -508,7 +512,8 @@
     "installedActivityWatch": "ActivityWatch.app instalado:",
     "localOnly": "La gestión de la copia incluida se limita a direcciones locales de ActivityWatch.",
     "saveSettings": "Guardar ajustes",
-    "language": "Idioma en este dispositivo"
+    "language": "Idioma en este dispositivo",
+    "shellHint": "Si `{{directory}}` no está en la variable PATH, añade `export PATH=\"{{directory}}:$PATH\"` al perfil de tu terminal."
   },
   "values": {
     "focus": "concentración",
@@ -552,7 +557,16 @@
     "status": "estado",
     "artifacts": "entregables",
     "next_action": "siguiente acción",
-    "metadata": "metadatos"
+    "metadata": "metadatos",
+    "window": "ventanas",
+    "web": "navegación",
+    "afk": "ausencias",
+    "content_path": "ruta del entregable",
+    "project_id": "proyecto",
+    "goal_id": "objetivo",
+    "completed": "completado",
+    "true": "sí",
+    "false": "no"
   },
   "counts": {
     "day_one": "{{count}} día",
@@ -589,7 +603,22 @@
     "not_found": "No se encontró el recurso",
     "conflict": "Conflicto de cambios",
     "internal_error": "Error interno del servidor",
-    "withDetail": "{{message}}: {{detail}}"
+    "withDetail": "{{message}}: {{detail}}",
+    "dialogClosed": "El diálogo de archivos se cerró inesperadamente",
+    "importSize": "La importación supera 1 GiB",
+    "previewFailed": "No se pudo previsualizar la importación",
+    "exportFailed": "No se pudo exportar",
+    "destination": "Destino no válido",
+    "draftSize": "La recuperación de borradores supera 16 MiB",
+    "desktopError": "No se pudo completar la operación de escritorio",
+    "network": "No se pudo conectar a DeepBlock. Comprueba la conexión y vuelve a intentarlo.",
+    "invalidResponse": "La respuesta de DeepBlock no es válida.",
+    "invalidInput": "Comprueba el formato y los límites de los valores enviados.",
+    "invalidEndpoint": "La vista previa de la importación requiere un servidor HTTP(S) local.",
+    "homeMissing": "No se ha definido HOME.",
+    "runtimeLock": "No se pudo acceder al proceso de ActivityWatch.",
+    "binaryMissing": "No se encontró el ejecutable incluido.",
+    "launchFailed": "No se pudo abrir la instalación de ActivityWatch."
   },
   "suggestions": {
     "adjust_estimate": "Ajusta la próxima versión o revisa tus estimaciones para este tipo de trabajo.",

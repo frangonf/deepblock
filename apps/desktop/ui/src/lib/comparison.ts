@@ -7,12 +7,12 @@ function fieldValue(field: string, value: unknown): string {
   if (field === "duration" || field === "actual_duration")
     return formatMinutes(Number(value));
   if (field === "focus_rating") return `${String(value)}/5`;
-  if (field === "type" || field === "status") return displayValue(String(value));
+  if (field === "type" || field === "status" || typeof value === "boolean") return displayValue(String(value));
   if (Array.isArray(value))
     return value.length ? value.map(String).join(", ") : displayValue("none");
   if (typeof value === "object")
     return Object.entries(value as Record<string, unknown>)
-      .map(([key, item]) => `${key.replace(/_/g, " ")}: ${String(item)}`)
+      .map(([key, item]) => `${displayValue(key)}: ${typeof item === "boolean" ? displayValue(String(item)) : String(item)}`)
       .join("; ");
   return String(value);
 }

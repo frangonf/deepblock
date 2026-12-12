@@ -1,4 +1,4 @@
-import { translate } from '@/i18n';
+import { translate, desktopError } from '@/i18n';
 export type ClientRuntime = 'desktop' | 'web';
 const WEB_SERVER_PORT_CANDIDATES = [8005, 8000] as const;
 
@@ -95,7 +95,11 @@ export async function invokeTauriCommand<T>(command: string, args?: Record<strin
   }
 
   const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<T>(command, args);
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw new Error(desktopError(error), { cause: error });
+  }
 }
 
 export async function isNotificationPermissionGranted() {

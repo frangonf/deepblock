@@ -1,4 +1,4 @@
-import { translate, requestError } from '@/i18n';
+import { translate, requestError, language, fetchLocal } from '@/i18n';
 import { assertDataset, ensureDataset, retireDataset, checkDataset } from '@/lib/dataset';
 import { invokeTauriCommand, isTauriRuntime, resolveBrowserApiBaseUrl } from '@/lib/runtime';
 
@@ -149,7 +149,7 @@ export type DesktopDistributionStatus = {
     installed: boolean;
     managed_by_deepblock: boolean;
     blocked_by_existing_entry: boolean;
-    shell_path_hint: string | null;
+    shell_path_directory: string | null;
   };
   activitywatch: {
     enabled: boolean;
@@ -252,12 +252,13 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   assertDataset();
   const headers: Record<string, string> = {
     'x-deepblock-dataset-generation': generation,
+    'Accept-Language': language(),
     ...(init?.headers as Record<string, string> ?? {}),
   };
   if (init?.body) {
     headers['Content-Type'] = headers['Content-Type'] ?? 'application/json';
   }
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetchLocal(`${baseUrl}${path}`, {
     ...init,
     headers,
   });
@@ -268,10 +269,14 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message = await response.text();
     if (response.status === 409) await checkDataset(baseUrl);
-    throw new Error(requestError(message || `${response.status} ${response.statusText}`));
+    throw new Error(requestError(message || `${response.status} ${response.statusText}`, response.status));
   }
 
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    throw new Error(translate('errors.invalidResponse'), { cause: error });
+  }
 }
 
 export async function getDesktopMetadata(): Promise<DesktopMetadata> {
@@ -291,7 +296,7 @@ export async function getDesktopDistributionStatus(): Promise<DesktopDistributio
         installed: false,
         managed_by_deepblock: false,
         blocked_by_existing_entry: false,
-        shell_path_hint: null,
+        shell_path_directory: null,
       },
       activitywatch: {
         enabled: status.enabled,
@@ -550,21 +555,21 @@ export type ImportPreview = { preview_id: string; current: StorageCounts; incomi
 export function getStorageStatus(): Promise<StorageStatus> { return apiFetch('/storage/status'); }
 export function previewRecovery(): Promise<ImportPreview> { return apiFetch('/storage/recovery/preview', { method: 'POST' }); }
 export async function previewImport(file: File): Promise<ImportPreview | null> {
-  if (isTauriRuntime()) return invokeTauriCommand<ImportPreview | null>('desktop_import_preview');
+  if (isTauriRuntime()) return invokeTauriCommand<ImportPreview | null>('desktop_import_preview', { language: language() });
   if (file.size > 1024 * 1024 * 1024) throw new Error(translate('api.importExceeds1GiB'));
   return apiFetch('/storage/import/preview', { method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file });
 }
-export async function nativeImportPreview(): Promise<ImportPreview | null> { return invokeTauriCommand('desktop_import_preview'); }
+export async function nativeImportPreview(): Promise<ImportPreview | null> { return invokeTauriCommand('desktop_import_preview', { language: language() }); }
 export async function commitImport(previewId: string) {
   const result = await apiFetch<{ generation: string }>('/storage/import/commit', { method: 'POST', body: JSON.stringify({preview_id: previewId}) });
   retireDataset();
   return result;
 }
 export async function downloadBundle(recovery = false): Promise<boolean> {
-  if (isTauriRuntime()) return invokeTauriCommand<boolean>('desktop_export_bundle', { recovery });
+  if (isTauriRuntime()) return invokeTauriCommand<boolean>('desktop_export_bundle', { recovery, language: language() });
   const base = await apiBaseUrl();
   assertDataset();
-  const response = await fetch(`${base}/storage/${recovery ? 'recovery' : 'export'}`);
+  const response = await fetchLocal(`${base}/storage/${recovery ? 'recovery' : 'export'}`, { headers: { 'Accept-Language': language() } });
   if (!response.ok) throw new Error(requestError(await response.text()));
   const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement('a');

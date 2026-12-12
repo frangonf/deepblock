@@ -1,4 +1,4 @@
-import { displayValue } from '@/i18n';
+import { revisionReason, displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useState } from "react";
 import {
@@ -114,7 +114,7 @@ export function PlannerListView({
             <div>
               <CardTitle>{t('planner.revision')} {revision.id}</CardTitle>
               <CardDescription>
-                {revision.reason ||
+                {revisionReason(revision.reason, revision.id) ||
                   (revisionIndex === 0 && !isActiveRevision
                     ? t('planner.initialPlan')
                     : t('planner.noReasonRecorded'))}

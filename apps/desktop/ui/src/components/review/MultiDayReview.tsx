@@ -1,3 +1,4 @@
+import { revisionReason } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -40,7 +41,7 @@ export function MultiDayReview({ date }: { date: string }) {
       </div>}
       <div className="grid gap-2">{query.data?.days.map((day) => <details key={day.date} className="rounded-[var(--db-radius)] border border-line p-3 text-sm">
         <summary className="cursor-pointer">{formatPlanDate(day.date)} · {day.revision_id === null ? t('review.noSavedPlan') : t('review.revisionNumber', { revision: day.revision_id })} · {day.totals.planned_minutes} {t('review.planned')} {day.totals.reported_minutes === null ? t('review.noReportedMinutes') : t('review.reported', { minutes: day.totals.reported_minutes })}</summary>
-        <p className="mt-2 text-muted">{t('review.minutesCoverage')} {day.totals.minutes_reported_blocks}/{day.totals.eligible_blocks} {t('review.blocksRevisionReasons')} {day.revision_reasons.join('; ') || t('review.noneRecorded')}.</p>
+        <p className="mt-2 text-muted">{t('review.minutesCoverage')} {day.totals.minutes_reported_blocks}/{day.totals.eligible_blocks} {t('review.blocksRevisionReasons')} {day.revision_reasons.map((reason, index) => index === 0 ? revisionReason(reason, 'A') : reason).join('; ') || t('review.noneRecorded')}.</p>
       </details>)}</div>
       <p className="text-xs text-muted">{t('review.rangeMethod')}</p>
     </CardContent></Card>;

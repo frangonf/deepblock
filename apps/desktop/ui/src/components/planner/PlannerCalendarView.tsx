@@ -1,4 +1,4 @@
-import { displayValue, calendarLocale } from '@/i18n';
+import { revisionReason, displayValue, calendarLocale } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
@@ -300,7 +300,7 @@ function RevisionHeader({
         {t('planner.revision')} {revision.id}
       </span>
       <span className="truncate text-xs text-muted">
-        {revision.reason ?? t('planner.noReasonRecorded')}
+        {revisionReason(revision.reason, revision.id) ?? t('planner.noReasonRecorded')}
       </span>
     </div>
   );

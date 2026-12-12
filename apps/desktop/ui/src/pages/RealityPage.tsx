@@ -87,7 +87,7 @@ export function RealityPage() {
                     {t('reality.categoryMatch')} {block.reality!.focus_score}%
                   </div>
                   <div className="rounded-full border border-line bg-raised px-3 py-1 text-sm text-muted">
-                    {t('reality.topApp')} {block.reality!.top_app}
+                    {t('reality.topApp')} {block.reality!.top_app === 'Unknown' ? t('activityWatch.unknownApp') : block.reality!.top_app}
                   </div>
                   <div className="rounded-full border border-line bg-raised px-3 py-1 text-sm text-muted">
                     {t('reality.active')} {formatMinutes(Math.round(block.reality!.total_active_seconds / 60))}
@@ -97,7 +97,7 @@ export function RealityPage() {
                   <div className="flex flex-wrap gap-2 lg:justify-end">
                     {Object.entries(block.reality!.category_breakdown).map(([category, seconds]) => (
                       <div key={category} className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
-                        {category} · {formatMinutes(Math.round(seconds / 60))}
+                        {category === 'Uncategorized' ? t('activityWatch.uncategorized') : category} · {formatMinutes(Math.round(seconds / 60))}
                       </div>
                     ))}
                   </div>

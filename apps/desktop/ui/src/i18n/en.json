@@ -25,7 +25,9 @@
     "restoreHint": "Reload to view the restored data. Older unsaved drafts remain available under Data recovery in Settings.",
     "reloadRestoredData": "Reload restored data",
     "connectingToStorage": "Connecting to planning storage…",
-    "retry": "Retry"
+    "retry": "Retry",
+    "notifications": "Notifications",
+    "dismissNotification": "Dismiss notification"
   },
   "advancedModulesStatus": {
     "optionalModules": "Optional modules",
@@ -360,11 +362,13 @@
     "untitledWindow": "Untitled window",
     "watcherHealth": "Watcher health",
     "watchersHint": "The ActivityWatch watchers DeepBlock reads on this machine.",
-    "watcher": "watcher",
+    "watcher": "{{kind}} watcher",
     "lastUpdate": "Last update {{time}}",
     "noUpdatesYet": "No updates yet",
     "technicalDetails": "Technical details",
-    "activitywatchServer": "ActivityWatch server"
+    "activitywatchServer": "ActivityWatch server",
+    "otherWatcher": "Other watcher",
+    "uncategorized": "Uncategorized"
   },
   "backlog": {
     "toDo": "To do",
@@ -508,7 +512,8 @@
     "installedActivityWatch": "Installed ActivityWatch.app:",
     "localOnly": "Bundled runtime management is limited to local ActivityWatch URLs.",
     "saveSettings": "Save settings",
-    "language": "Language on this device"
+    "language": "Language on this device",
+    "shellHint": "If `{{directory}}` is not already on your shell PATH, add `export PATH=\"{{directory}}:$PATH\"` to your shell profile."
   },
   "values": {
     "focus": "focus",
@@ -552,7 +557,16 @@
     "status": "status",
     "artifacts": "artifacts",
     "next_action": "next action",
-    "metadata": "metadata"
+    "metadata": "metadata",
+    "window": "window",
+    "web": "web",
+    "afk": "AFK",
+    "content_path": "artifact path",
+    "project_id": "project",
+    "goal_id": "goal",
+    "completed": "completed",
+    "true": "yes",
+    "false": "no"
   },
   "counts": {
     "day_one": "{{count}} day",
@@ -589,7 +603,22 @@
     "not_found": "Not found",
     "conflict": "Conflicting changes",
     "internal_error": "Internal server error",
-    "withDetail": "{{message}}: {{detail}}"
+    "withDetail": "{{message}}: {{detail}}",
+    "dialogClosed": "File dialog closed unexpectedly",
+    "importSize": "Import exceeds 1 GiB",
+    "previewFailed": "Import preview failed",
+    "exportFailed": "Export failed",
+    "destination": "Invalid destination",
+    "draftSize": "Draft recovery exceeds 16 MiB",
+    "desktopError": "Desktop operation failed",
+    "network": "Could not reach DeepBlock. Check the connection and try again.",
+    "invalidResponse": "DeepBlock returned an invalid response.",
+    "invalidInput": "Check the format and range of the submitted values.",
+    "invalidEndpoint": "Import preview requires a loopback HTTP(S) endpoint",
+    "homeMissing": "HOME is not set",
+    "runtimeLock": "Could not access the ActivityWatch process.",
+    "binaryMissing": "Bundled binary path not found.",
+    "launchFailed": "Could not open the installed ActivityWatch app."
   },
   "suggestions": {
     "adjust_estimate": "Adjust the next revision or update your estimates for this kind of work.",

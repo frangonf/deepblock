@@ -29,3 +29,24 @@ test('Spanish pages fit the minimum desktop window', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), route).toBeLessThanOrEqual(1);
   }
 });
+
+test('Spanish planner saves the original label and shows localized server validation', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('deepblock.language', 'es'));
+  await page.goto('/planner?date=2044-06-11');
+  await page.getByTestId('planner-view-list').click();
+  await expect(page.getByText('Plan inicial', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Añadir bloque', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nombre', { exact: true }).fill('Morning work & revisión');
+  await dialog.getByLabel('Inicio', { exact: true }).fill('09:00');
+  await dialog.getByRole('button', { name: 'Aplicar al borrador' }).click();
+  await page.getByRole('button', { name: 'Guardar plan revisado' }).click();
+  await expect(page.getByText('Todos los cambios guardados')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Morning work & revisión', { exact: true }).first()).toBeVisible();
+  await page.goto('/settings');
+  await page.getByLabel('Hora de inicio (0–23)').fill('23');
+  await page.getByLabel('Hora de fin (1–24)').fill('18');
+  await page.getByRole('button', { name: 'Guardar ajustes' }).click();
+  await expect(page.getByText(/La hora de inicio debe ser anterior a la hora de fin/)).toBeVisible();
+});

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { translate, locale } from '@/i18n';
+import { translate, locale, language } from '@/i18n';
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -110,6 +110,7 @@ export function DataSettings() {
     if (isTauriRuntime()) {
       const saved = await invokeTauriCommand<boolean>("desktop_export_drafts", {
         content,
+        language: language(),
       });
       if (!saved) {
         setNotice(t('dataSettings.saveCancelled'));

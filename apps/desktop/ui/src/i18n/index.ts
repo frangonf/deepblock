@@ -46,6 +46,7 @@ export async function changeLanguage(value: string) {
   }
 }
 
+export const language = () => supportedLanguage(i18n.language);
 export const translate = i18n.t.bind(i18n);
 // Preserve day-first plan headings and the English calendar's AM/PM labels.
 export const locale = () => i18n.language === 'es' ? 'es-ES' : 'en-GB';
@@ -61,11 +62,38 @@ export function suggestionText(code: string | undefined, fallback: string) {
   return translate(`suggestions.${code as keyof typeof en.suggestions}`);
 }
 
-export function requestError(body: string): string {
+export function revisionReason(reason: string | null, revisionId: string) {
+  // The original revision uses a server sentinel also needed for draft comparisons.
+  return revisionId === 'A' && reason === en.planner.initialPlan
+    ? translate('planner.initialPlan') : reason;
+}
+
+export function desktopError(value: unknown): string {
+  const detail = value instanceof Error ? value.message : String(value);
+  if (Object.hasOwn(en.errors, detail) && detail !== 'withDetail') {
+    return translate(`errors.${detail as keyof typeof en.errors}`);
+  }
+  if (detail.startsWith('{')) return requestError(detail);
+  return translate('errors.withDetail', { message: translate('errors.desktopError'), detail });
+}
+
+export async function fetchLocal(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof TypeError) throw new Error(translate('errors.network'), { cause: error });
+    throw error;
+  }
+}
+
+export function requestError(body: string, status?: number): string {
   let payload: unknown;
   try {
     payload = JSON.parse(body);
   } catch {
+    if (status === 422 || (status === 400 && /^(Failed to deserialize|Failed to parse)/.test(body))) {
+      return translate('errors.invalidInput');
+    }
     return body;
   }
   if (!payload || typeof payload !== 'object' || !('detail' in payload) || typeof payload.detail !== 'string') {

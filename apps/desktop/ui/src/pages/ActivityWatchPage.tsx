@@ -68,7 +68,7 @@ function RankedList({
             <div key={item.label} className="space-y-2 rounded-[var(--db-radius)] border border-line bg-raised p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-ink">{item.label}</div>
+                  <div className="truncate text-sm font-medium text-ink">{item.label === 'Unknown' ? t('activityWatch.unknownApp') : item.label}</div>
                   {item.detail ? <div className="truncate text-xs text-muted">{item.detail}</div> : null}
                 </div>
                 <div className="shrink-0 text-xs text-muted">{formatDurationSeconds(item.duration_seconds)}</div>
@@ -247,7 +247,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
         <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {summary.watchers.map((watcher) => (
             <div key={watcher.bucket_id} className="rounded-[var(--db-radius)] border border-line bg-raised p-4 text-sm">
-              <div className="font-medium capitalize text-ink">{watcher.kind} {t('activityWatch.watcher')}</div>
+              <div className="font-medium text-ink">{watcher.kind === 'other' ? t('activityWatch.otherWatcher') : t('activityWatch.watcher', { kind: displayValue(watcher.kind) })}</div>
               <div className="mt-1 text-muted">{watcher.client}</div>
               <div className="mt-2 text-xs text-muted">
                 {watcher.last_updated ? t('activityWatch.lastUpdate', { time: timestamp(watcher.last_updated) }) : t('activityWatch.noUpdatesYet')}

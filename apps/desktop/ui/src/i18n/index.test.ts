@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatMinutes, formatNumber, formatPlanDate, formatClock } from '@/lib/utils';
-import { changeLanguage, displayValue, requestError, suggestionText, translate } from './index';
+import { changeLanguage, desktopError, revisionReason, displayValue, requestError, suggestionText, translate } from './index';
 import en from './en.json';
 import es from './es.json';
 
@@ -38,6 +38,19 @@ describe('bundled languages', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(formatClock(new Date('2026-03-01T08:30:00'), '12h', 'numeric')).toMatch(/8:30\sAM/);
     expect(translate('reminders.start', { label: 'Work', count: 2 })).toBe('Work starts in 2 minutes.');
+  });
+
+  it('translates system messages without interpreting user labels or changing identifiers', async () => {
+    await changeLanguage('es');
+    expect(revisionReason('Initial plan', 'A')).toBe('Plan inicial');
+    expect(revisionReason('Initial plan', 'B')).toBe('Initial plan');
+    expect(revisionReason('My plan', 'A')).toBe('My plan');
+    expect(desktopError('dialogClosed')).toContain('diálogo');
+    expect(desktopError('invalidEndpoint')).toContain('servidor HTTP(S) local');
+    expect(desktopError('{"code":"conflict","detail":"Plan A"}')).toBe('Conflicto de cambios: Plan A');
+    expect(requestError('Bad input', 422)).toContain('valores enviados');
+    expect(translate('activityWatch.watcher', { kind: displayValue('afk') })).toBe('Monitor de ausencias');
+    expect(translate('settings.shellHint', { directory: '/test/bin' })).toContain('export PATH="/test/bin:$PATH"');
   });
 
   it('uses the current session when persistence is unavailable', async () => {

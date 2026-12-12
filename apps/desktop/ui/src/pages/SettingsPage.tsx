@@ -285,7 +285,9 @@ export function SettingsPage() {
             {distribution?.supported && (
               <div className="grid gap-1 text-xs text-muted">
                 {distribution.cli.bundled_path && <div>{t('settings.bundledBinary')} {distribution.cli.bundled_path}</div>}
-                {distribution.cli.shell_path_hint && <div>{distribution.cli.shell_path_hint}</div>}
+                {distribution.cli.shell_path_directory && (
+                  <div>{t('settings.shellHint', { directory: distribution.cli.shell_path_directory })}</div>
+                )}
               </div>
             )}
           </div>

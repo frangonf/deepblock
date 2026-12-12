@@ -44,7 +44,7 @@ pub struct CliShimStatus {
     pub installed: bool,
     pub managed_by_deepblock: bool,
     pub blocked_by_existing_entry: bool,
-    pub shell_path_hint: Option<String>,
+    pub shell_path_directory: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -109,7 +109,7 @@ pub fn current_distribution_status<R: Runtime>(
                 installed: false,
                 managed_by_deepblock: false,
                 blocked_by_existing_entry: false,
-                shell_path_hint: None,
+                shell_path_directory: None,
             },
             activitywatch: ActivityWatchRuntimeStatus {
                 enabled: settings.enabled,
@@ -282,13 +282,9 @@ fn cli_shim_status<R: Runtime>(app: &AppHandle<R>) -> io::Result<CliShimStatus> 
             Err(error) => return Err(error),
         };
 
-    let shell_path_hint = install_path.parent().map(|parent| {
-        format!(
-            "If `{}` is not already on your shell PATH, add `export PATH=\"{}:$PATH\"` to your shell profile.",
-            parent.display(),
-            parent.display()
-        )
-    });
+    let shell_path_directory = install_path
+        .parent()
+        .map(|parent| parent.display().to_string());
 
     Ok(CliShimStatus {
         bundled_path: Some(bundled_path.display().to_string()),
@@ -297,7 +293,7 @@ fn cli_shim_status<R: Runtime>(app: &AppHandle<R>) -> io::Result<CliShimStatus> 
         installed,
         managed_by_deepblock,
         blocked_by_existing_entry,
-        shell_path_hint,
+        shell_path_directory,
     })
 }
 
@@ -340,7 +336,7 @@ fn activitywatch_runtime_status<R: Runtime>(
 #[cfg(target_os = "macos")]
 fn cli_shim_install_path() -> io::Result<PathBuf> {
     let home_dir =
-        home_dir().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "HOME is not set"))?;
+        home_dir().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "homeMissing"))?;
     Ok(home_dir.join(".local/bin/deepb"))
 }
 
@@ -349,7 +345,7 @@ fn bundled_children_running(managed: &ManagedChildren) -> io::Result<bool> {
     let children = managed
         .children
         .lock()
-        .map_err(|_| io::Error::other("activitywatch child lock poisoned"))?;
+        .map_err(|_| io::Error::other("runtimeLock"))?;
     Ok(!children.is_empty())
 }
 
@@ -377,7 +373,7 @@ fn launch_bundled_activitywatch_impl<R: Runtime>(
     let mut children = managed
         .children
         .lock()
-        .map_err(|_| io::Error::other("activitywatch child lock poisoned"))?;
+        .map_err(|_| io::Error::other("runtimeLock"))?;
     if !children.is_empty() {
         return Ok(());
     }
@@ -455,10 +451,7 @@ fn launch_system_activitywatch(app_path: &Path) -> io::Result<()> {
     if status.success() {
         Ok(())
     } else {
-        Err(io::Error::other(format!(
-            "failed to open installed ActivityWatch app at {}",
-            app_path.display()
-        )))
+        Err(io::Error::other("launchFailed"))
     }
 }
 
@@ -486,7 +479,7 @@ fn bundled_binary_path<R: Runtime>(app: &AppHandle<R>, name: &str) -> io::Result
         }
     }
 
-    fallback.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no bundled binary path"))
+    fallback.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "binaryMissing"))
 }
 
 #[cfg(target_os = "macos")]
