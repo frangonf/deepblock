@@ -212,7 +212,19 @@
     "completed_one": "{{count}} completado",
     "completed_other": "{{count}} completados",
     "defaultReason": "Plan revisado a partir de {{revision}}",
-    "moreActions": "Más acciones"
+    "moreActions": "Más acciones",
+    "undoEdit": "Deshacer edición",
+    "draftActions": "Acciones del borrador",
+    "blockDetails": "Detalles del bloque",
+    "historyNavigation": "Navegación por el historial",
+    "earlierRevision": "Versión anterior",
+    "currentPlan": "Plan actual",
+    "planRevisions": "Versiones del plan",
+    "noEarlier": "No hay versiones anteriores para este día.",
+    "calendarZoom": "Zoom del calendario",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "shortSave": "Guardar"
   },
   "review": {
     "intentHistory": "Historial de intenciones",
@@ -425,7 +437,7 @@
     "focusAndReflectIntent": "Concentración y reflexión",
     "intentHint": "El selector de intención de la cabecera indica si estás trabajando en el plan (concentración) o revisándolo (reflexión). La selección se comparte entre el navegador y la aplicación de escritorio. No cambia la edición ni los recordatorios.",
     "keyboardNavigation": "Navegación con teclado",
-    "keyboardHint": "Tab y Mayús+Tab permiten desplazarse entre controles. Intro y Espacio los activan y Esc cierra los cuadros de diálogo. Usa el selector de fecha y los botones de día anterior y siguiente para cambiar de día. No hay otros atajos."
+    "keyboardHint": "En el planificador, pulsa C para añadir un bloque, Ctrl o Cmd+Z para deshacer una edición y Ctrl o Cmd+S para guardar. Usa Tab para cambiar de control y Esc para cerrar el editor."
   },
   "notes": {
     "todaySNoteCreated": "Nota de hoy creada",

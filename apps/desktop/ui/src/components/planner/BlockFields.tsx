@@ -72,6 +72,27 @@ export function BlockFields({ form: { values, update }, compact = false }: {
   const { t } = useTranslation();
   const id = useId();
   const columns = compact ? 'block-fields__row grid min-w-0 gap-3' : 'block-fields__row grid min-w-0 gap-4';
+  const status = <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label={t('planner.status')} />;
+  const details = <>
+    {compact && status}
+    <div className={columns}>
+      <label className="grid min-w-0 gap-2 text-sm text-muted">
+        <span>{t('planner.focusRating')}</span>
+        {!compact && <small id={`${id}-focus`}>{t('planner.optional1LowTo5High')}</small>}
+        <Input type="number" aria-label={t('planner.focusRating')} min={1} max={5} aria-describedby={compact ? undefined : `${id}-focus`} value={values.focusRating} onChange={(event) => update('focusRating', event.target.value)} />
+      </label>
+      <label className="grid min-w-0 gap-2 text-sm text-muted">
+        <span>{t('planner.artifactPath')}</span>
+        {!compact && <small>{t('planner.optional')}</small>}
+        <Input aria-label={t('planner.artifactPath')} value={values.contentPath} onChange={(event) => update('contentPath', event.target.value)} />
+      </label>
+    </div>
+    <label className="grid min-w-0 gap-2 text-sm text-muted">
+      <span>{t('planner.nextAction')}</span>
+      {!compact && <small>{t('planner.optional')}</small>}
+      <Textarea aria-label={t('planner.nextAction')} className={compact ? 'min-h-20' : undefined} value={values.nextAction} onChange={(event) => update('nextAction', event.target.value)} />
+    </label>
+  </>;
   return <>
     <label className="grid min-w-0 gap-2 text-sm text-muted">
       <span>{t('planner.label')}</span>
@@ -90,24 +111,11 @@ export function BlockFields({ form: { values, update }, compact = false }: {
     </div>
     <div className={columns}>
       <SelectField value={values.type} onChange={(value) => update('type', value as BlockType)} options={typeOptions} label={t('planner.type')} />
-      <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label={t('planner.status')} />
+      {!compact && status}
     </div>
-    <div className={columns}>
-      <label className="grid min-w-0 gap-2 text-sm text-muted">
-        <span>{t('planner.focusRating')}</span>
-        {!compact && <small id={`${id}-focus`}>{t('planner.optional1LowTo5High')}</small>}
-        <Input type="number" aria-label={t('planner.focusRating')} min={1} max={5} aria-describedby={compact ? undefined : `${id}-focus`} value={values.focusRating} onChange={(event) => update('focusRating', event.target.value)} />
-      </label>
-      <label className="grid min-w-0 gap-2 text-sm text-muted">
-        <span>{t('planner.artifactPath')}</span>
-        {!compact && <small>{t('planner.optional')}</small>}
-        <Input aria-label={t('planner.artifactPath')} value={values.contentPath} onChange={(event) => update('contentPath', event.target.value)} />
-      </label>
-    </div>
-    <label className="grid min-w-0 gap-2 text-sm text-muted">
-      <span>{t('planner.nextAction')}</span>
-      {!compact && <small>{t('planner.optional')}</small>}
-      <Textarea aria-label={t('planner.nextAction')} className={compact ? 'min-h-20' : undefined} value={values.nextAction} onChange={(event) => update('nextAction', event.target.value)} />
-    </label>
+    {compact ? <details className="border-t border-line">
+      <summary className="cursor-pointer py-2 text-sm text-muted">{t('planner.blockDetails')}</summary>
+      <div className="grid gap-3 pt-1">{details}</div>
+    </details> : details}
   </>;
 }

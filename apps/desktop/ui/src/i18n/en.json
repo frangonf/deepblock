@@ -212,7 +212,19 @@
     "completed_one": "{{count}} completed",
     "completed_other": "{{count}} completed",
     "defaultReason": "Replanned from {{revision}}",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "undoEdit": "Undo edit",
+    "draftActions": "Draft actions",
+    "blockDetails": "Block details",
+    "historyNavigation": "History navigation",
+    "earlierRevision": "Earlier revision",
+    "currentPlan": "Current plan",
+    "planRevisions": "Plan revisions",
+    "noEarlier": "No earlier saved revisions for this day.",
+    "calendarZoom": "Calendar zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "shortSave": "Save"
   },
   "review": {
     "intentHistory": "Intent history",
@@ -425,7 +437,7 @@
     "focusAndReflectIntent": "Focus and reflect intent",
     "intentHint": "The Intent switch in the header marks whether you are working on your plan (Focus) or reviewing it (Reflect). It is shared by the browser and desktop apps and does not change editing or reminders.",
     "keyboardNavigation": "Keyboard navigation",
-    "keyboardHint": "Tab and Shift+Tab move between controls, Enter and Space activate them, and Escape closes a dialog. The date picker and the previous and next day buttons move between days. No other shortcuts are defined."
+    "keyboardHint": "In Planner, press C to add a block, Ctrl or Cmd+Z to undo a draft edit and Ctrl or Cmd+S to save. Tab between controls and press Escape to close an editor."
   },
   "notes": {
     "todaySNoteCreated": "Today’s note created",

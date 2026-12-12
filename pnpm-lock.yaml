@@ -62,18 +62,12 @@ importers:
       '@schedule-x/current-time':
         specifier: 4.9.2
         version: 4.9.2
-      '@schedule-x/drag-and-drop':
-        specifier: 3.7.3
-        version: 3.7.3
       '@schedule-x/events-service':
         specifier: 4.9.2
         version: 4.9.2
       '@schedule-x/react':
         specifier: 4.1.0
         version: 4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.4(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@schedule-x/resize':
-        specifier: 3.7.3
-        version: 3.7.3
       '@schedule-x/theme-default':
         specifier: 4.9.2
         version: 4.9.2
@@ -1211,9 +1205,6 @@ packages:
   '@schedule-x/current-time@4.9.2':
     resolution: {integrity: sha512-Y9FeB2jWsWKth/m+jVTS7Ghy/ZsFGmPXKC86RDJGTp8XuDp/mL5/Dx9ElkofO22pL42vN48vgohSpUPwbpfhyg==}
 
-  '@schedule-x/drag-and-drop@3.7.3':
-    resolution: {integrity: sha512-nHwZKzdIKWNTdT5BEXy4vLlHOmOH3C3M744QUIU0EOXPAFZQR1bBTviGs2NhmvaLiGstnVx2/TZtdhocy60hgg==}
-
   '@schedule-x/events-service@4.9.2':
     resolution: {integrity: sha512-rYpSAHON9GpvQwamNsnZsaFC00nk5qrsncUdtLlK558DU/lVFZu7LpVQgWQwLlQNjgJ1Eu4jaReZnQwjKDFNzQ==}
 
@@ -1223,9 +1214,6 @@ packages:
       '@schedule-x/calendar': ^3.1.0 || ^4.0.0
       react: ^16.7.0 || ^17 || ^18 || ^19
       react-dom: ^16.7.0 || ^17 || ^18 || ^19
-
-  '@schedule-x/resize@3.7.3':
-    resolution: {integrity: sha512-rdzsBx6Dw7d7jwYb8IQzphTwxAofegn1caVaWEdv9WTj8RkLzDILgpM2Oe6KHtpgjMcUWs6aKBaPirJh0T9VZg==}
 
   '@schedule-x/theme-default@4.9.2':
     resolution: {integrity: sha512-upBgC+46I+kYoCgvENMfS7nV7XXdMpd7h5BuJ3l8jc3ycNQnCZBOlCUEAZEw6csQaxOUDSl2FmT9B2DeiIQk2A==}
@@ -4192,8 +4180,6 @@ snapshots:
 
   '@schedule-x/current-time@4.9.2': {}
 
-  '@schedule-x/drag-and-drop@3.7.3': {}
-
   '@schedule-x/events-service@4.9.2': {}
 
   '@schedule-x/react@4.1.0(@schedule-x/calendar@4.9.2(@preact/signals@2.11.4(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
@@ -4201,8 +4187,6 @@ snapshots:
       '@schedule-x/calendar': 4.9.2(@preact/signals@2.11.4(preact@10.29.8))(preact@10.29.8)(temporal-polyfill@0.3.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-
-  '@schedule-x/resize@3.7.3': {}
 
   '@schedule-x/theme-default@4.9.2': {}
 

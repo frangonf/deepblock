@@ -24,7 +24,7 @@ test('Spanish pages fit the minimum desktop window', async ({ page }) => {
   for (const route of ['planner', 'compare', 'reality', 'review', 'notes', 'backlog', 'settings', 'help']) {
     await page.goto(`/${route}`);
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-    await expect(page.locator('main > .grid')).toBeVisible();
+    await expect(route === 'planner' ? page.getByTestId('planner-workspace') : page.locator('main > .grid')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), route).toBeLessThanOrEqual(1);
   }
