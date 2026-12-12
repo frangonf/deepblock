@@ -125,7 +125,7 @@ mise run test
 mise run build
 ```
 
-`build` compiles the Rust workspace and shared frontend. `mise run licenses:check` checks the dependency license policy and verifies that [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) is current. Regenerate it with `mise run licenses:notices`. See [Testing](docs/testing.md) for focused suites and opt-in native desktop checks.
+`build` compiles the Rust workspace and shared frontend. `mise run licenses:check` verifies dependency licenses against the accepted policy; `mise run licenses:notices` generates `dist/licenses/THIRD-PARTY-NOTICES.md`, and `mise run licenses:bundle` writes both the inventory and upstream license texts under `dist/licenses/`. See [Testing](docs/testing.md) for focused suites and opt-in native desktop checks.
 
 ### Cleanup
 
@@ -192,4 +192,4 @@ Maintained by Fran González. Use the [issue tracker](https://github.com/frangon
 
 ## License
 
-[MIT](LICENSE). See the [third-party dependency license inventory](THIRD-PARTY-NOTICES.md) for the Rust workspace and production UI.
+[MIT](LICENSE). Third-party dependency license inventories (`dist/licenses/THIRD-PARTY-NOTICES.md`) and full upstream license texts (`dist/licenses/THIRD-PARTY-LICENSES.txt`) are generated from the locked dependencies via `mise run licenses:notices` and `mise run licenses:bundle`.

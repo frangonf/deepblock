@@ -45,20 +45,20 @@ pub async fn compare_plan(
         plan.revisions
             .iter()
             .find(|revision| revision.id == base)
-            .ok_or_else(|| AppError::NotFound(format!("Revision '{base}' was not found")))?
+            .ok_or_else(|| AppError::NotFound(crate::messages::revision_missing(&base)))?
     } else {
         plan.baseline_revision()
-            .ok_or_else(|| AppError::BadRequest("No revisions available".to_string()))?
+            .ok_or_else(|| AppError::BadRequest(crate::messages::empty_history()))?
     };
     let compare_revision = if let Some(compare) = query.compare {
         plan.revisions
             .iter()
             .find(|revision| revision.id == compare)
-            .ok_or_else(|| AppError::NotFound(format!("Revision '{compare}' was not found")))?
+            .ok_or_else(|| AppError::NotFound(crate::messages::revision_missing(&compare)))?
     } else {
         plan.revisions
             .last()
-            .ok_or_else(|| AppError::BadRequest("No revisions available".to_string()))?
+            .ok_or_else(|| AppError::BadRequest(crate::messages::empty_history()))?
     };
 
     let base_map = base_revision

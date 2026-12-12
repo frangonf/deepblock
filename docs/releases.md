@@ -36,7 +36,7 @@ See [Desktop distribution](desktop-distribution.md) and [Debian installation](li
 
 ## What the workflow checks
 
-- Runs the Rust, UI, Node helper, version, and dependency license checks on the selected SHA.
+- Runs the Rust, UI, dependency audit (`pnpm audit -r`), Node helper, version, and dependency license bundle/policy checks (`licenses:bundle`) on the selected SHA.
 - Builds ad-hoc macOS ARM64 bundles on a hosted macOS runner, then Debian 12 amd64 packages in a digest-pinned Debian container. Native WebKit tests reuse the compiled Linux desktop executable. Debian 12 and 13 clean installation smoke tests run before candidate assembly.
 - Collects platform outputs, checks architectures and expected filenames, and writes the combined checksums. ActivityWatch is bring-your-own by default.
 

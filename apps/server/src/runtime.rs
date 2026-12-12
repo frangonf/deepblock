@@ -53,7 +53,7 @@ pub async fn discover_server(
                 return Ok(Some(runtime.base_url()));
             }
         }
-        return Err(AppError::BadRequest("DeepBlock storage already has a writer, but its backend is unavailable or incompatible. Stop that owner before starting a replacement.".into()));
+        return Err(AppError::BadRequest(crate::messages::storage_owned()));
     }
     let configured = load_settings(paths)?.server.with_env_overrides().base_url();
     for url in [&configured, DEFAULT_SERVER_URL] {

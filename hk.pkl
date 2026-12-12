@@ -16,6 +16,11 @@ steps {
         check = "mise run version:check"
         exclusive = true
     }
+    ["licenses"] {
+        glob = List("Cargo.toml", "Cargo.lock", "apps/**/Cargo.toml", "package.json", "pnpm-lock.yaml", "apps/desktop/ui/package.json", "scripts/licenses.ts", "scripts/licenses-core.ts")
+        check = "mise run licenses:check"
+        exclusive = true
+    }
     ["desktop-ui-lint"] {
         glob = List("apps/desktop/ui/**/*.{ts,tsx,js,jsx,mjs}")
         check = "pnpm -C apps/desktop/ui run lint"

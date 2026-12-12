@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import type { Block, BlockStatus, BlockType } from '@/lib/api';
 import { formatTime, parseTime } from '@/lib/utils';
 
@@ -110,7 +111,7 @@ function displaceOverlappingBlocks(blocks: Block[], movedBlockId: string) {
 
     if (blockStart < currentEnd && blockEnd > movedStart) {
       if (currentEnd + block.duration > 1440) {
-        throw new Error(`Displacing '${block.label}' would push it past 24:00.`);
+        throw new Error(translate('planner.displacementOverflow', { label: block.label }));
       }
       block.start = formatTime(currentEnd);
       currentEnd += block.duration;
@@ -123,9 +124,9 @@ function displaceOverlappingBlocks(blocks: Block[], movedBlockId: string) {
 function validateSchedule(block: Block) {
   const start = parseTime(block.start);
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(block.start) || !Number.isInteger(block.duration) || block.duration < 1 || block.duration > 480 || start < 0 || start >= 1440) {
-    throw new Error('Use a valid start time and a duration of 1–480 minutes.');
+    throw new Error(translate('planner.useAValidStartTimeAnd'));
   }
-  if (start + block.duration > 1440) throw new Error(`Block '${block.label}' would end after 24:00.`);
+  if (start + block.duration > 1440) throw new Error(translate('planner.blockWouldEndAfter2400', { label: block.label }));
 }
 
 export function applyDraftCreate(blocks: Block[], block: Block) {

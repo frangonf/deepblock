@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
+import { displayValue, translate } from '@/i18n';
 import { datasetChangedEvent } from '@/lib/dataset';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -48,41 +50,42 @@ type NavItem = {
   icon: LucideIcon;
 };
 
-const baseNavItems: NavItem[] = [
-  { to: '/planner', label: 'Planner', icon: LayoutGrid },
-  { to: '/compare', label: 'Compare', icon: ArrowLeftRight },
-  { to: '/reality', label: 'Reality', icon: Activity },
-  { to: '/review', label: 'Review', icon: BarChart4 },
-  { to: '/notes', label: 'Notes', icon: NotebookPen },
-  { to: '/backlog', label: 'Backlog', icon: KanbanSquare },
-  { to: '/settings', label: 'Settings', icon: Settings2 },
-  { to: '/help', label: 'Help', icon: BookOpenText },
-];
 
 function routeTitle(pathname: string) {
   switch (pathname) {
     case '/compare':
-      return 'Compare revisions';
+      return translate('app.compareRevisions');
     case '/reality':
-      return 'Observed activity';
+      return translate('app.reality');
     case '/review':
-      return 'Day review';
+      return translate('app.dayReview');
     case '/activitywatch':
-      return 'ActivityWatch explorer';
+      return translate('app.activitywatchExplorer');
     case '/notes':
-      return 'Daily notes';
+      return translate('app.dailyNotes');
     case '/backlog':
-      return 'Backlog';
+      return translate('app.backlog');
     case '/settings':
-      return 'Settings';
+      return translate('app.settings');
     case '/help':
-      return 'Help';
+      return translate('app.help');
     default:
-      return 'Planner';
+      return translate('app.planner');
   }
 }
 
 function DatasetApp() {
+  const { t } = useTranslation();
+  const navItems: NavItem[] = [
+    { to: '/planner', label: t('app.planner'), icon: LayoutGrid },
+    { to: '/compare', label: t('app.compare'), icon: ArrowLeftRight },
+    { to: '/reality', label: t('app.reality'), icon: Activity },
+    { to: '/review', label: t('app.review'), icon: BarChart4 },
+    { to: '/notes', label: t('app.notes'), icon: NotebookPen },
+    { to: '/backlog', label: t('app.backlog'), icon: KanbanSquare },
+    { to: '/settings', label: t('app.settings'), icon: Settings2 },
+    { to: '/help', label: t('app.help'), icon: BookOpenText },
+  ];
   useNoteUnloadWarning();
   const location = useLocation();
   const [selectedDate] = useSelectedDate();
@@ -165,7 +168,7 @@ function DatasetApp() {
           }
           if (hasConnectedOnce && !disconnectToastShown) {
             disconnectToastShown = true;
-            toast.warning('Realtime sync disconnected. The app will continue with manual refreshes.');
+            toast.warning(translate('app.reconnecting'));
           }
           scheduleReconnect();
         };
@@ -189,41 +192,37 @@ function DatasetApp() {
 
   const currentMode = modeQuery.data?.mode ?? 'reflect';
   const nextMode: InteractionMode = currentMode === 'focus' ? 'reflect' : 'focus';
-  const title = useMemo(() => routeTitle(location.pathname), [location.pathname]);
+  const title = routeTitle(location.pathname);
   const activityWatchAvailable = Boolean(
     distributionQuery.data?.activitywatch.enabled && distributionQuery.data?.activitywatch.server_reachable,
   );
-  const navItems = useMemo(() => {
-    const items = [...baseNavItems];
-    if (activityWatchAvailable) {
-      items.splice(3, 0, { to: '/activitywatch', label: 'ActivityWatch', icon: Monitor });
-    }
-    return items;
-  }, [activityWatchAvailable]);
+  if (activityWatchAvailable) {
+    navItems.splice(3, 0, { to: '/activitywatch', label: 'ActivityWatch', icon: Monitor });
+  }
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <header className="app-header">
-        <span className="text-sm text-muted">Workspace / {title}</span>
+        <span className="text-sm text-muted">{t('app.workspace')} {title}</span>
         <Button
           variant="ghost"
           size="sm"
           className="ml-auto"
           onClick={() => modeMutation.mutate(nextMode)}
           disabled={modeMutation.isPending || modeQuery.isLoading}
-          title="Focus: work on your plan. Reflect: review your day. This shared marker does not change reminders or block editing."
-          aria-label={`Current intent: ${currentMode}. Switch to ${nextMode}`}
+          title={t('app.intentHint')}
+          aria-label={t('app.switchIntent', { current: displayValue(currentMode), next: displayValue(nextMode) })}
         >
-          Intent: {currentMode}
+          {t('app.intent')} {displayValue(currentMode)}
         </Button>
       </header>
       <div className="app-workspace">
         <aside className="app-sidebar">
-          <NavLink to="/planner" className="app-brand" aria-label="DeepBlock planner">
+          <NavLink to="/planner" className="app-brand" aria-label={t('app.deepblockPlanner')}>
             <span className="app-brand-mark" aria-hidden="true" />
             DeepBlock
           </NavLink>
-          <nav aria-label="Primary" className="flex flex-col gap-1">
+          <nav aria-label={t('app.primary')} className="flex flex-col gap-1">
             {navItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -238,7 +237,7 @@ function DatasetApp() {
         </aside>
         <main id="main-content" tabIndex={-1} className="min-w-0">
           <h1 className="db-page-title">{title}</h1>
-          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted">Loading page…</div>}>
+          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted">{t('app.loadingPage')}</div>}>
             <Routes>
               <Route path="/" element={<PlannerPage />} />
               <Route path="/planner" element={<PlannerPage />} />
@@ -259,6 +258,7 @@ function DatasetApp() {
 }
 
 export default function App() {
+  const { t } = useTranslation();
   const [ready, setReady] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState('');
@@ -269,7 +269,7 @@ export default function App() {
     window.addEventListener(datasetChangedEvent, replaced);
     return () => { active = false; window.removeEventListener(datasetChangedEvent, replaced); };
   }, []);
-  if (changed) return <main className="p-8"><h1>Dataset replaced</h1><p>Reload to view the restored data. Older unsaved drafts remain available under Data recovery in Settings.</p><Button onClick={() => window.location.reload()}>Reload restored data</Button></main>;
-  if (!ready) return <main className="p-8"><p role={error ? 'alert' : undefined}>{error || 'Connecting to planning storage…'}</p>{error && <Button onClick={() => window.location.reload()}>Retry</Button>}</main>;
+  if (changed) return <main className="p-8"><h1>{t('app.datasetReplaced')}</h1><p>{t('app.restoreHint')}</p><Button onClick={() => window.location.reload()}>{t('app.reloadRestoredData')}</Button></main>;
+  if (!ready) return <main className="p-8"><p role={error ? 'alert' : undefined}>{error || t('app.connectingToStorage')}</p>{error && <Button onClick={() => window.location.reload()}>{t('app.retry')}</Button>}</main>;
   return <DatasetApp />;
 }

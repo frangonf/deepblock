@@ -28,6 +28,13 @@ test('PR CI stays enabled and filters only the expensive jobs', () => {
   }
 });
 
+test('Desktop UI runs license and helper checks before browser tests', () => {
+  const ui = job('desktop-ui', ci);
+  const licenses = ui.indexOf('mise run licenses:bundle');
+  const browser = ui.indexOf('pnpm -C apps/desktop/ui run test:web');
+  assert.ok(licenses >= 0 && browser > licenses, 'Fail fast on license/helper checks before Playwright');
+});
+
 test('Debian packages are available even if the subsequent native test fails', () => {
   const debian = job('debian');
   const upload = debian.indexOf('name: packages-x86_64-unknown-linux-gnu');

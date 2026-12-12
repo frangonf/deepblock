@@ -41,6 +41,7 @@ fn local_client_cors_layer(policy: &RequestPolicy) -> CorsLayer {
         .allow_headers([
             header::CONTENT_TYPE,
             header::ACCEPT,
+            header::ACCEPT_LANGUAGE,
             header::CACHE_CONTROL,
             axum::http::HeaderName::from_static(storage::GENERATION_HEADER),
         ])
@@ -61,7 +62,11 @@ async fn validate_local_request(
         .get(header::ORIGIN)
         .is_some_and(|origin| !policy.allows(origin))
     {
-        return (StatusCode::FORBIDDEN, "Origin not allowed").into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            crate::messages::text("Origin not allowed", "Origen no permitido"),
+        )
+            .into_response();
     }
     if let Some(host) = request.headers().get(header::HOST) {
         let allowed = host
@@ -76,7 +81,11 @@ async fn validate_local_request(
                         .is_ok_and(|ip| ip.is_loopback())
             });
         if !allowed {
-            return (StatusCode::FORBIDDEN, "Host not allowed").into_response();
+            return (
+                StatusCode::FORBIDDEN,
+                crate::messages::text("Host not allowed", "Host no permitido"),
+            )
+                .into_response();
         }
     }
     next.run(request).await
@@ -168,7 +177,34 @@ pub fn router(state: AppState) -> Router {
             policy,
             validate_local_request,
         ))
+        .layer(axum::middleware::from_fn(localize))
         .with_state(state)
+}
+
+async fn localize(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let language = request
+        .headers()
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("en")
+        .to_owned();
+    crate::messages::in_language(&language, async {
+        let mut response = next.run(request).await;
+        let headers = response.headers_mut();
+        headers.append(
+            header::VARY,
+            header::HeaderValue::from_static("Accept-Language"),
+        );
+        headers.insert(
+            header::CONTENT_LANGUAGE,
+            header::HeaderValue::from_static(crate::messages::text("en", "es")),
+        );
+        response
+    })
+    .await
 }
 
 async fn coordinate_dataset(
@@ -190,7 +226,10 @@ async fn coordinate_dataset(
             {
                 return (
                     StatusCode::SERVICE_UNAVAILABLE,
-                    "Storage recovery required; restart the backend",
+                    crate::messages::text(
+                        "Storage recovery required; restart the backend",
+                        "Es necesario recuperar los datos. Reinicia el servidor",
+                    ),
                 )
                     .into_response();
             }
@@ -209,14 +248,20 @@ async fn coordinate_dataset(
                 if provided.is_none() {
                     return (
                         StatusCode::PRECONDITION_REQUIRED,
-                        "Dataset generation required; update your client",
+                        crate::messages::text(
+                            "Dataset generation required; update your client",
+                            "Falta la generación de los datos. Actualiza el cliente",
+                        ),
                     )
                         .into_response();
                 }
                 if provided != Some(generation.as_str()) {
                     return (
                         StatusCode::CONFLICT,
-                        "Dataset changed; reload before saving",
+                        crate::messages::text(
+                            "Dataset changed; reload before saving",
+                            "Los datos han cambiado. Recarga antes de guardar",
+                        ),
                     )
                         .into_response();
                 }

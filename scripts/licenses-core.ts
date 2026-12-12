@@ -264,9 +264,9 @@ export function renderNotices(rust: readonly LicenseGroup[], ui: readonly Licens
   const lines: string[] = [
     '# Third-party notices',
     '',
-    'DeepBlock is licensed under the [MIT License](LICENSE). This inventory lists the third-party license metadata reported by Cargo and pnpm. The Rust workspace list includes development, build, and platform-specific crates, so not every entry is shipped. This inventory does not replace the upstream license texts and notices required for distribution.',
+    'DeepBlock is licensed under the MIT License (see `LICENSE` at the repository root). This inventory lists the third-party license metadata reported by Cargo and pnpm. The Rust workspace list includes development, build, and platform-specific crates, so not every entry is shipped. This inventory does not replace the upstream license texts and notices required for distribution.',
     '',
-    'Regenerate this file after dependency changes with `mise run licenses:notices`. `mise run licenses:check` rejects out-of-policy licenses and a missing or stale inventory.',
+    'Generate this inventory on demand with `mise run licenses:notices`, or together with distribution license texts via `mise run licenses:bundle`. `mise run licenses:check` verifies dependency licenses against the accepted list.',
     '',
     '## Rust dependencies (Cargo workspace)',
     '',
@@ -291,8 +291,4 @@ function appendGroups(lines: string[], groups: readonly LicenseGroup[]): void {
     lines.push(group.packages.map((pkg) => `\`${pkg}\``).join(', '));
     lines.push('');
   }
-}
-
-export function noticesMatch(existing: string, rendered: string): boolean {
-  return existing.replaceAll('\r\n', '\n') === rendered.replaceAll('\r\n', '\n');
 }
