@@ -278,6 +278,16 @@ message!(
     "Versión de la base de datos de planificación no compatible"
 );
 message!(
+    orphan_journal(),
+    "Planning database missing. Preserve the journal files and restore a verified backup.",
+    "Falta la base de datos de planificación. Conserva los archivos de registro y restaura una copia verificada."
+);
+message!(
+    wal_unavailable(),
+    "SQLite write-ahead logging requires a writable local data directory.",
+    "El registro de escritura anticipada de SQLite requiere un directorio de datos local con permisos de escritura."
+);
+message!(
     database_integrity(),
     "Planning database integrity check failed",
     "Falló la comprobación de integridad de la base de datos"
