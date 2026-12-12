@@ -142,11 +142,21 @@ function floorToHour(totalMinutes: number) {
   return Math.floor(totalMinutes / 60) * 60;
 }
 
-function zonedDateTimeAt(date: string, time: string) {
-  return Temporal.PlainDate.from(date).toZonedDateTime({
-    timeZone: localTimezone,
-    plainTime: Temporal.PlainTime.from(time),
-  });
+// A calendar runtime belongs to one day. Adjacent blocks share endpoints,
+// and most edits leave the clocks alone. Cache only immutable Temporal values.
+function calendarClock(date: string) {
+  const day = Temporal.PlainDate.from(date);
+  const times = new Map<string, Temporal.ZonedDateTime>();
+  return (time: string) => {
+    const cached = times.get(time);
+    if (cached) return cached;
+    const value = day.toZonedDateTime({
+      timeZone: localTimezone,
+      plainTime: Temporal.PlainTime.from(time),
+    });
+    times.set(time, value);
+    return value;
+  };
 }
 
 function formatClockLabel(
@@ -162,23 +172,23 @@ function formatClockLabel(
 function buildScheduleEvent({
   block,
   revision,
-  selectedDate,
+  clock,
   editable,
   isUnsaved,
   timeFormat,
 }: {
   block: Block;
   revision: Revision;
-  selectedDate: string;
+  clock: ReturnType<typeof calendarClock>;
   editable: boolean;
   isUnsaved: boolean;
   timeFormat: ClientConfig["time_format"];
 }): PlannerCalendarEvent {
-  const start = zonedDateTimeAt(selectedDate, block.start);
+  const start = clock(block.start);
   const endMinutes = parseTime(block.start) + block.duration;
   // Schedule-X classifies a next-date midnight endpoint as a multi-day event.
   // Keep the display endpoint in the time grid while the block retains 24:00.
-  const end = zonedDateTimeAt(selectedDate, formatTime(Math.min(1439, endMinutes)));
+  const end = clock(formatTime(Math.min(1439, endMinutes)));
 
   return {
     id: block.id,
@@ -208,6 +218,28 @@ function buildScheduleEvent({
       ].filter(Boolean),
     },
   };
+}
+
+// Schedule-X can patch a single event without rebuilding the other cards.
+// Structural changes and multi-block ripples must appear together.
+function syncCalendarEvents(
+  service: ReturnType<typeof createEventsServicePlugin>,
+  before: PlannerCalendarEvent[],
+  after: PlannerCalendarEvent[],
+) {
+  if (before.length !== after.length) return service.set(after);
+  let changed: PlannerCalendarEvent | undefined;
+  for (const [index, next] of after.entries()) {
+    const prior = before[index];
+    if (prior.id !== next.id || prior.revisionId !== next.revisionId ||
+        prior.isEditable !== next.isEditable) return service.set(after);
+    if (prior.isUnsaved === next.isUnsaved && JSON.stringify(prior.block) === JSON.stringify(next.block)) continue;
+    if (changed) return service.set(after);
+    changed = next;
+  }
+  if (!changed) return;
+  if (service.get(changed.id)) service.update(changed);
+  else service.set(after);
 }
 
 function EmptyHeader() {
@@ -899,24 +931,27 @@ function RevisionCalendarRuntime({
     };
   }, [resetBlockDrag]);
 
-  const events = useMemo(() => {
-    const saved = new Map(savedRevision?.blocks.map((block) => [block.id, block]));
-    return revision.blocks.map((block) =>
-        buildScheduleEvent({
-          block,
-          revision,
-          selectedDate,
-          editable: isEditable,
-          isUnsaved: Boolean(savedRevision && JSON.stringify(saved.get(block.id)) !== JSON.stringify(block)),
-          timeFormat,
-        }),
-    );
-  }, [isEditable, revision, savedRevision, selectedDate, timeFormat]);
+  const clock = useMemo(() => calendarClock(selectedDate), [selectedDate]);
+  const saved = useMemo(
+    () => new Map(savedRevision?.blocks.map((block) => [block.id, JSON.stringify(block)])),
+    [savedRevision],
+  );
+  const events = useMemo(() => revision.blocks.map((block) =>
+    buildScheduleEvent({
+      block,
+      revision,
+      clock,
+      editable: isEditable,
+      isUnsaved: Boolean(savedRevision && saved.get(block.id) !== JSON.stringify(block)),
+      timeFormat,
+    }),
+  ), [clock, isEditable, revision, saved, savedRevision, timeFormat]);
   const eventsRef = useRef(events);
   const calendarRendered = useRef(false);
   useLayoutEffect(() => {
+    const previous = eventsRef.current;
     eventsRef.current = events;
-    if (calendarRendered.current) eventsServicePlugin.set(events);
+    if (calendarRendered.current) syncCalendarEvents(eventsServicePlugin, previous, events);
   }, [events, eventsServicePlugin]);
 
   const openEditor = useCallback(

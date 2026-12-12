@@ -1,9 +1,29 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { applyDraftCreate, applyDraftUpdate, cloneBlock, createDraftBlock, DRAFT_BLOCK_PREFIX, normalizeDraftBlocks } from './calendarDraft';
+import { applyDraftCreate, applyDraftUpdate, cloneBlock, createDraftBlock, DRAFT_BLOCK_PREFIX, normalizeDraftBlocks, replayOperations, type DraftOperation } from './calendarDraft';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const block = (label: string, start: string, duration = 30) => ({ ...createDraftBlock({ label, start, duration, type: 'focus' }), id: label });
+
+it('keeps the saved plan and operation log isolated during a successful or rejected replay', () => {
+  const saved = [block('Read', '09:00'), block('Remove', '12:00')];
+  const added = block('Write', '09:30');
+  const operations: DraftOperation[] = [
+    { type: 'create', block: added },
+    { type: 'delete', blockId: 'Remove' },
+    { type: 'update', blockId: 'Read', payload: { duration: 60 } },
+    { type: 'update', blockId: 'Write', payload: { fixed_time: true } },
+  ];
+  const original = structuredClone({ saved, operations });
+  const result = replayOperations(saved, operations);
+  expect(result).toHaveLength(2);
+  expect(result[1]).toMatchObject({ start: '10:00', metadata: { fixed_time: true } });
+  result[0].artifacts.push('only in this draft');
+  expect(() => replayOperations(saved, [
+    ...operations, { type: 'update', blockId: 'Read', payload: { duration: 90 } },
+  ])).toThrow('Write');
+  expect({ saved, operations }).toEqual(original);
+});
 
 it('clones nested JSON metadata without changing the saved block', () => {
   const saved = { ...block('Work', '09:00'), metadata: { links: ['original'] } };
