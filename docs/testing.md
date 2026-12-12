@@ -2,6 +2,18 @@
 
 See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
 
+## Focused planner checks
+
+From the repository root, start with the smallest check that exercises the change.
+
+| Command                          | When to run                                                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run test:planner:fast`     | During edits to scheduling, draft history, comparisons and quick entry. Includes generated draft sequences.                                              |
+| `mise run test:planner:web`      | After interaction changes. Runs planning, fixed commitments, revisions, restore, alternatives, screenshots and accessibility against a temporary server. |
+| `mise run test:mutation:planner` | When testing the strength of the planner assertions. Local only, independent of hooks and PR checks.                                                     |
+
+The focused unit and browser runs took about 12 seconds and one minute respectively on a warm Linux checkout with a built server. Allow extra time for the first Rust build. Run the broader quality gates before shipping.
+
 ## Planner usability checks
 
 Use a disposable dataset and synthetic names. The [planner guide](features/planner-grid-ux.md) describes the interactions. Run the following scenarios from the UI directory with the local server ports available.
@@ -212,6 +224,12 @@ SQL, shell/YAML workflows, macro expansions and installed native GUI behavior
 are outside automatic mutation coverage. Existing shell/workflow regression tests
 still execute in the Node suite; native Tauri runtime and packaging checks remain
 separate. A mutation score does not establish that every requirement is tested.
+
+### Focused planner mutations
+
+The separate planner task finds `isFixed`, `collisions`, `changes` and `openAlternative` by name with the TypeScript parser. Missing or ambiguous declarations stop the task. After Stryker finishes, the task checks each selected file for at least 90% actual kills. It fails on an empty sample, a timeout or a runner error. Surviving and uncovered mutations count against the target. The broad suites retain their existing settings.
+
+Inspect `apps/desktop/ui/reports/mutation/planner.html` or `planner.json` after a run. In the initial sample, the remaining revision comparison cases involve a defensive guard on keys drawn from the union of both maps and empty field lists on added or removed blocks. Recheck these assumptions if the comparison changes. The sample measures only those functions.
 
 ## Daily planning and review checks
 

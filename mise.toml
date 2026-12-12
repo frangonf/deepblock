@@ -115,6 +115,18 @@ run = "cargo test --locked --workspace"
 description = "Run shared UI unit and browser end-to-end tests"
 run = "cd apps/desktop/ui && pnpm run test:unit && pnpm run test:web"
 
+[tasks."test:planner:fast"]
+description = "Run planner and draft unit tests and generated UI cases"
+run = "pnpm -C apps/desktop/ui exec vitest run --maxWorkers=2 src/components/planner src/hooks/use-planner-draft src/hooks/alternative-draft src/hooks/planner-sequences src/lib/quick-block src/lib/comparison"
+
+[tasks."test:planner:web"]
+description = "Check critical planning, revision and accessibility journeys"
+run = "pnpm -C apps/desktop/ui exec playwright test planning-day.spec.ts fixed-time.spec.ts revision-timeline.spec.ts restore-revision.spec.ts plan-alternatives.spec.ts planner-visual.spec.ts planner-accessibility.spec.ts"
+
+[tasks."test:mutation:planner"]
+description = "Measure targeted planner mutations with Vitest (local only)"
+run = "node scripts/planner-mutations.ts"
+
 [tasks.test]
 description = "Run all unit and integration tests"
 depends = ["test:rust", "test:desktop", "test:scripts"]
