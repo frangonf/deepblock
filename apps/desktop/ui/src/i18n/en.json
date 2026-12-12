@@ -715,7 +715,7 @@
   },
   "record": {
     "title": "Recording",
-    "privacy": "Only if you start recording, DeepBlock samples the foreground app identifier every 15 seconds, including while hidden. No window titles, URLs, keys or screenshots. Samples stay on this device outside backups. Data older than seven days is removed on access. Quit or stop to end recording.",
+    "privacy": "Only if you start recording, DeepBlock samples the foreground app identifier and available workspace number every 15 seconds, including while hidden. No window titles, URLs, keys or screenshots. Samples stay on this device outside backups. Data older than seven days is removed on access. Quit or stop to end recording.",
     "off": "Recording is off",
     "starting": "Waiting for a foreground sample",
     "paused": "Recording paused",
@@ -733,6 +733,10 @@
     "timeline": "Foreground timeline",
     "coverage": "A window in front does not imply attention. Switches, exclusions and gaps are unknown. Times outside the observations are unmeasured.",
     "empty": "No observed intervals for this day.",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "rules": "Automatic project context",
+    "rulesHint": "Choose a project for each app and workspace observed today or on the selected date. Rules reclassify matching observations across this dataset and persist until cleared. Without a workspace, a rule applies only to app-only samples.",
+    "workspace": "Workspace {{number}}",
+    "appOnly": "App only"
   }
 }

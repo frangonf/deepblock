@@ -5,7 +5,7 @@ import { shiftDate } from './local-date';
 
 export type RecordingStatus = { supported: boolean; state: 'off' | 'starting' | 'paused' | 'recording' | 'unavailable' };
 export type RecordingAction = 'start' | 'pause' | 'resume' | 'stop' | 'erase';
-export type Sample = { id: number; session: string; sequence: number; elapsed: number; at: number; app: string | null };
+export type Sample = { id: number; session: string; sequence: number; elapsed: number; at: number; app: string | null; workspace: number | null; project: string | null; mapped_at: number | null };
 
 export function useRecordingStatus() {
   return useQuery({
@@ -17,6 +17,11 @@ export function useRecordingStatus() {
 export function changeRecording(action: RecordingAction, excluded: string[] = []) {
   return invokeTauriCommand<RecordingStatus>('recording_control', {
     generation: datasetGeneration(), control: action === 'start' ? { action, excluded } : { action },
+  });
+}
+export function mapProject(sample: number, project: string | null) {
+  return invokeTauriCommand<RecordingStatus>('recording_control', {
+    generation: datasetGeneration(), control: { action: 'map', sample, project },
   });
 }
 export function useSamples(date: string) {
@@ -37,7 +42,7 @@ export function intervals(rows: Sample[]) {
   return rows.slice(1).map((end, i) => {
     const start = rows[i];
     const duration = end.at - start.at;
-    const known = start.app && start.app === end.app && start.session === end.session &&
+    const known = start.app && start.app === end.app && start.workspace === end.workspace && start.session === end.session &&
       start.sequence + 1 === end.sequence && duration > 0 && duration <= 20000 &&
       Math.abs(duration - (end.elapsed - start.elapsed)) <= 1000;
     return { start, end, duration, app: known ? start.app : null };
@@ -47,7 +52,7 @@ export function timeline(rows: Sample[]) {
   const entries: ReturnType<typeof intervals> = [];
   for (const interval of intervals(rows)) {
     const last = entries.at(-1);
-    if (last && last.app === interval.app) {
+    if (last && last.app === interval.app && (!last.app || last.start.workspace === interval.start.workspace)) {
       last.end = interval.end;
       last.duration += interval.duration;
     } else entries.push(interval);
