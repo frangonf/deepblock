@@ -96,6 +96,15 @@ reported `seed` and `path` in that property's `fc.assert` options. Change seeds
 intentionally when exploring more cases. The Rust mutation task fixes its seed
 without changing the ordinary property-test seed selection.
 
+### Shared planner cases
+
+The [schedule cases](../apps/desktop/ui/src/components/planner/schedule-cases.json) give the UI draft hook and Rust API the same starting rows, timing edits and independently specified expected results. A null result means the batch must be rejected atomically. Use unique labels within each case so both tests can match rows across generated IDs. Run both sides when changing scheduling behavior.
+
+```bash
+pnpm -C apps/desktop/ui exec vitest run schedule-parity
+cargo test --locked -p deepblock-server --test schedule_parity
+```
+
 ## Local mutation testing
 
 Mutation testing changes production code in temporary copies and reruns tests.

@@ -1,0 +1,319 @@
+[
+  {
+    "name": "touching intervals at midnight",
+    "initial": [
+      {
+        "label": "Last",
+        "start": "23:30",
+        "duration": 30,
+        "status": "proposed"
+      },
+      {
+        "label": "First",
+        "start": "22:30",
+        "duration": 45,
+        "status": "proposed"
+      }
+    ],
+    "changes": [
+      {
+        "label": "First",
+        "start": "22:30",
+        "duration": 60
+      }
+    ],
+    "expected": [
+      {
+        "label": "First",
+        "start": "22:30",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "Last",
+        "start": "23:30",
+        "duration": 30,
+        "status": "proposed"
+      }
+    ]
+  },
+  {
+    "name": "simultaneous rows and a cancelled gap",
+    "initial": [
+      {
+        "label": "Write",
+        "start": "08:00",
+        "duration": 30,
+        "status": "proposed"
+      },
+      {
+        "label": "Zulu",
+        "start": "09:00",
+        "duration": 30,
+        "status": "proposed"
+      },
+      {
+        "label": "Alpha",
+        "start": "09:00",
+        "duration": 15,
+        "status": "proposed"
+      },
+      {
+        "label": "Cancelled",
+        "start": "09:05",
+        "duration": 40,
+        "status": "cancelled"
+      }
+    ],
+    "changes": [
+      {
+        "label": "Write",
+        "start": "09:00",
+        "duration": 45
+      }
+    ],
+    "expected": [
+      {
+        "label": "Write",
+        "start": "09:00",
+        "duration": 45,
+        "status": "proposed"
+      },
+      {
+        "label": "Cancelled",
+        "start": "09:05",
+        "duration": 40,
+        "status": "cancelled"
+      },
+      {
+        "label": "Alpha",
+        "start": "09:45",
+        "duration": 15,
+        "status": "proposed"
+      },
+      {
+        "label": "Zulu",
+        "start": "10:00",
+        "duration": 30,
+        "status": "proposed"
+      }
+    ]
+  },
+  {
+    "name": "non-BMP labels sort by Unicode scalar",
+    "initial": [
+      {
+        "label": "Move",
+        "start": "12:00",
+        "duration": 30,
+        "status": "proposed"
+      },
+      {
+        "label": "🌅",
+        "start": "13:00",
+        "duration": 10,
+        "status": "proposed"
+      },
+      {
+        "label": "",
+        "start": "13:00",
+        "duration": 10,
+        "status": "proposed"
+      }
+    ],
+    "changes": [
+      {
+        "label": "Move",
+        "start": "13:00",
+        "duration": 20
+      }
+    ],
+    "expected": [
+      {
+        "label": "Move",
+        "start": "13:00",
+        "duration": 20,
+        "status": "proposed"
+      },
+      {
+        "label": "",
+        "start": "13:20",
+        "duration": 10,
+        "status": "proposed"
+      },
+      {
+        "label": "🌅",
+        "start": "13:30",
+        "duration": 10,
+        "status": "proposed"
+      }
+    ]
+  },
+  {
+    "name": "move back across a preceding block and close a gap",
+    "initial": [
+      {
+        "label": "A",
+        "start": "07:30",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "B",
+        "start": "09:00",
+        "duration": 45,
+        "status": "proposed"
+      },
+      {
+        "label": "C",
+        "start": "09:45",
+        "duration": 15,
+        "status": "proposed"
+      }
+    ],
+    "changes": [
+      {
+        "label": "B",
+        "start": "08:15",
+        "duration": 60
+      },
+      {
+        "label": "C",
+        "start": "09:15",
+        "duration": 30
+      }
+    ],
+    "expected": [
+      {
+        "label": "B",
+        "start": "08:15",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "C",
+        "start": "09:15",
+        "duration": 30,
+        "status": "proposed"
+      },
+      {
+        "label": "A",
+        "start": "09:45",
+        "duration": 60,
+        "status": "proposed"
+      }
+    ]
+  },
+  {
+    "name": "a cancelled move does not ripple",
+    "initial": [
+      {
+        "label": "Stay",
+        "start": "00:00",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "Skip",
+        "start": "01:00",
+        "duration": 30,
+        "status": "cancelled"
+      }
+    ],
+    "changes": [
+      {
+        "label": "Skip",
+        "start": "00:15",
+        "duration": 30
+      }
+    ],
+    "expected": [
+      {
+        "label": "Stay",
+        "start": "00:00",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "Skip",
+        "start": "00:15",
+        "duration": 30,
+        "status": "cancelled"
+      }
+    ]
+  },
+  {
+    "name": "a late overflow rejects the whole batch",
+    "initial": [
+      {
+        "label": "Morning",
+        "start": "07:30",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "Late",
+        "start": "22:00",
+        "duration": 45,
+        "status": "proposed"
+      },
+      {
+        "label": "Last",
+        "start": "23:15",
+        "duration": 45,
+        "status": "proposed"
+      }
+    ],
+    "changes": [
+      {
+        "label": "Morning",
+        "start": "09:00",
+        "duration": 60
+      },
+      {
+        "label": "Late",
+        "start": "22:45",
+        "duration": 31
+      }
+    ],
+    "expected": null
+  },
+  {
+    "name": "full eight hours and one trailing minute",
+    "initial": [
+      {
+        "label": "Day",
+        "start": "00:00",
+        "duration": 60,
+        "status": "proposed"
+      },
+      {
+        "label": "Last",
+        "start": "07:59",
+        "duration": 1,
+        "status": "proposed"
+      }
+    ],
+    "changes": [
+      {
+        "label": "Day",
+        "start": "00:00",
+        "duration": 480
+      }
+    ],
+    "expected": [
+      {
+        "label": "Day",
+        "start": "00:00",
+        "duration": 480,
+        "status": "proposed"
+      },
+      {
+        "label": "Last",
+        "start": "08:00",
+        "duration": 1,
+        "status": "proposed"
+      }
+    ]
+  }
+]
