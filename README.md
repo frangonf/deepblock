@@ -6,6 +6,8 @@ DeepBlock is a personal, source-first project. It is being tested through everyd
 
 The [1.0 candidate checklist](docs/project-analysis/v1-readiness.md) tracks feature scope and release validation. Open [Week](docs/features/week-and-reflection.md) for a seven-day view and local calendar preview. Ctrl+K or ⌘+K opens commands. [Desktop recording and the focus card](docs/features/local-recording.md) are optional and work independently.
 
+The [roadmap and acceptance checks](docs/project-analysis/roadmap-status.md) describe the open work through 2.0. Try the [task board](docs/features/kanban-workflow-integration.md), [journal](docs/features/journal.md) and [interruption preview](docs/features/mcp-server.md) without enabling recording or connecting an account.
+
 ## Overview
 
 DeepBlock is a local notebook for planning and reflecting on how you spend your day. Create time blocks, revise the schedule as circumstances change, keep notes and a backlog, and review planned versus reported work. Optional [ActivityWatch](https://activitywatch.net/) data adds computer-activity context.
