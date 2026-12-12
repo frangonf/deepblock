@@ -4,6 +4,7 @@ import 'temporal-polyfill/global';
 import { revisionReason, displayValue, calendarLocale } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { isFixed } from "./calendarDraft";
+import { useLocalClock } from "@/hooks/use-local-clock";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
   memo,
@@ -249,7 +250,7 @@ function EmptyHeader() {
 function PlannerTimeGridEvent({
   calendarEvent,
 }: {
-  calendarEvent: PlannerCalendarEvent;
+  calendarEvent: Pick<PlannerCalendarEvent, "block" | "timeFormat" | "isEditable" | "isUnsaved">;
 }) {
   const { t } = useTranslation();
   const block = calendarEvent.block;
@@ -259,15 +260,18 @@ function PlannerTimeGridEvent({
     formatDayBoundary(parseTime(block.start) + block.duration),
     calendarEvent.timeFormat,
   );
-  const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: formatMinutes(block.duration), type: displayValue(block.type), status: displayValue(block.status), suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" }) + (isFixed(block) ? " · " + t("guard.fixed") : "");
+  const duration = formatMinutes(block.duration);
+  const type = displayValue(block.type);
+  const status = displayValue(block.status);
+  const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: duration, type: type, status: status, suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" }) + (isFixed(block) ? " · " + t("guard.fixed") : "");
 
   // Put the visible words in their on-screen order for speech input. Keep
   // the complete interval and state accessible even when the card is compact.
   const buttonName = [
-    block.label, start, '–', finish, '·', formatMinutes(block.duration), displayValue(block.type),
-    calendarEvent.isUnsaved ? t('planner.unsaved') : block.status !== 'proposed' && displayValue(block.status),
+    block.label, start, '–', finish, '·', duration, type,
+    calendarEvent.isUnsaved ? t('planner.unsaved') : block.status !== 'proposed' && status,
     block.next_action && t('planner.next'), block.next_action,
-    (calendarEvent.isUnsaved || block.status === 'proposed') && displayValue(block.status),
+    (calendarEvent.isUnsaved || block.status === 'proposed') && status,
     isFixed(block) && t('guard.fixed'),
   ].filter(Boolean).join(' ');
 
@@ -295,7 +299,7 @@ function PlannerTimeGridEvent({
       data-block-id={block.id}
       data-block-type={block.type}
       data-unsaved={calendarEvent.isUnsaved}
-      title={`${block.label} · ${start} – ${finish} · ${formatMinutes(block.duration)} · ${displayValue(block.type)} · ${displayValue(block.status)}`}
+      title={`${block.label} · ${start} – ${finish} · ${duration} · ${type} · ${status}`}
       role="group"
       aria-label={accessibleSummary}
       className={cn(
@@ -310,14 +314,14 @@ function PlannerTimeGridEvent({
           <span className="planner-event__short-time">{start}</span>
         </div>{' '}
         <div className="planner-event__time">
-          {start} – {finish} · {formatMinutes(block.duration)}
+          {start} – {finish} · {duration}
         </div>{' '}
         <div className="planner-event__metadata">
-          <span>{displayValue(block.type)}</span>{' '}
+          <span>{type}</span>{' '}
           {calendarEvent.isUnsaved ? (
             <span>{t('planner.unsaved')}</span>
           ) : block.status !== "proposed" ? (
-            <span>{displayValue(block.status)}</span>
+            <span>{status}</span>
           ) : null}
         </div>{' '}
         {block.next_action ? (
@@ -431,6 +435,7 @@ function PlannerInlineEditor({
         update();
       });
     };
+    update();
     update();
     const observer = new ResizeObserver(update);
     observer.observe(editor);
@@ -669,6 +674,260 @@ const RevisionCalendarColumn = memo(function RevisionCalendarColumn(props: Revis
   );
 });
 
+type GridProps = ReturnType<typeof revisionTimeWindow> & {
+  visibleBlocks: Block[];
+  selectedDate: string;
+  columnRef: RefObject<HTMLDivElement | null>;
+  gridStep: ReturnType<typeof scheduleGridStep>;
+  isEditable: boolean;
+  saved: Map<string, string>;
+  savedRevision?: Revision;
+  timeFormat: ClientConfig["time_format"];
+  showCurrentTimeLine: boolean;
+  scrollPositions?: RefObject<Map<string, number>>;
+};
+
+// A sorted, disjoint schedule already contains the complete layout. Bypass
+// timezone conversion and collision detection when there are many cards.
+export function canPositionDirectly(blocks: Block[], start: number, end: number) {
+  if (blocks.length < 40) return false;
+  let previousEnd = start;
+  for (const block of blocks) {
+    const minute = parseTime(block.start);
+    if (minute < previousEnd || minute + block.duration > end) return false;
+    previousEnd = minute + block.duration;
+  }
+  return true;
+}
+
+function MinuteMarker({ start, span }: { start: number; span: number }) {
+  const now = useLocalClock();
+  const elapsed = now.getHours() * 60 + now.getMinutes() - start;
+  if (elapsed < 0 || elapsed >= span) return null;
+  return <div className="sx__current-time-indicator" style={{ top: (100 * elapsed / span) + '%' }} />;
+}
+
+const MinuteGrid = memo(function MinuteGrid({
+  visibleBlocks, selectedDate, columnRef, startBoundary, endBoundary, gridHeight, gridStep,
+  isEditable, saved, savedRevision, timeFormat, showCurrentTimeLine, scrollPositions,
+}: GridProps) {
+  const span = endBoundary - startBoundary;
+  useLayoutEffect(() => {
+    const column = columnRef.current;
+    if (!column) return;
+    const preferred = scrollPositions?.current.get(selectedDate) ??
+      (selectedDate === todayString() ? (new Date().getHours() - 1) * 60 : startBoundary);
+    column.scrollTop = Math.max(0, preferred - startBoundary) * gridHeight / span;
+  }, [columnRef, selectedDate, startBoundary, gridHeight, span, scrollPositions]);
+
+  const locale = calendarLocale();
+  const ticks = useMemo(() => Array.from({ length: Math.ceil(span / gridStep) }, (_, index) => {
+    const minute = startBoundary + index * gridStep;
+    const weight = minute % 60 === 0 ? 'hour' : minute % 30 === 0 ? 'half' : 'quarter';
+    return <div key={minute} className="sx__week-grid__hour" style={{ height: gridHeight * gridStep / span }}>
+      <span className={'sx__week-grid__hour-text planner-time-label planner-time-label--' + weight}>
+        {formatClockLabel(formatTime(minute), timeFormat)}
+      </span>
+    </div>;
+  }), [span, gridStep, gridHeight, startBoundary, timeFormat]);
+  return <div className="sx__week-grid" style={{ paddingLeft: 60 }}>
+    <div className="sx__week-grid__time-axis" aria-hidden="true">{ticks}</div>
+    <div className="sx__time-grid-day" role="group"
+      aria-label={new Date(selectedDate + 'T12:00:00').toLocaleDateString(locale, { dateStyle: 'long' })}>
+      {showCurrentTimeLine && <MinuteMarker start={startBoundary} span={span} />}
+      {visibleBlocks.map(block => (
+        <div key={block.id} data-event-id={block.id}
+          className={cn("sx__time-grid-event planner-calendar__event-shell",
+            isEditable ? "planner-calendar__event-shell--editable" : "planner-calendar__event-shell--readonly",
+            block.status === "done" && "planner-calendar__event-shell--done",
+            block.status === "cancelled" && "planner-calendar__event-shell--cancelled")}
+          style={{ top: (parseTime(block.start) - startBoundary) * gridHeight / span,
+            height: block.duration * gridHeight / span, width: eventWidth + '%', padding: 0 }}>
+          <PlannerTimeGridEvent calendarEvent={{ block, timeFormat, isEditable,
+            isUnsaved: Boolean(savedRevision && saved.get(block.id) !== JSON.stringify(block)) }} />
+        </div>
+      ))}
+    </div>
+  </div>;
+});
+
+function ScheduleGrid({
+  visibleBlocks, selectedDate, columnRef, startBoundary, endBoundary, gridHeight, gridStep,
+  isEditable, saved, savedRevision, timeFormat, showCurrentTimeLine, scrollPositions, revision, isHistory,
+}: GridProps & { revision: Revision; isHistory: boolean }) {
+  const themeMode = useThemeMode();
+  const eventsServicePlugin = useMemo(() => createEventsServicePlugin(), []);
+
+  const plugins = useMemo(() => {
+    return showCurrentTimeLine ? [eventsServicePlugin, createCurrentTimePlugin()] : [eventsServicePlugin];
+  }, [eventsServicePlugin, showCurrentTimeLine]);
+
+  const clock = useMemo(() => calendarClock(selectedDate), [selectedDate]);
+  const events = useMemo(() => visibleBlocks.map((block) =>
+    buildScheduleEvent({
+      block,
+      revision,
+      clock,
+      editable: isEditable,
+      isUnsaved: Boolean(savedRevision && saved.get(block.id) !== JSON.stringify(block)),
+      timeFormat,
+    }),
+  ), [clock, isEditable, revision, saved, savedRevision, timeFormat, visibleBlocks]);
+  const eventsRef = useRef(events);
+  const calendarRendered = useRef(false);
+  useLayoutEffect(() => {
+    const previous = eventsRef.current;
+    eventsRef.current = events;
+    if (calendarRendered.current) syncCalendarEvents(eventsServicePlugin, previous, events);
+  }, [events, eventsServicePlugin]);
+
+  // ── Calendar config ──
+  const calendarConfig = useMemo<CalendarConfig>(
+    () => ({
+      views: [dayView],
+      defaultView: dayView.name,
+      selectedDate: Temporal.PlainDate.from(selectedDate),
+      events,
+      locale: calendarLocale(),
+      timezone: localTimezone,
+      isDark: themeMode === "dark",
+      dayBoundaries: {
+        start: formatDayBoundary(startBoundary),
+        end: formatDayBoundary(endBoundary),
+      },
+      calendars: calendarLabels(),
+      weekOptions: {
+        gridHeight,
+        nDays: 1,
+        eventWidth,
+        eventOverlap: false,
+        gridStep,
+        timeAxisFormatOptions:
+          timeFormat === "12h"
+            ? { hour: "numeric", minute: "2-digit", hour12: true }
+            : { hour: "2-digit", minute: "2-digit", hour12: false },
+      },
+      callbacks: {
+        onRender: () => {
+          // The adapter can expose a CalendarApp before its plugins are ready.
+          calendarRendered.current = true;
+          eventsServicePlugin.set(eventsRef.current);
+        },
+      },
+    }),
+    // Only structural layout values — no events, no callback identities.
+    // Events are synced reactively via the events service below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      selectedDate,
+      startBoundary,
+      endBoundary,
+      gridStep,
+      gridHeight,
+      timeFormat,
+      themeMode,
+      eventsServicePlugin,
+    ],
+  );
+
+  const calendarApp = useCalendarApp(calendarConfig, plugins);
+
+  useEffect(() => {
+    if (!calendarApp) return;
+    const column = columnRef.current;
+    if (!column) return;
+    let frame = 0;
+    let aligned = false;
+    const syncGrid = () => {
+      // Schedule-X supplies a date label on a generic container.
+      for (const grid of column.querySelectorAll('.sx__date-grid[aria-label]:not([role])')) {
+        grid.setAttribute('role', 'group');
+      }
+      if (isHistory) {
+        const view = column.querySelector<HTMLElement>('.sx__view-container');
+        if (view) view.tabIndex = -1;
+      }
+      // Schedule-X mounts its grid after the React adapter. Style its built-in
+      // labels once the grid is present, and wait for scrollable content before
+      // aligning the active day to the current hour.
+      const hours =
+        column.querySelectorAll<HTMLElement>(
+          ".sx__week-grid__hour",
+        ) ?? [];
+      hours.forEach((hour, index) => {
+        const label = hour.querySelector<HTMLElement>(
+          ".sx__week-grid__hour-text",
+        );
+        if (!label) return;
+        const minuteOfDay = startBoundary + index * gridStep;
+        label.classList.add("planner-time-label");
+        label.classList.toggle(
+          "planner-time-label--hour",
+          minuteOfDay % 60 === 0,
+        );
+        label.classList.toggle(
+          "planner-time-label--half",
+          minuteOfDay % 60 === 30,
+        );
+        label.classList.toggle(
+          "planner-time-label--quarter",
+          minuteOfDay % 30 !== 0,
+        );
+      });
+
+      if (!aligned && column.scrollHeight > column.clientHeight) {
+        const now = new Date();
+        const preferredMinutes = scrollPositions?.current.get(selectedDate) ??
+          (selectedDate === todayString()
+            ? floorToHour(now.getHours() * 60 + now.getMinutes() - 60)
+            : startBoundary);
+        const minutes = Math.max(
+          startBoundary,
+          Math.min(preferredMinutes, endBoundary),
+        );
+        column.scrollTop =
+          ((minutes - startBoundary) / (endBoundary - startBoundary)) *
+          gridHeight;
+        aligned = true;
+      }
+
+      const expectedHours = Math.ceil((endBoundary - startBoundary) / gridStep);
+      if (
+        hours.length >= expectedHours &&
+        (aligned || column.scrollHeight <= column.clientHeight)
+      ) {
+        observer.disconnect();
+      }
+    };
+    const observer = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(syncGrid);
+    });
+    observer.observe(column, { childList: true, subtree: true });
+    frame = requestAnimationFrame(syncGrid);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [
+    calendarApp, columnRef,
+    isHistory,
+    selectedDate,
+    startBoundary,
+    endBoundary,
+    gridHeight,
+    gridStep,
+    scrollPositions,
+  ]);
+
+  return (
+        <ScheduleXCalendar
+          calendarApp={calendarApp}
+          customComponents={scheduleXCustomComponents}
+        />
+  );
+}
+
 function RevisionCalendarRuntime({
   revision,
   savedRevision,
@@ -688,7 +947,6 @@ function RevisionCalendarRuntime({
   timeWindow: ReturnType<typeof revisionTimeWindow>;
 }) {
   const { t } = useTranslation();
-  const themeMode = useThemeMode();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
   const [editorState, setEditorState] = useState<InlineEditorState | null>(
@@ -743,12 +1001,6 @@ function RevisionCalendarRuntime({
     }
     return anchor;
   }, [editorState, startBoundary, endBoundary]);
-
-  const eventsServicePlugin = useMemo(() => createEventsServicePlugin(), []);
-
-  const plugins = useMemo(() => {
-    return showCurrentTimeLine ? [eventsServicePlugin, createCurrentTimePlugin()] : [eventsServicePlugin];
-  }, [eventsServicePlugin, showCurrentTimeLine]);
 
   const startBlockDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!isEditable || editorState || !event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
@@ -931,7 +1183,6 @@ function RevisionCalendarRuntime({
     };
   }, [resetBlockDrag]);
 
-  const clock = useMemo(() => calendarClock(selectedDate), [selectedDate]);
   // Only readonly history can drop offscreen cards. The current column
   // retains every focus target, including blocks outside the viewport.
   const denseHistory = isHistory && revision.blocks.length >= 40;
@@ -946,6 +1197,7 @@ function RevisionCalendarRuntime({
       const to = Math.ceil((start + column.clientHeight * span / gridHeight) / 60) * 60 + 60;
       setWindowMinutes(old => old.from === from && old.to === to ? old : { from, to });
     };
+    update();
     const observer = new ResizeObserver(update);
     observer.observe(column);
     column.addEventListener('scroll', update, { passive: true });
@@ -962,170 +1214,18 @@ function RevisionCalendarRuntime({
     () => new Map(savedRevision?.blocks.map((block) => [block.id, JSON.stringify(block)])),
     [savedRevision],
   );
-  const events = useMemo(() => visibleBlocks.map((block) =>
-    buildScheduleEvent({
-      block,
-      revision,
-      clock,
-      editable: isEditable,
-      isUnsaved: Boolean(savedRevision && saved.get(block.id) !== JSON.stringify(block)),
-      timeFormat,
-    }),
-  ), [clock, isEditable, revision, saved, savedRevision, timeFormat, visibleBlocks]);
-  const eventsRef = useRef(events);
-  const calendarRendered = useRef(false);
-  useLayoutEffect(() => {
-    const previous = eventsRef.current;
-    eventsRef.current = events;
-    if (calendarRendered.current) syncCalendarEvents(eventsServicePlugin, previous, events);
-  }, [events, eventsServicePlugin]);
-
   const openEditor = useCallback(
     (blockId: string) => {
       if (findBlockElement(surfaceRef.current, blockId)) setEditorState({ blockId });
     },
     [],
   );
-  // ── Calendar config ──
-  const calendarConfig = useMemo<CalendarConfig>(
-    () => ({
-      views: [dayView],
-      defaultView: dayView.name,
-      selectedDate: Temporal.PlainDate.from(selectedDate),
-      events,
-      locale: calendarLocale(),
-      timezone: localTimezone,
-      isDark: themeMode === "dark",
-      dayBoundaries: {
-        start: formatDayBoundary(startBoundary),
-        end: formatDayBoundary(endBoundary),
-      },
-      calendars: calendarLabels(),
-      weekOptions: {
-        gridHeight,
-        nDays: 1,
-        eventWidth,
-        eventOverlap: false,
-        gridStep,
-        timeAxisFormatOptions:
-          timeFormat === "12h"
-            ? { hour: "numeric", minute: "2-digit", hour12: true }
-            : { hour: "2-digit", minute: "2-digit", hour12: false },
-      },
-      callbacks: {
-        onRender: () => {
-          // The adapter can expose a CalendarApp before its plugins are ready.
-          calendarRendered.current = true;
-          eventsServicePlugin.set(eventsRef.current);
-        },
-      },
-    }),
-    // Only structural layout values — no events, no callback identities.
-    // Events are synced reactively via the events service below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      selectedDate,
-      startBoundary,
-      endBoundary,
-      gridStep,
-      gridHeight,
-      timeFormat,
-      themeMode,
-      eventsServicePlugin,
-    ],
-  );
-
-  const calendarApp = useCalendarApp(calendarConfig, plugins);
-
-  useEffect(() => {
-    if (!calendarApp) return;
-    const column = surfaceRef.current?.querySelector<HTMLElement>(
-      '[data-testid="planner-calendar-column"]',
-    );
-    if (!column) return;
-    let frame = 0;
-    let aligned = false;
-    const syncGrid = () => {
-      // Schedule-X supplies a date label on a generic container.
-      for (const grid of column.querySelectorAll('.sx__date-grid[aria-label]:not([role])')) {
-        grid.setAttribute('role', 'group');
-      }
-      if (isHistory) {
-        const view = column.querySelector<HTMLElement>('.sx__view-container');
-        if (view) view.tabIndex = -1;
-      }
-      // Schedule-X mounts its grid after the React adapter. Style its built-in
-      // labels once the grid is present, and wait for scrollable content before
-      // aligning the active day to the current hour.
-      const hours =
-        surfaceRef.current?.querySelectorAll<HTMLElement>(
-          ".sx__week-grid__hour",
-        ) ?? [];
-      hours.forEach((hour, index) => {
-        const label = hour.querySelector<HTMLElement>(
-          ".sx__week-grid__hour-text",
-        );
-        if (!label) return;
-        const minuteOfDay = startBoundary + index * gridStep;
-        label.classList.add("planner-time-label");
-        label.classList.toggle(
-          "planner-time-label--hour",
-          minuteOfDay % 60 === 0,
-        );
-        label.classList.toggle(
-          "planner-time-label--half",
-          minuteOfDay % 60 === 30,
-        );
-        label.classList.toggle(
-          "planner-time-label--quarter",
-          minuteOfDay % 30 !== 0,
-        );
-      });
-
-      if (!aligned && column.scrollHeight > column.clientHeight) {
-        const now = new Date();
-        const preferredMinutes = scrollPositions?.current.get(selectedDate) ??
-          (selectedDate === todayString()
-            ? floorToHour(now.getHours() * 60 + now.getMinutes() - 60)
-            : startBoundary);
-        const minutes = Math.max(
-          startBoundary,
-          Math.min(preferredMinutes, endBoundary),
-        );
-        column.scrollTop =
-          ((minutes - startBoundary) / (endBoundary - startBoundary)) *
-          gridHeight;
-        aligned = true;
-      }
-
-      const expectedHours = Math.ceil((endBoundary - startBoundary) / gridStep);
-      if (
-        hours.length >= expectedHours &&
-        (aligned || column.scrollHeight <= column.clientHeight)
-      ) {
-        observer.disconnect();
-      }
-    };
-    const observer = new MutationObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(syncGrid);
-    });
-    observer.observe(column, { childList: true, subtree: true });
-    frame = requestAnimationFrame(syncGrid);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [
-    calendarApp,
-    isHistory,
-    selectedDate,
-    startBoundary,
-    endBoundary,
-    gridHeight,
-    gridStep,
-    scrollPositions,
-  ]);
+  const direct = useMemo(() => canPositionDirectly(revision.blocks, startBoundary, endBoundary),
+    [revision.blocks, startBoundary, endBoundary]);
+  const grid = {
+    visibleBlocks, selectedDate, columnRef, startBoundary, endBoundary, gridHeight, gridStep,
+    isEditable, saved, savedRevision, timeFormat, showCurrentTimeLine, scrollPositions,
+  };
 
   const scheduleSurfaceStyle = useMemo<CSSProperties>(() => {
     const gridSteps = Math.max(
@@ -1229,10 +1329,11 @@ function RevisionCalendarRuntime({
           if (id) openEditor(id);
         }}
       >
-        <ScheduleXCalendar
-          calendarApp={calendarApp}
-          customComponents={scheduleXCustomComponents}
-        />
+        {direct ? (
+          <MinuteGrid {...grid} />
+        ) : (
+          <ScheduleGrid {...grid} revision={revision} isHistory={isHistory} />
+        )}
       </div>
       {blockPreview && isEditable && <div className="planner-gesture-preview" data-testid="calendar-gesture-preview" aria-hidden="true">
         {blockPreview.items.map(({ block, style }) => (

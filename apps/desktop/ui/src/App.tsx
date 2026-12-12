@@ -43,7 +43,8 @@ import { useSelectedDate } from '@/hooks/use-selected-date';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 const ActivityWatchPage = lazy(() => import('@/pages/ActivityWatchPage').then((module) => ({ default: module.ActivityWatchPage })));
-const PlannerPage = lazy(() => import('@/pages/PlannerPage').then((module) => ({ default: module.PlannerPage })));
+const loadPlanner = () => import('@/pages/PlannerPage').then((module) => ({ default: module.PlannerPage }));
+const PlannerPage = lazy(loadPlanner);
 const RecordingPage = lazy(() => import('@/pages/RecordingPage').then(module => ({ default: module.RecordingPage })));
 const WeekPage = lazy(() => import('@/pages/WeekPage').then(module => ({ default: module.WeekPage })));
 const ComparePage = lazy(() => import('@/pages/ComparePage').then((module) => ({ default: module.ComparePage })));
@@ -300,6 +301,9 @@ export default function App() {
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
+    // Fetch the route chunk during discovery. Data requests still wait for
+    // the generation check. Other routes don't pay for the calendar.
+    if (['/', '/planner'].includes(window.location.pathname)) void loadPlanner().catch(() => {});
     void initializeDataset().then(() => { if (active) setReady(true); }).catch((error: unknown) => { if (active) setError(String(error)); });
     const replaced = () => {
       if (isTauriRuntime()) void changeRecording('stop').catch(() => {});
