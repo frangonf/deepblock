@@ -104,3 +104,37 @@ impl PlanningStore {
             .collect::<Result<_, _>>()?)
     }
 }
+
+impl PlanningStore {
+    pub fn project_estimate(
+        &self,
+        project: &str,
+        minutes: u16,
+    ) -> AppResult<crate::estimates::Estimate> {
+        if project.trim().is_empty() || !(1..=1440).contains(&minutes) {
+            return Err(crate::error::AppError::BadRequest(
+                crate::messages::task_details(),
+            ));
+        }
+        let today = chrono::Local::now().date_naive();
+        let start = (today - chrono::Days::new(28)).to_string();
+        let end = (today - chrono::Days::new(1)).to_string();
+        let mut sample = crate::estimates::Evidence::default();
+        {
+            let db = self.lock()?;
+            // One indexed lookup per saved day, including after undo or restoration.
+            let mut query = db.prepare_cached(
+                "SELECT c.document FROM days d
+                JOIN revision_content c ON c.date=d.date AND c.digest=(
+                    SELECT digest FROM revision_links WHERE date=d.date AND snapshot=0
+                    ORDER BY position DESC LIMIT 1)
+                WHERE d.date BETWEEN ?1 AND ?2",
+            )?;
+            for row in query.query_map([&start, &end], |r| r.get::<_, String>(0))? {
+                let revision: crate::models::Revision = serde_json::from_str(&row?)?;
+                sample.add_day(project, &revision.blocks);
+            }
+        }
+        Ok(sample.summarize(start, end, minutes))
+    }
+}

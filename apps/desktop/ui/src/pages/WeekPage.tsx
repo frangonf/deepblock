@@ -11,8 +11,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { locale } from '@/i18n';
-import { getCalendar, getBacklog } from '@/lib/api';
-import { formatTime, parseTime, formatMinutes, shiftDate, todayString } from '@/lib/utils';
+import { getCalendar, getBacklog, getProjectEstimate } from '@/lib/api';
+import { formatTime, parseTime, formatNumber, formatMinutes, shiftDate, todayString } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -63,7 +63,24 @@ export function WeekPage() {
       ...availability(blocks, events?.filter((e) => e.date === date) ?? [], earliest, parseTime(until)),
     };
   });
-  const estimate = task?.details?.estimate;
+  const original = task?.details?.estimate;
+  const project = task?.details?.project_id;
+  const [compare, setCompare] = useState(false);
+  const [preview, setPreview] = useState<number>();
+  const evidence = useQuery({
+    queryKey: ['plan', 'estimate', today, project, original],
+    enabled: compare && !!project && !!original,
+    queryFn: ({ signal }) => getProjectEstimate(project!, original!, signal),
+  });
+  const sample = evidence.data;
+  const suggestion = sample?.suggested_minutes;
+  const usingPreview = compare && !evidence.error && !!suggestion && preview === suggestion;
+  const estimate = usingPreview ? preview : original;
+  function selectTask(id: string) {
+    choose(id);
+    setCompare(false);
+    setPreview(undefined);
+  }
   const duration = sessionDuration(estimate ?? 30, config);
   const linked = task
     ? days
@@ -121,7 +138,7 @@ export function WeekPage() {
         </label>
         <label className="min-w-0 flex-auto">
           {t('capacity.pick')}
-          <Select value={choice} onChange={(e) => choose(e.target.value)}>
+          <Select value={choice} onChange={(e) => selectTask(e.target.value)}>
             <option value="">{t('planner.unassigned')}</option>
             {tasks.map((item) => (
               <option value={item.id} key={item.id}>
@@ -140,6 +157,44 @@ export function WeekPage() {
           </span>
         )}
       </div>
+      {original && project && (
+        <section className="grid gap-2 rounded border border-line p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium">{t('projectTime.current', { time: formatMinutes(estimate ?? original) })}</span>
+            <Button size="sm" variant="ghost" aria-expanded={compare} onClick={() => {
+              setCompare(!compare);
+              setPreview(undefined);
+            }}>{t(compare ? 'projectTime.dismiss' : 'projectTime.compare')}</Button>
+          </div>
+          {compare && (evidence.error ? (
+            <p role="alert">{t('projectTime.unavailable')}</p>
+          ) : !sample ? (
+            <p role="status">{t('review.loadingMultiDayReview')}</p>
+          ) : (
+            <>
+              <p>{t('projectTime.source', sample)}</p>
+              {sample.median_ratio === null ? (
+                <p className="text-muted">{t('projectTime.insufficient')}</p>
+              ) : (
+                <p>{t('projectTime.basis', {
+                  ratio: formatNumber(sample.median_ratio, 2), time: formatMinutes(original),
+                })}</p>
+              )}
+              {suggestion && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button size="sm" variant="outline" aria-pressed={usingPreview}
+                    onClick={() => setPreview(usingPreview ? undefined : suggestion)}>
+                    {t(usingPreview ? 'projectTime.restore' : 'projectTime.try', {
+                      time: formatMinutes(usingPreview ? original : suggestion),
+                    })}
+                  </Button>
+                  <span className="text-muted">{t('projectTime.hint')}</span>
+                </div>
+              )}
+            </>
+          ))}
+        </section>
+      )}
       {task && spread && (
         <details className="rounded border border-line p-3 text-sm">
           <summary className="cursor-pointer">{t('capacity.spread')}</summary>

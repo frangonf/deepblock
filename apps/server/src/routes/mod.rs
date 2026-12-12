@@ -135,6 +135,7 @@ pub fn router(state: AppState) -> Router {
         .route("/plan/review", get(review::review_today_plan))
         .route("/plan/calendar", get(range_review::calendar))
         .route("/review/range", get(range_review::review_range))
+        .route("/review/estimate", get(range_review::estimate))
         .route("/plan/audit", post(audit::audit_plan))
         .route(
             "/activitywatch/status",

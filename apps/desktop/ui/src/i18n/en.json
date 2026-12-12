@@ -1,4 +1,16 @@
 {
+  "projectTime": {
+    "current": "Planning time · {{time}}",
+    "compare": "Compare project history",
+    "dismiss": "Close comparison",
+    "unavailable": "History is unavailable. Your original estimate still applies.",
+    "source": "{{start}} – {{end}} · You reported time for {{reported}} of {{eligible}} project blocks across {{days}} days.",
+    "insufficient": "A suggestion needs at least three reports across two days.",
+    "basis": "Reported time divided by planned time had a median of {{ratio}}×. Your task estimate is {{time}}.",
+    "try": "Preview {{time}}",
+    "restore": "Use original {{time}}",
+    "hint": "Only the proposed slots change. Your task and saved plans stay as they are."
+  },
   "quickCapture": {
     "title": "Quick capture",
     "hint": "Quick capture (Ctrl/⌘ + Shift + Space)",

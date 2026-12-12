@@ -327,6 +327,21 @@ export async function setMode(mode: InteractionMode): Promise<ModeResponse> {
   });
 }
 
+export type ProjectEstimate = {
+  start: string;
+  end: string;
+  eligible: number;
+  reported: number;
+  days: number;
+  median_ratio: number | null;
+  suggested_minutes: number | null;
+};
+
+export function getProjectEstimate(project: string, minutes: number, signal: AbortSignal) {
+  const params = new URLSearchParams({ project, minutes: String(minutes) });
+  return apiFetch<ProjectEstimate>(`/review/estimate?${params}`, { signal });
+}
+
 type CalendarBlock = Pick<Block, 'id' | 'label' | 'start' | 'duration'> & { task_id?: string };
 export function getCalendar(start: string, end: string, signal: AbortSignal) {
   return apiFetch<Record<string, CalendarBlock[]>>(`/plan/calendar?${new URLSearchParams({ start, end })}`, { signal });
