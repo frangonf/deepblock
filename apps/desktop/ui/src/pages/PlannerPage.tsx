@@ -437,6 +437,14 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   return (
     <div className="planner-workspace" data-quiet={quiet} data-testid="planner-workspace">
       <div className="planner-workspace__body">
+        {draft.recoveryError && <p role="alert" className="p-2 text-danger">{t('recovery.failed')}</p>}
+        {draft.recovery && activeRevision && (
+          <section aria-label={t('recovery.title')} className="flex flex-wrap items-center gap-2 rounded border border-line bg-surface p-2 text-sm">
+            <span>{t('recovery.title')} · {draft.recovery.reason || draft.recovery.blocks[0]?.label || selectedDate}</span>
+            <Button size="sm" onClick={draft.recover} disabled={isCommittingDraft}>{t('recovery.open')}</Button>
+            <Button size="sm" variant="outline" onClick={draft.dismissRecovery}>{t('recovery.remove')}</Button>
+          </section>
+        )}
         <div className="planner-toolbar">
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="ghost" aria-pressed={quiet}

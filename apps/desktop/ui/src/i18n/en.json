@@ -1,4 +1,10 @@
 {
+  "recovery": {
+    "title": "Unsaved plan found on this device",
+    "open": "Recover draft",
+    "remove": "Delete recovery copy",
+    "failed": "Could not update the recovery copy. Save your changes before closing."
+  },
   "finder": {
     "title": "Jump to block",
     "filter": "Filter by label, next action or start time",

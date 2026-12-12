@@ -206,6 +206,8 @@ pub fn draw(frame: &mut Frame, p: &Planner, busy: Option<&str>) {
                 "¿Descartar y recargar? y / n",
             )
         }
+    } else if p.recovered_stale {
+        Planner::stale_message()
     } else if !p.message.is_empty() {
         &p.message
     } else {

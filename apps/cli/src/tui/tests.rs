@@ -204,3 +204,34 @@ fn shift_the_rest_of_a_day_as_one_undo_unit() {
     command(&mut p, 'U');
     assert_eq!(starts(&p), ["09:15", "10:15", "15:15"]);
 }
+
+#[test]
+fn journal_survives_abrupt_session_end_and_never_rebases_silently() {
+    use super::recovery::Journal;
+    let dir = tempfile::tempdir().unwrap();
+    let mut original = seeded(false);
+    let mut next = Planner::new(original.plan.clone()).unwrap();
+    let file = Journal::at(dir.path(), "abc", &mut original).unwrap();
+    command(&mut original, '>');
+    file.persist(&original).unwrap();
+    assert!(Journal::at(dir.path(), "abc", &mut next).is_err());
+    drop(file);
+    let other = Journal::at(dir.path(), "def", &mut next).unwrap();
+    assert!(!next.dirty());
+    drop(other);
+    let recovered = Journal::at(dir.path(), "abc", &mut next).unwrap();
+    assert_eq!(next.revision().blocks, original.revision().blocks);
+    command(&mut next, 'u');
+    assert!(!next.dirty());
+    drop(recovered);
+    next.plan.revisions[0].blocks[0].label = "Changed".into();
+    let stale = Journal::at(dir.path(), "abc", &mut next).unwrap();
+    assert!(next.recovered_stale && !next.editable());
+    assert!(press(&mut next, KeyCode::Char('s')).is_err());
+    assert_eq!(next.plan.revisions[0].blocks[0].label, "Changed");
+    stale.clear().unwrap();
+    drop(stale);
+    let mut fresh = Planner::new(next.plan).unwrap();
+    Journal::at(dir.path(), "abc", &mut fresh).unwrap();
+    assert!(!fresh.dirty());
+}

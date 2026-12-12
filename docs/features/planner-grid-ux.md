@@ -218,3 +218,9 @@ The interactive planner treats confirmed blocks as fixed by default. Check Fixed
 ## Adjust without dragging
 
 Focus an editable calendar block and press Alt+Up or Alt+Down to move it by one snapping interval. Add Shift to shorten or lengthen the block. The controls announce the updated time or explain a rejected change. The editor also has an Adjust time menu with Earlier, Later, Shorter and Longer buttons. These buttons update fields until Apply to draft. Keyboard changes to a focused calendar block stage edits directly and support undo. Both paths respect fixed times.
+
+## Recover a closed draft
+
+After a staged edit, the planner keeps a recovery copy in local storage for this browser profile, dataset and date. Reopen the same day and choose **Recover draft** or **Delete recovery copy**. Copies across windows appear newest first. Recovery never sends a save request. A changed base requires conflict review. A failed or interrupted save keeps the checkpoint, including when a response was lost. Check the saved timeline before replaying changes.
+
+Saving, discarding or undoing the final edit removes that working copy. A storage warning means the latest edits may only exist in the open window. Recovery copies contain planning data in plain text and exclude the block's tracker evidence. They are separate from named alternatives, [terminal recovery](terminal-planner.md) and portable exports. Clearing site data removes them.

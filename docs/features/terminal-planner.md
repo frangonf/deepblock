@@ -30,7 +30,9 @@ Press **a** to add a block. The editor suggests a start time, minutes and type. 
 
 At 80 × 24 the agenda scrolls with the selection. Wider terminals show the preceding revision on the left when one exists. Time bars run from midnight to midnight with a marker every six hours. **◆** marks protected time. Moves and resizes preview displacement and reject changes to protected times. Removing a block is explicit. Past days and previous revisions are read-only.
 
-The first save fills an untouched revision A. Subsequent saves append a revision. The terminal keeps the base snapshot and dataset generation from the loaded day. A stale base or dataset leaves the draft visible. Compare it with the saved plan in another client before deciding whether to reload. A lost acknowledgement can mean the server committed the edit. Check `deepb list` before retrying. Drafts are held in memory and disappear if the terminal process is killed.
+The first save fills an untouched revision A. Subsequent saves append a revision. The terminal keeps the base snapshot and dataset generation from the loaded day. A stale base or dataset leaves the draft visible. Compare it with the saved plan in another client before deciding whether to reload. A lost acknowledgement can mean the server committed the edit. Check `deepb list` before retrying. After each staged edit the terminal atomically replaces a private recovery file under `$XDG_STATE_HOME/deepblock/terminal-drafts` (default `~/.local/state/deepblock/terminal-drafts`). Reopen the day on the same dataset to resume after interruption. A changed base or omitted tracker evidence makes the recovered draft read-only. Compare with the saved plan using the arrow keys. Confirm reload or quit to discard. A successful save also removes the file. Text still in the open editor and undone edits are outside the checkpoint.
+
+Only one terminal can own the recovery file for a given day. When a lock or write fails, editing continues with a warning and the latest edits may only exist in memory. Desktop and terminal recovery copies stay local to their respective clients and are excluded from portable archives.
 
 ## Script a revision
 
