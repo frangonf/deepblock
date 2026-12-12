@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { DayNavigation } from '@/components/day-navigation';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { describeBlockChanges } from '@/lib/comparison';
@@ -11,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export function ComparePage() {
+  const { t } = useTranslation();
   const [date, setDate] = useSelectedDate();
   const planQuery = useDayPlan(date);
   const revisions = planQuery.data?.revisions ?? [];
@@ -28,7 +30,7 @@ export function ComparePage() {
 
   if (!planQuery.isLoading && !planQuery.error && revisions.length < 2) {
     return <div className="grid gap-6"><DayNavigation date={date} onChange={setDate} /><Card>
-      <CardHeader><CardTitle>Nothing to compare yet</CardTitle><CardDescription>This day needs two saved revisions. Edit your plan and save a revised plan, then return here to see what changed.</CardDescription></CardHeader>
+      <CardHeader><CardTitle>{t('compare.nothingToCompareYet')}</CardTitle><CardDescription>{t('compare.needsRevisions')}</CardDescription></CardHeader>
     </Card></div>;
   }
 
@@ -37,12 +39,12 @@ export function ComparePage() {
       <DayNavigation date={date} onChange={setDate} />
       <Card>
         <CardHeader>
-          <CardTitle>Choose revisions</CardTitle>
-          <CardDescription>See how your plan changed between two revisions.</CardDescription>
+          <CardTitle>{t('compare.chooseRevisions')}</CardTitle>
+          <CardDescription>{t('compare.revisionHint')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-2 text-sm text-muted">
-            Base revision
+            {t('compare.baseRevision')}
             <Select
 
               value={effectiveBase}
@@ -56,7 +58,7 @@ export function ComparePage() {
             </Select>
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            Compare revision
+            {t('compare.compareRevision')}
             <Select
 
               value={effectiveCompare}
@@ -74,14 +76,18 @@ export function ComparePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle data-testid="compare-summary">{comparisonQuery.data?.summary ?? (comparisonQuery.error ? 'Could not compare these revisions' : planQuery.error ? 'Could not load this day' : comparisonQuery.isLoading || planQuery.isLoading ? 'Loading comparison…' : effectiveBase === effectiveCompare ? 'Choose two different revisions' : 'No revisions to compare')}</CardTitle>
-          <CardDescription>Added, removed, and modified blocks are grouped below with field-level details.</CardDescription>
+          <CardTitle data-testid="compare-summary">{comparisonQuery.data ? t('compare.summary', {
+            added: comparisonQuery.data.added.length,
+            removed: comparisonQuery.data.removed.length,
+            modified: comparisonQuery.data.modified.length,
+          }) : (comparisonQuery.error ? t('compare.compareFailed') : planQuery.error ? t('compare.couldNotLoadThisDay') : comparisonQuery.isLoading || planQuery.isLoading ? t('compare.loadingComparison') : effectiveBase === effectiveCompare ? t('compare.selectDifferent') : t('compare.noRevisionsToCompare'))}</CardTitle>
+          <CardDescription>{t('compare.changesHint')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-3">
           {[
-            { label: 'Added', items: comparisonQuery.data?.added ?? [], tone: 'text-success' },
-            { label: 'Removed', items: comparisonQuery.data?.removed ?? [], tone: 'text-danger' },
-            { label: 'Modified', items: comparisonQuery.data?.modified ?? [], tone: 'text-warning' },
+            { label: t('compare.added'), items: comparisonQuery.data?.added ?? [], tone: 'text-success' },
+            { label: t('compare.removed'), items: comparisonQuery.data?.removed ?? [], tone: 'text-danger' },
+            { label: t('compare.modified'), items: comparisonQuery.data?.modified ?? [], tone: 'text-warning' },
           ].map(({ label, items, tone }) => (
             <div key={label} className="rounded-[var(--db-radius)] border border-line bg-raised p-4">
               <div className="mb-3 flex items-center justify-between">
@@ -90,10 +96,10 @@ export function ComparePage() {
               </div>
               <div className="grid gap-3">
                 {items.length === 0 ? (
-                  <div className="text-sm text-muted">No changes.</div>
+                  <div className="text-sm text-muted">{t('compare.noChanges')}</div>
                 ) : (
                   items.map((item) => (
-                    <div key={item.block_id} className="rounded-[var(--db-radius)] border border-line p-3 text-sm">
+                    <div key={item.block_id} className="border-t border-line pt-3 text-sm">
                       <div className="font-medium text-ink">{item.label}</div>
                       <ul className="mt-2 grid gap-1 text-sm text-muted">{describeBlockChanges(item.details).map((detail) => <li key={detail}>{detail}</li>)}</ul>
                     </div>

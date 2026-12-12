@@ -45,7 +45,7 @@ pub fn append_revision(
     let active_revision = plan
         .active_revision()
         .cloned()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
 
     plan.revisions.push(Revision {
         id: next_revision_id(plan.revisions.len()),

@@ -12,7 +12,7 @@ mise run build:desktop:bundle  # local macOS .app + .dmg, ad-hoc by default
 mise run build:debian
 ```
 
-The pinned pnpm Tauri CLI runs the shared frontend build and `prepare:bundle` hook. `scripts/build.ts` resolves Cargo's target directory and explicit `DEEPBLOCK_BUILD_TARGET`/`CARGO_BUILD_TARGET`, including target triples. Staging preserves the tracked placeholder and clears previous generated resources, preventing stale macOS tools from leaking into Linux bundles. GUI builds embed the Rust backend and built frontend; they do not need a Vite server when installed.
+The pinned pnpm Tauri CLI runs the shared frontend build and `prepare:bundle` hook (`mise exec -- rustup component add rust-docs` is required so `licenses:bundle` can read `COPYRIGHT-library.html`). `scripts/build.ts` resolves Cargo's target directory and explicit `DEEPBLOCK_BUILD_TARGET`/`CARGO_BUILD_TARGET`, including target triples. Staging preserves the tracked placeholder and clears previous generated resources, preventing stale macOS tools from leaking into Linux bundles. GUI builds embed the Rust backend and built frontend; they do not need a Vite server when installed.
 
 Routine push and PR CI tests the source without packaging. Manually run the **Release** workflow to build macOS ARM64 and Debian amd64 QA artifacts for a selected commit.
 

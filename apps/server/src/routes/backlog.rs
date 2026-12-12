@@ -29,9 +29,7 @@ pub async fn create_backlog_task(
 ) -> AppResult<Json<Vec<Backlog>>> {
     let label = request.label.trim().to_string();
     if label.is_empty() {
-        return Err(AppError::BadRequest(
-            "Backlog task label cannot be empty".to_string(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::empty_task()));
     }
 
     let _guard = state.backlog_lock.lock().await;
@@ -58,7 +56,7 @@ pub async fn update_backlog_task(
     let task = backlog
         .iter_mut()
         .find(|task| task.id == task_id)
-        .ok_or_else(|| AppError::NotFound(format!("Backlog task '{task_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::task_missing(&task_id)))?;
 
     task.status = request.status;
 
@@ -77,7 +75,7 @@ pub async fn delete_backlog_task(
     let task_index = backlog
         .iter()
         .position(|task| task.id == task_id)
-        .ok_or_else(|| AppError::NotFound(format!("Backlog task '{task_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::task_missing(&task_id)))?;
 
     backlog.remove(task_index);
 

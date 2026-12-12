@@ -158,7 +158,7 @@ describe('planner draft safety', () => {
     const { result, rerender } = renderHook(({ revision }) => usePlannerDraft(date, revision, false), { initialProps: { revision } });
     act(() => result.current.update('work', { label: 'Retained' }));
     rerender({ revision: { ...revision, blocks: [] } });
-    expect(() => act(() => result.current.rebase())).toThrow('deleted remotely');
+    expect(() => act(() => result.current.rebase())).toThrow('removed in another window or by the CLI');
     expect(result.current.blocks[0].label).toBe('Retained');
     expect(result.current.conflict).toBe(true);
   });

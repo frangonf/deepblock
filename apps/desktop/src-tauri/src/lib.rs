@@ -85,16 +85,16 @@ fn verify_embedded_backend(paths: &DeepBlockPaths, url: &str) -> AppResult<()> {
             return Ok(());
         }
     }
-    Err(AppError::BadRequest("The embedded backend did not acquire the expected runtime; refusing to connect to another storage owner.".into()))
+    Err(AppError::BadRequest(
+        deepblock_server::messages::embedded_owner(),
+    ))
 }
 
 fn first_available_embedded_port() -> AppResult<u16> {
     DESKTOP_EMBEDDED_PORT_CANDIDATES
         .into_iter()
         .find(|port| std::net::TcpListener::bind((DEFAULT_DESKTOP_SERVER_HOST, *port)).is_ok())
-        .ok_or_else(|| {
-            AppError::BadRequest("No free embedded backend port is available (5605–5609).".into())
-        })
+        .ok_or_else(|| AppError::BadRequest(deepblock_server::messages::no_port()))
 }
 
 fn select_desktop_runtime_state(

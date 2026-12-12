@@ -1,3 +1,5 @@
+import { displayValue } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useId, useState } from 'react';
 import type { Block, BlockStatus, BlockType } from '@/lib/api';
 import { Input } from '@/components/ui/input';
@@ -48,16 +50,17 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
   return { values, update, payload };
 }
 
-export function SelectField({ value, onChange, options, label }: {
+export function SelectField({ value, onChange, options, label, labels }: {
   value: string;
   onChange: (value: string) => void;
   options: string[];
   label: string;
+  labels?: Record<string, string>;
 }) {
   return <label className="grid min-w-0 gap-2 text-sm text-muted">
     <span>{label}</span>
     <Select value={value} onChange={(event) => onChange(event.target.value)}>
-      {options.map((option) => <option key={option} value={option} className="bg-canvas">{option.replace('_', ' ')}</option>)}
+      {options.map((option) => <option key={option} value={option} className="bg-canvas">{labels?.[option] ?? displayValue(option)}</option>)}
     </Select>
   </label>;
 }
@@ -66,51 +69,52 @@ export function BlockFields({ form: { values, update }, compact = false }: {
   form: ReturnType<typeof useBlockForm>;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const columns = compact ? 'block-fields__row grid min-w-0 gap-3' : 'block-fields__row grid min-w-0 gap-4';
-  const status = <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label="Status" />;
+  const status = <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label={t('planner.status')} />;
   const details = <>
     {compact && status}
     <div className={columns}>
       <label className="grid min-w-0 gap-2 text-sm text-muted">
-        <span>Focus rating</span>
-        {!compact && <small id={`${id}-focus`}>Optional · 1 (low) to 5 (high).</small>}
-        <Input type="number" aria-label="Focus rating" min={1} max={5} aria-describedby={compact ? undefined : `${id}-focus`} value={values.focusRating} onChange={(event) => update('focusRating', event.target.value)} />
+        <span>{t('planner.focusRating')}</span>
+        {!compact && <small id={`${id}-focus`}>{t('planner.optional1LowTo5High')}</small>}
+        <Input type="number" aria-label={t('planner.focusRating')} min={1} max={5} aria-describedby={compact ? undefined : `${id}-focus`} value={values.focusRating} onChange={(event) => update('focusRating', event.target.value)} />
       </label>
       <label className="grid min-w-0 gap-2 text-sm text-muted">
-        <span>Artifact path</span>
-        {!compact && <small>Optional</small>}
-        <Input aria-label="Artifact path" value={values.contentPath} onChange={(event) => update('contentPath', event.target.value)} />
+        <span>{t('planner.artifactPath')}</span>
+        {!compact && <small>{t('planner.optional')}</small>}
+        <Input aria-label={t('planner.artifactPath')} value={values.contentPath} onChange={(event) => update('contentPath', event.target.value)} />
       </label>
     </div>
     <label className="grid min-w-0 gap-2 text-sm text-muted">
-      <span>Next action</span>
-      {!compact && <small>Optional</small>}
-      <Textarea aria-label="Next action" className={compact ? 'min-h-20' : undefined} value={values.nextAction} onChange={(event) => update('nextAction', event.target.value)} />
+      <span>{t('planner.nextAction')}</span>
+      {!compact && <small>{t('planner.optional')}</small>}
+      <Textarea aria-label={t('planner.nextAction')} className={compact ? 'min-h-20' : undefined} value={values.nextAction} onChange={(event) => update('nextAction', event.target.value)} />
     </label>
   </>;
   return <>
     <label className="grid min-w-0 gap-2 text-sm text-muted">
-      <span>Label</span>
+      <span>{t('planner.label')}</span>
       <Input required value={values.label} onChange={(event) => update('label', event.target.value)} />
     </label>
     <div className={columns}>
       <label className="grid min-w-0 gap-2 text-sm text-muted">
-        <span>Start</span>
+        <span>{t('planner.start')}</span>
         <Input required type="time" value={values.start} onChange={(event) => update('start', event.target.value)} />
       </label>
       <label className="grid min-w-0 gap-2 text-sm text-muted">
-        <span>Duration (minutes)</span>
-        {!compact && <small id={`${id}-duration`}>15–480 minutes, ending by midnight.</small>}
-        <Input required type="number" aria-label="Duration (minutes)" min={compact ? 5 : 15} max={480} aria-describedby={compact ? undefined : `${id}-duration`} value={values.duration} onChange={(event) => update('duration', event.target.value)} />
+        <span>{t('planner.durationMinutes')}</span>
+        {!compact && <small id={`${id}-duration`}>{t('planner.durationHint')}</small>}
+        <Input required type="number" aria-label={t('planner.durationMinutes')} min={compact ? 5 : 15} max={480} aria-describedby={compact ? undefined : `${id}-duration`} value={values.duration} onChange={(event) => update('duration', event.target.value)} />
       </label>
     </div>
     <div className={columns}>
-      <SelectField value={values.type} onChange={(value) => update('type', value as BlockType)} options={typeOptions} label="Type" />
+      <SelectField value={values.type} onChange={(value) => update('type', value as BlockType)} options={typeOptions} label={t('planner.type')} />
       {!compact && status}
     </div>
     {compact ? <details className="border-t border-line">
-      <summary className="cursor-pointer py-2 text-sm text-muted">Block details</summary>
+      <summary className="cursor-pointer py-2 text-sm text-muted">{t('planner.blockDetails')}</summary>
       <div className="grid gap-3 pt-1">{details}</div>
     </details> : details}
   </>;

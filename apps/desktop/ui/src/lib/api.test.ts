@@ -36,10 +36,10 @@ describe('api', () => {
     const runtime = await import('@/lib/runtime');
     vi.mocked(runtime.invokeTauriCommand).mockResolvedValueOnce(null);
     expect(await nativeImportPreview()).toBeNull();
-    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_import_preview');
+    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_import_preview', { language: 'en' });
     vi.mocked(runtime.invokeTauriCommand).mockResolvedValueOnce(false);
     expect(await downloadBundle(true)).toBe(false);
-    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_export_bundle', {recovery:true});
+    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_export_bundle', {recovery:true, language:'en'});
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it('browser import transports the original file without parsing arbitrary numeric metadata', async () => {

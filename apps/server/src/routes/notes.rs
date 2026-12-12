@@ -12,6 +12,11 @@ use crate::{
 };
 
 fn default_note_content(date: &str) -> String {
+    if crate::messages::spanish() {
+        return format!(
+            "# Nota diaria - {date}\n\n## Intenciones de la mañana\n\n## Observaciones clave\n\n## Reflexión al final del día\n"
+        );
+    }
     format!(
         "# Daily Note - {date}\n\n## Morning Intentions\n\n## Key Observations\n\n## End of Day Reflection\n"
     )

@@ -66,7 +66,8 @@ mise run test
 mise run build
 mise run build:desktop:bundle
 mise run licenses:check       # dependency license gate (included in mise run lint)
-mise run licenses:notices     # regenerate THIRD-PARTY-NOTICES.md after dependency changes
+mise run licenses:notices     # generate dist/licenses/THIRD-PARTY-NOTICES.md from locked dependencies
+mise run licenses:bundle      # verify licenses and generate dist/licenses/ notices + upstream texts
 mise run test:property         # generated Rust/TypeScript invariants
 mise run test:mutation         # opt-in local mutation suites; potentially slow
 ```
@@ -86,10 +87,10 @@ pnpm run test:e2e:tauri
 
 `.github/workflows/test.yml` runs on push to `main`, pull requests, and on manual dispatch (`workflow_dispatch`). Changes limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore` run only Workflow lint on PRs and skip the workflow on pushes to `main`. Other changes and manual dispatch run all jobs. Keep PR filtering at the job level so skipped jobs satisfy required checks. Jobs:
 
-- **Workflow lint** — `actionlint` over `.github/workflows/` (catches workflow syntax errors; the `zizmor` security audit runs **local-only** via `mise run actions:audit` / the pre-commit hook)
+- **Workflow lint** — `actionlint` (with locked `shellcheck`) over `.github/workflows/*.yml` and strict `zizmor --pedantic --no-ignores .github` audit (also run locally via `hk.pkl`)
 - **Rust lint** — Cargo formatting and clippy (`-D warnings`)
 - **Rust tests** — locked workspace tests via nextest and Cargo doc tests
-- **Desktop UI** — eslint, project-reference typecheck, Vitest, Playwright, Vite build, Node helper lint/tests, and license and version checks
+- **Desktop UI** — `pnpm audit -r`, fail-fast helper lint/tests, license bundle/policy checks (`licenses:bundle`), and version checks before Chromium setup, then eslint, project-reference typecheck, Vitest, Vite build, and Playwright
 
 `.github/workflows/release.yml` runs on manual dispatch only. It tests the selected SHA, builds ad-hoc macOS ARM64 and Debian 12 amd64 packages, tests installation on Debian 12/13, and uploads a checksum-verified `release-candidate` Actions artifact. It does not use signing secrets or publish GitHub Releases. See `docs/releases.md` for build and download instructions. macOS-only checks do not establish Debian support.
 

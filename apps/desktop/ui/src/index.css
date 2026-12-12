@@ -13,6 +13,7 @@
   --color-danger: var(--db-danger);
   --color-warning: var(--db-warning);
   --color-success: var(--db-success);
+  --color-info: var(--db-info);
   --color-on-action: var(--db-on-action);
   --color-on-danger: var(--db-on-danger);
   --color-action-hover: var(--db-action-hover);
@@ -619,7 +620,9 @@ textarea:disabled {
 
 /* Shared presentation: all values resolve through the active theme's roles. */
 .db-page-title { font: 400 34px/1.2 var(--db-font-heading); letter-spacing: -.6px; margin: 0 0 var(--db-space-5); }
-.db-section-title { font: 400 26px/1.3 var(--db-font-heading); }
+@layer components {
+  .db-section-title { font: 400 26px/1.3 var(--db-font-heading); }
+}
 .db-dialog, .planner-calendar__inline-editor { box-shadow: 0 12px 40px var(--db-shadow); }
 .db-tab[data-state="active"] { box-shadow: inset 0 -2px var(--db-accent); }
 .db-control { font-size: 13px; line-height: 20px; }

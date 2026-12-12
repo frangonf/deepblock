@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { PlannerContext } from '@/components/planner/PlannerContext';
 import { DayNavigation } from "@/components/day-navigation";
 import { useSelectedDate } from "@/hooks/use-selected-date";
@@ -12,15 +13,12 @@ import {
 import {
   CalendarDays,
   Ellipsis,
-  Eye,
-  EyeOff,
   LayoutGrid,
   Minus,
   NotebookTabs,
   Plus,
   RotateCcw,
   RotateCw,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -57,6 +55,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 type PlannerViewMode = "calendar" | "list";
 
 export function PlannerPage() {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
   const [plannerView, setPlannerView] = useState<PlannerViewMode>("calendar");
@@ -90,7 +89,7 @@ export function PlannerPage() {
   const reviseMutation = useMutation({
     mutationFn: revisePlan,
     onSuccess: async () => {
-      toast.success("Revision created");
+      toast.success(t('planner.revisionCreated'));
       await invalidatePlan();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -124,7 +123,7 @@ export function PlannerPage() {
   const auditMutation = useMutation({
     mutationFn: auditPlan,
     onSuccess: async () => {
-      toast.success("Reality audit refreshed");
+      toast.success(t('planner.activityAuditUpdated'));
       await invalidatePlan();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -132,7 +131,7 @@ export function PlannerPage() {
   const undoMutation = useMutation({
     mutationFn: undoPlan,
     onSuccess: async () => {
-      toast.success("Undid latest change");
+      toast.success(t('planner.undidLatestChange'));
       await invalidatePlan();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -140,7 +139,7 @@ export function PlannerPage() {
   const redoMutation = useMutation({
     mutationFn: redoPlan,
     onSuccess: async () => {
-      toast.success("Reapplied latest change");
+      toast.success(t('planner.reappliedLatestChange'));
       await invalidatePlan();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -160,7 +159,7 @@ export function PlannerPage() {
   const stageDraftCreate = draft.create;
   const stageDraftUpdate = (blockId: string, payload: Record<string, unknown>) => {
     try { draft.update(blockId, payload); return true; }
-    catch (error) { toast.error(error instanceof Error ? error.message : 'Cannot fit these blocks into the day.'); return false; }
+    catch (error) { toast.error(error instanceof Error ? error.message : t('planner.noSpace')); return false; }
   };
   const stageDraftDelete = draft.remove;
   const discardDraft = draft.discard;
@@ -181,7 +180,7 @@ export function PlannerPage() {
         return null;
       if (submittedDraft.conflict)
         throw new Error(
-          "The saved plan changed. Rebase or discard your retained draft before committing.",
+          t('planner.conflict'),
         );
 
       const operations = submittedDraft.operations.map<ReplanBatchOperation>(
@@ -217,7 +216,7 @@ export function PlannerPage() {
 
       return replanBatch(
         {
-          reason: submittedDraft.reason.trim() || `Replanned from ${submittedDraft.baseRevision.id}`,
+          reason: submittedDraft.reason.trim() || t('planner.defaultReason', { revision: submittedDraft.baseRevision.id }),
           base_revision: submittedDraft.baseRevision,
           copy_mode: "all",
           operations,
@@ -234,7 +233,7 @@ export function PlannerPage() {
       // React Query updates callbacks when this mounted page changes dates.
       // Complete the submitted draft, never the currently displayed one.
       submittedDraft.complete();
-      toast.success("Revised plan saved");
+      toast.success(t('planner.revisedPlanSaved'));
       await invalidatePlan();
     },
     onError: async (error: Error) => {
@@ -350,14 +349,14 @@ export function PlannerPage() {
     });
     if (minutes > 1440) {
       toast.error(
-        "Moving these blocks would extend beyond the end of the day.",
+        t('planner.moveOverflow'),
       );
       return;
     }
     try {
       draft.updateMany(updates.map((update) => ({ blockId: update.id, payload: { start: update.start } })));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Cannot fit these blocks into the day.');
+      toast.error(error instanceof Error ? error.message : t('planner.noSpace'));
     }
   };
 
@@ -380,21 +379,21 @@ export function PlannerPage() {
               disabled={!canEdit || isCommittingDraft || !activeRevision}
             >
               <Plus className="h-4 w-4" />
-              Add block
+              {t('planner.addBlock')}
             </Button>
             <details>
-              <summary aria-label="Plan actions" title="Plan actions" className="planner-toolbar__actions db-button inline-flex cursor-pointer items-center gap-2 rounded-[var(--db-radius)] border border-line px-3 py-1.5 text-sm text-muted">
+              <summary aria-label={t('planner.planActions')} title={t('planner.planActions')} className="planner-toolbar__actions db-button inline-flex cursor-pointer items-center gap-2 rounded-[var(--db-radius)] border border-line px-3 py-1.5 text-sm text-muted">
                 <Ellipsis aria-hidden="true" className="size-4" />
-                <span className="planner-toolbar__actions-label">Plan actions</span>
+                <span className="planner-toolbar__actions-label">{t('planner.planActions')}</span>
               </summary>
               <div className="planner-toolbar__menu absolute top-full right-0 z-20 mt-2 grid w-64 max-w-full grid-cols-1 gap-1 rounded-[var(--db-radius)] border border-line bg-surface p-2 shadow-[0_4px_16px_var(--db-shadow)]">
                 <Button asChild variant="ghost" size="sm">
                   <Link to={`/notes?date=${selectedDate}`}>
                     <NotebookTabs className="h-4 w-4" />
-                    Notes
+                    {t('app.notes')}
                   </Link>
                 </Button>
-                {!isToday ? <p className="p-2 text-xs text-muted">These saved-history actions and activity audits are available for today. For future days, edit blocks and save a revised plan.</p> : null}
+                {!isToday ? <p className="p-2 text-xs text-muted">{t('planner.todayOnly')}{canEdit && t('planner.futureEditing')}</p> : null}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -403,8 +402,7 @@ export function PlannerPage() {
                     !isToday || !plan || isCommittingDraft || isDraftDirty
                   }
                 >
-                  <Sparkles className="h-4 w-4" />
-                  Revise
+                  {t('planner.revise')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -418,7 +416,7 @@ export function PlannerPage() {
                   }
                 >
                   <RotateCcw className="h-4 w-4" />
-                  Undo saved change
+                  {t('planner.undoSavedChange')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -432,7 +430,7 @@ export function PlannerPage() {
                   }
                 >
                   <RotateCw className="h-4 w-4" />
-                  Redo saved change
+                  {t('planner.redoSavedChange')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -445,20 +443,18 @@ export function PlannerPage() {
                     isDraftDirty
                   }
                 >
-                  Refresh observed activity
+                  {t('planner.refreshActivityAudit')}
                 </Button>
               </div>
             </details>
           </div>
         </div>
         {activeRevision ? (
-          <div className="planner-day-summary" aria-label="Day summary">
+          <div className="planner-day-summary" aria-label={t('planner.daySummary')}>
             <span>
-              {
-                currentDraftBlocks.filter((block) => block.status !== "cancelled")
-                  .length
-              }{" "}
-              blocks
+              {t('counts.block', {
+                count: currentDraftBlocks.filter((block) => block.status !== "cancelled").length,
+              })}
             </span>
             <span>
               {formatMinutes(
@@ -466,7 +462,7 @@ export function PlannerPage() {
                   .filter((block) => block.status !== "cancelled")
                   .reduce((total, block) => total + block.duration, 0),
               )}{" "}
-              planned
+              {t('planner.planned')}
             </span>
             <span>
               {formatMinutes(
@@ -477,25 +473,23 @@ export function PlannerPage() {
                   )
                   .reduce((total, block) => total + block.duration, 0),
               )}{" "}
-              focus
+              {t('planner.focus')}
             </span>
             <span>
-              {
-                currentDraftBlocks.filter((block) => block.status === "done")
-                  .length
-              }{" "}
-              completed
+              {t('planner.completed', {
+                count: currentDraftBlocks.filter((block) => block.status === "done").length,
+              })}
             </span>
           </div>
         ) : null}
         {!canEdit ? (
-          <p className="text-sm text-muted">Past plans are read-only. Choose today or a future date to plan.</p>
+          <p className="text-sm text-muted">{t('planner.pastReadOnly')}</p>
         ) : null}
 
         {planQuery.isLoading ? (
           <Card>
             <CardContent className="p-6 text-sm text-muted">
-              Loading planner...
+              {t('planner.loadingPlanner')}
             </CardContent>
           </Card>
         ) : planQuery.error ? (
@@ -520,11 +514,11 @@ export function PlannerPage() {
                       data-testid="planner-view-calendar"
                     >
                       <CalendarDays aria-hidden="true" className="hidden h-4 w-4 sm:block" />
-                      Calendar
+                      {t('planner.calendar')}
                     </TabsTrigger>
                     <TabsTrigger value="list" data-testid="planner-view-list">
                       <LayoutGrid aria-hidden="true" className="hidden h-4 w-4 sm:block" />
-                      List
+                      {t('planner.list')}
                     </TabsTrigger>
                   </TabsList>
                   <Button
@@ -535,16 +529,15 @@ export function PlannerPage() {
                     aria-expanded={showHistory}
                     onClick={() => setShowHistory((current) => !current)}
                   >
-                    {showHistory ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
-                    {showHistory ? "Hide history" : "Show history"}
+                    {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
                   </Button>
                   {plannerView === "calendar" && (
-                  <div role="group" aria-label="Calendar zoom" className="planner-zoom ml-auto flex items-center gap-1">
-                      <Button variant="outline" size="sm" aria-label="Zoom out" title="Zoom out" disabled={calendarScale <= 0.5} onClick={() => setCalendarScale(calendarScale - 0.25)}>
+                  <div role="group" aria-label={t('planner.calendarZoom')} className="planner-zoom ml-auto flex items-center gap-1">
+                      <Button variant="outline" size="sm" aria-label={t('planner.zoomOut')} title={t('planner.zoomOut')} disabled={calendarScale <= 0.5} onClick={() => setCalendarScale(calendarScale - 0.25)}>
                         <Minus aria-hidden="true" className="size-4" />
                       </Button>
                     <span className="min-w-9 text-center text-xs tabular-nums text-muted max-[440px]:sr-only">{calendarScale * 100}%</span>
-                      <Button variant="outline" size="sm" aria-label="Zoom in" title="Zoom in" disabled={calendarScale >= 2} onClick={() => setCalendarScale(calendarScale + 0.25)}>
+                      <Button variant="outline" size="sm" aria-label={t('planner.zoomIn')} title={t('planner.zoomIn')} disabled={calendarScale >= 2} onClick={() => setCalendarScale(calendarScale + 0.25)}>
                         <Plus aria-hidden="true" className="size-4" />
                       </Button>
                     </div>
@@ -552,7 +545,7 @@ export function PlannerPage() {
                 </div>
 
                 {showHistory && historyRevisions.length === 0 && (
-                  <p role="status" className="mt-3 text-sm text-muted">No earlier saved revisions for this day.</p>
+                  <p role="status" className="mt-3 text-sm text-muted">{t('planner.noEarlier')}</p>
                 )}
 
                 <TabsContent value="calendar">
@@ -628,7 +621,7 @@ export function PlannerPage() {
               toast.error(
                 error instanceof Error
                   ? error.message
-                  : "Could not apply edits to the latest plan",
+                  : t('planner.rebaseFailed'),
               );
             }
           }}

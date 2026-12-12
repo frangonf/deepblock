@@ -1,13 +1,16 @@
+import { suggestionText } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { IntentHistory } from '@/components/review/IntentHistory';
 import { ReviewOutcomes } from '@/components/review/ReviewOutcomes';
 import { MultiDayReview } from '@/components/review/MultiDayReview';
-import { formatPlanDate } from '@/lib/utils';
+import { formatPlanDate, titleCase } from '@/lib/utils';
 import { DayNavigation } from '@/components/day-navigation';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { useQuery } from '@tanstack/react-query';
-import { FileCheck2, AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Info } from 'lucide-react';
 
 import { getPlanReview, type VarianceReport, type VarianceSeverity } from '@/lib/api';
+import { describeVarianceData } from '@/lib/variance';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 function severityIcon(severity: VarianceSeverity) {
@@ -17,7 +20,7 @@ function severityIcon(severity: VarianceSeverity) {
     case 'medium':
       return <AlertTriangle className="h-5 w-5 text-warning" />;
     case 'low':
-      return <Info className="h-5 w-5 text-accent" />;
+      return <Info className="h-5 w-5 text-info" />;
   }
 }
 
@@ -32,16 +35,12 @@ function severityTone(severity: VarianceSeverity) {
   }
 }
 
-function formatVarianceType(type: string) {
-  return type.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-}
-
 function renderReportData(report: VarianceReport) {
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      {Object.entries(report.data).map(([key, value]) => (
-        <div key={key} className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
-          {key.replace(/_/g, ' ')}: {String(value)}
+      {describeVarianceData(report).map((fact) => (
+        <div key={fact} className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">
+          {fact}
         </div>
       ))}
     </div>
@@ -49,13 +48,14 @@ function renderReportData(report: VarianceReport) {
 }
 
 export function ReviewPage() {
+  const { t } = useTranslation();
   const [date, setDate] = useSelectedDate();
   const reviewQuery = useQuery({ queryKey: ['plan', 'review', date], queryFn: () => getPlanReview(date) });
 
   if (reviewQuery.isLoading) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted">Loading plan review…</CardContent>
+        <CardContent className="p-6 text-sm text-muted">{t('review.loadingPlanReview')}</CardContent>
       </Card>
     );
   }
@@ -64,8 +64,8 @@ export function ReviewPage() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Evidence coverage</CardTitle>
-          <CardDescription>Could not load the plan review.</CardDescription>
+          <CardTitle>{t('review.evidenceCoverage')}</CardTitle>
+          <CardDescription>{t('review.loadFailed')}</CardDescription>
         </CardHeader>
         <CardContent className="text-sm text-danger">{reviewQuery.error.message}</CardContent>
       </Card>
@@ -85,32 +85,31 @@ export function ReviewPage() {
       <DayNavigation date={date} onChange={setDate} />
       <Card>
         <CardHeader>
-          <CardTitle>Evidence coverage</CardTitle>
+          <CardTitle>{t('review.evidenceCoverage')}</CardTitle>
           <CardDescription>
-            Review for {formatPlanDate(review.date)} (Revision {review.revision_id}).
+            {t('review.reviewFor')} {formatPlanDate(review.date)} {t('review.revisionPrefix')} {review.revision_id}).
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-6">
           <p className="w-full text-sm text-muted" data-testid="review-coverage">
-            {coverageKnown ? `${observed} of ${review.summary.reviewed_blocks} blocks have recorded duration or focus evidence.` : 'Evidence coverage is unavailable from this server.'}
-            {' '}Findings use self-reported duration/focus and local computer activity. ActivityWatch category mix is not task duration or measured attention quality.
+            {coverageKnown ? t('review.coverage', { observed, count: review.summary.reviewed_blocks }) : t('review.unknownCoverage')}
           </p>
           <div className="flex flex-col">
             <span className="text-2xl font-semibold text-ink">{review.summary.reviewed_blocks}</span>
-            <span className="text-xs text-muted">Planned blocks</span>
+            <span className="text-xs text-muted">{t('review.plannedBlocks')}</span>
           </div>
           <div className="flex gap-4">
             <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-danger/10 p-3 px-4">
-              <span className="text-xl font-medium text-danger">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.high}</span>
-              <span className="text-xs text-danger">High variance</span>
+              <span className="text-xl font-medium text-danger">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? t('review.notAssessed') : review.summary.high}</span>
+              <span className="text-xs text-danger">{t('review.highVariance')}</span>
             </div>
             <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-warning/10 p-3 px-4">
-              <span className="text-xl font-medium text-warning">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.medium}</span>
-              <span className="text-xs text-warning">Med variance</span>
+              <span className="text-xl font-medium text-warning">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? t('review.notAssessed') : review.summary.medium}</span>
+              <span className="text-xs text-warning">{t('review.mediumVariance')}</span>
             </div>
-            <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-accent/10 p-3 px-4">
-              <span className="text-xl font-medium text-accent">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? 'Not assessed' : review.summary.low}</span>
-              <span className="text-xs text-accent">Low variance</span>
+            <div className="flex flex-col items-center justify-center rounded-[var(--db-radius)] bg-info/10 p-3 px-4">
+              <span className="text-xl font-medium text-info">{noEvidence || (!coverageKnown && review.summary.total_reports === 0) ? t('review.notAssessed') : review.summary.low}</span>
+              <span className="text-xs text-info">{t('review.lowVariance')}</span>
             </div>
           </div>
         </CardContent>
@@ -123,10 +122,9 @@ export function ReviewPage() {
         {review.reports.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center gap-3 p-12 text-center text-muted">
-              <FileCheck2 className="h-10 w-10 text-muted" />
               <div>
-                <div className="text-base font-medium text-muted">{noEvidence ? 'No recorded evidence yet' : !coverageKnown ? 'Evidence coverage unavailable' : partial ? 'Review is incomplete' : 'No discrepancies reported'}</div>
-                <div className="text-sm">{noEvidence ? 'Record a duration or focus rating, or run today’s activity audit to start your review.' : !coverageKnown ? 'This server does not report evidence coverage, so an empty findings list cannot establish whether the day was reviewed.' : partial ? 'No discrepancies were reported for the available evidence. Blocks without evidence remain unassessed.' : 'Available evidence is within the review thresholds. This does not confirm that every block went as planned.'}</div>
+                <div className="text-base font-medium text-muted">{noEvidence ? t('review.noRecordedEvidenceYet') : !coverageKnown ? t('review.coverageUnavailable') : partial ? t('review.reviewIsIncomplete') : t('review.noDiscrepancies')}</div>
+                <div className="text-sm">{noEvidence ? t('review.missingEvidenceHint') : !coverageKnown ? t('review.unknownCoverageHint') : partial ? t('review.partialReviewHint') : t('review.noDiscrepanciesHint')}</div>
               </div>
             </CardContent>
           </Card>
@@ -141,16 +139,16 @@ export function ReviewPage() {
                       {severityIcon(report.severity)}
                     </div>
                     <CardDescription className="mt-1">
-                      {report.variance_type === 'focus_mismatch' && report.data.focus_source === 'activitywatch' ? 'Activity category mix' : formatVarianceType(report.variance_type)}
+                      {report.variance_type === 'focus_mismatch' && report.data.focus_source === 'activitywatch' ? t('review.activityCategoryMix') : titleCase(report.variance_type)}
                     </CardDescription>
                   </div>
-                  <div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-wider ${severityTone(report.severity)}`}>
-                    {report.severity}
+                  <div className={`rounded-full border px-3 py-1 text-xs ${severityTone(report.severity)}`}>
+                    {titleCase(report.severity)}
                   </div>
                 </div>
 
                 <div className="text-sm text-muted">
-                  {report.suggestion}
+                  {suggestionText(report.suggestion_code, report.suggestion)}
                 </div>
 
                 {renderReportData(report)}

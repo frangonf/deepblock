@@ -1146,3 +1146,47 @@ async fn replan_batch_is_atomic_when_an_operation_fails() {
         "failed batch must not persist anything"
     );
 }
+
+#[tokio::test]
+async fn language_is_request_scoped_and_note_creation_preserves_existing_markdown() {
+    let dir = tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let app = app(state.clone());
+    let (_, status) = request(&app, "GET", "/storage/status", None).await;
+    let generation = status["generation"].as_str().unwrap();
+    let localized = |method: &str, path: &str, lang: &str| {
+        app.clone().oneshot(
+            Request::builder()
+                .method(method)
+                .uri(path)
+                .header("Accept-Language", lang)
+                .header("x-deepblock-dataset-generation", generation)
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    let (es, en) = tokio::join!(
+        localized("GET", "/plan/bad", "es-ES"),
+        localized("GET", "/plan/bad", "de"),
+    );
+    for (response, language, detail) in [
+        (es.unwrap(), "es", "Formato de fecha no válido"),
+        (en.unwrap(), "en", "Invalid date format"),
+    ] {
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(response.headers()["content-language"], language);
+        let bytes = axum::body::to_bytes(response.into_body(), 2048)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["detail_code"], "date_format");
+        assert_eq!(body["detail"], detail);
+    }
+    let response = localized("POST", "/notes/ensure", "es").await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let note = state.load_note(&today_string()).unwrap().unwrap();
+    assert!(note.contains("## Intenciones de la mañana"));
+    let response = localized("POST", "/notes/ensure", "en").await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(state.load_note(&today_string()).unwrap().unwrap(), note);
+}

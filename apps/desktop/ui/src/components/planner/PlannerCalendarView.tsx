@@ -1,3 +1,5 @@
+import { revisionReason, displayValue, calendarLocale } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
   useCallback,
@@ -37,6 +39,7 @@ import {
 } from "@/components/planner/shared";
 import {
   cn,
+  formatClock,
   formatMinutes,
   formatTime,
   parseTime,
@@ -49,12 +52,12 @@ const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const eventWidth = 96;
 const touchHoldMs = 350;
 
-const sharedCalendars = Object.fromEntries(
+const calendarLabels = () => Object.fromEntries(
   typeOptions.map((type) => [
     type,
     {
       colorName: type,
-      label: type.charAt(0).toUpperCase() + type.slice(1),
+      label: displayValue(type),
       lightColors: {
         main: `var(--db-${type}-block)`,
         container: "var(--db-surface)",
@@ -147,7 +150,7 @@ function formatClockLabel(
 ) {
   const parsed = new Date(`2000-01-01T${value}:00`);
   return timeFormat === "12h"
-    ? parsed.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+    ? formatClock(parsed, timeFormat, "numeric")
     : value;
 }
 
@@ -211,6 +214,7 @@ function PlannerTimeGridEvent({
 }: {
   calendarEvent: PlannerCalendarEvent;
 }) {
+  const { t } = useTranslation();
   const block = calendarEvent.block;
   const cardRef = useRef<HTMLDivElement | null>(null);
   const start = formatClockLabel(block.start, calendarEvent.timeFormat);
@@ -218,7 +222,7 @@ function PlannerTimeGridEvent({
     formatDayBoundary(parseTime(block.start) + block.duration),
     calendarEvent.timeFormat,
   );
-  const accessibleSummary = `${block.label}, ${start} to ${finish}, ${formatMinutes(block.duration)}, ${block.type}, ${block.status}${calendarEvent.isUnsaved ? ", unsaved" : ""}`;
+  const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: formatMinutes(block.duration), type: displayValue(block.type), status: displayValue(block.status), suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" });
 
   useEffect(() => {
     const event = cardRef.current?.closest<HTMLElement>(".sx__time-grid-event");
@@ -242,7 +246,7 @@ function PlannerTimeGridEvent({
       data-block-id={block.id}
       data-block-type={block.type}
       data-unsaved={calendarEvent.isUnsaved}
-      title={`${block.label} · ${start} – ${finish} · ${formatMinutes(block.duration)} · ${block.type} · ${block.status}`}
+      title={`${block.label} · ${start} – ${finish} · ${formatMinutes(block.duration)} · ${displayValue(block.type)} · ${displayValue(block.status)}`}
       role="group"
       aria-label={accessibleSummary}
       className={cn(
@@ -259,11 +263,15 @@ function PlannerTimeGridEvent({
           {start} – {finish} · {formatMinutes(block.duration)}
         </div>
         <div className="planner-event__metadata">
-          <span>{block.type}</span>
-          <span>{calendarEvent.isUnsaved ? "Unsaved" : block.status}</span>
+          <span>{displayValue(block.type)}</span>
+          {calendarEvent.isUnsaved ? (
+            <span>{t('planner.unsaved')}</span>
+          ) : block.status !== "proposed" ? (
+            <span>{displayValue(block.status)}</span>
+          ) : null}
         </div>
         {block.next_action ? (
-          <div className="planner-event__next">Next: {block.next_action}</div>
+          <div className="planner-event__next">{t('planner.next')} {block.next_action}</div>
         ) : null}
       </div>
       {calendarEvent.isEditable && <span className="sx__time-grid-event-resize-handle" aria-hidden="true" />}
@@ -278,6 +286,7 @@ function RevisionHeader({
   revision: Revision;
   isActive: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       data-testid="calendar-resource-header"
@@ -291,14 +300,11 @@ function RevisionHeader({
     >
       <div className="flex shrink-0 items-center gap-2">
         <span className="whitespace-nowrap text-sm font-semibold text-ink">
-          Revision {revision.id}
+          {t('planner.revision')} {revision.id}
         </span>
-        <Badge className={isActive ? "status-info" : undefined}>
-          {isActive ? "Current plan" : "history"}
-        </Badge>
       </div>
-      <span className="truncate text-xs text-muted" title={revision.reason ?? undefined}>
-        {revision.reason ?? "No reason recorded"}
+      <span className="truncate text-xs text-muted" title={revisionReason(revision.reason, revision.id) ?? undefined}>
+        {revisionReason(revision.reason, revision.id) ?? t('planner.noReasonRecorded')}
       </span>
     </div>
   );
@@ -341,6 +347,7 @@ function PlannerInlineEditor({
   onDelete: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const form = useBlockForm(block, initial);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const [placement, setPlacement] = useState({ left: 16, top: 16, docked: false });
@@ -415,7 +422,7 @@ function PlannerInlineEditor({
     <div
       role="dialog"
       aria-modal="false"
-      aria-label={block ? "Edit block" : "Draft block"}
+      aria-label={block ? t('planner.editBlock') : t('planner.draftBlock')}
       ref={editorRef}
       data-testid="planner-inline-editor"
       data-docked={placement.docked}
@@ -425,14 +432,11 @@ function PlannerInlineEditor({
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-ink">
-            {block ? "Edit block" : "Draft block"}
-          </div>
-          <div className="text-xs text-muted">
-            Apply changes to your draft, then save the revised plan.
+            {block ? t('planner.editBlock') : t('planner.draftBlock')}
           </div>
         </div>
         <Badge className={cn("text-xs", labelTone(form.values.type))}>
-          {form.values.type}
+          {displayValue(form.values.type)}
         </Badge>
       </div>
       <form
@@ -443,20 +447,20 @@ function PlannerInlineEditor({
           try {
             onSave(form.payload);
           } catch (failure) {
-            setError(failure instanceof Error ? failure.message : 'Could not apply this block.');
+            setError(failure instanceof Error ? failure.message : t('planner.couldNotApplyThisBlock'));
           }
         }}
       >
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <BlockFields form={form} compact />
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div>{block && <Button variant="ghost" type="button" size="sm" onClick={onDelete}>Delete block</Button>}</div>
+          <div>{block && <Button variant="ghost" type="button" size="sm" onClick={onDelete}>{t('planner.deleteBlock')}</Button>}</div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" type="button" size="sm" onClick={onCancel}>
-              Cancel
+              {t('dataSettings.cancel')}
             </Button>
             <Button type="submit" size="sm">
-              Apply to draft
+              {t('planner.applyToDraft')}
             </Button>
           </div>
         </div>
@@ -624,6 +628,7 @@ function RevisionCalendarRuntime({
 }: RevisionCalendarColumnProps & {
   timeWindow: ReturnType<typeof revisionTimeWindow>;
 }) {
+  const { t } = useTranslation();
   const themeMode = useThemeMode();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
@@ -745,7 +750,7 @@ function RevisionCalendarRuntime({
         drag.offset = offset;
         const timing = dragTiming(drag, offset);
         if (drag.kind === 'create') {
-          drag.preview = { blocks: [{ id: 'new-block', label: 'New block', ...timing }] };
+          drag.preview = { blocks: [{ id: 'new-block', label: t('planner.newBlock'), ...timing }] };
         } else {
           const original = new Map(revision.blocks.map((block) => [block.id, block]));
           try {
@@ -757,7 +762,7 @@ function RevisionCalendarRuntime({
           } catch (error) {
             drag.preview = {
               blocks: [{ ...drag.block, ...timing }],
-              error: error instanceof Error ? error.message : 'This change does not fit.',
+              error: error instanceof Error ? error.message : t('planner.noSpace'),
             };
           }
         }
@@ -832,7 +837,7 @@ function RevisionCalendarRuntime({
       try {
         onDraftUpdate(drag.block.id, timing);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'This change does not fit.');
+        toast.error(error instanceof Error ? error.message : t('planner.noSpace'));
       }
     }
   };
@@ -899,13 +904,14 @@ function RevisionCalendarRuntime({
       defaultView: dayView.name,
       selectedDate: Temporal.PlainDate.from(selectedDate),
       events,
+      locale: calendarLocale(),
       timezone: localTimezone,
       isDark: themeMode === "dark",
       dayBoundaries: {
         start: formatDayBoundary(startBoundary),
         end: formatDayBoundary(endBoundary),
       },
-      calendars: sharedCalendars,
+      calendars: calendarLabels(),
       weekOptions: {
         gridHeight,
         nDays: 1,
@@ -1149,6 +1155,7 @@ export function PlannerCalendarView({
   onDraftUpdate: (blockId: string, payload: Record<string, unknown>) => void;
   onDraftDelete: (blockId: string) => void;
 }) {
+  const { t } = useTranslation();
   const stripRef = useRef<HTMLElement>(null);
   const mirroredScrolls = useRef(new WeakMap<HTMLElement, number>());
   const [historyNavigation, setHistoryNavigation] = useState({ overflow: false, earlier: false, current: false });
@@ -1199,20 +1206,20 @@ export function PlannerCalendarView({
   return (
     <div className="planner-calendar grid gap-4">
       {historyVisible && historyNavigation.overflow && (
-        <div role="group" aria-label="History navigation" className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={t('planner.historyNavigation')} className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="outline" size="sm" disabled={!historyNavigation.earlier} onClick={scrollToEarlierRevision}>
             <ChevronLeft aria-hidden="true" className="size-4" />
-            Earlier revision
+            {t('planner.earlierRevision')}
           </Button>
           <Button variant="outline" size="sm" disabled={!historyNavigation.current} onClick={() => stripRef.current?.scrollTo({ left: 0 })}>
-            Current plan
+            {t('planner.currentPlan')}
             <ChevronsRight aria-hidden="true" className="size-4" />
           </Button>
         </div>
       )}
       <section
         ref={stripRef}
-        aria-label={historyVisible ? "Plan revisions" : undefined}
+        aria-label={historyVisible ? t('planner.planRevisions') : undefined}
         tabIndex={historyVisible ? 0 : undefined}
         className={cn("grid min-w-0", historyVisible && "planner-calendar__revision-strip")}
         onScroll={historyVisible ? (event) => updateHistoryNavigation(event.currentTarget) : undefined}
@@ -1225,7 +1232,7 @@ export function PlannerCalendarView({
         {historyVisible && historyRevisions.map((revision, index) => (
           <section
             key={revision.id}
-            aria-label={`Revision ${revision.id}`}
+            aria-label={`${t('planner.revision')} ${revision.id}`}
             className="planner-calendar__revision grid min-w-0 gap-3"
             style={{ gridColumn: historyRevisions.length - index + 1 }}
           >
@@ -1244,7 +1251,7 @@ export function PlannerCalendarView({
           </section>
         ))}
         <section
-          aria-label={currentRevisionId ? `Revision ${currentRevisionId}` : undefined}
+          aria-label={currentRevisionId ? `${t('planner.revision')} ${currentRevisionId}` : undefined}
           className="planner-calendar__revision grid min-w-0 gap-3"
           data-testid="planner-calendar"
         >
@@ -1270,7 +1277,7 @@ export function PlannerCalendarView({
             </>
           ) : (
             <div className="rounded-[var(--db-radius)] border border-dashed border-line bg-raised p-8 text-sm text-muted">
-              No revision is available for this day yet.
+              {t('planner.emptyCalendar')}
             </div>
           )}
         </section>

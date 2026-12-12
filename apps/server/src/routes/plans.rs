@@ -65,7 +65,7 @@ pub async fn undo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let mut history = state.load_history_async(&date).await?;
     let previous_plan = history
         .undo(&current_plan)
-        .ok_or_else(|| AppError::BadRequest("Nothing to undo".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::undo()))?;
 
     state.commit_plan_async(&previous_plan, &history).await?;
     state.events.send_refresh("plan_undo");
@@ -81,7 +81,7 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let mut history = state.load_history_async(&date).await?;
     let next_plan = history
         .redo(&current_plan)
-        .ok_or_else(|| AppError::BadRequest("Nothing to redo".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::redo()))?;
 
     state.commit_plan_async(&next_plan, &history).await?;
     state.events.send_refresh("plan_redo");
@@ -107,7 +107,7 @@ pub async fn replan_batch(
         .as_ref()
         .is_some_and(|base| Some(base) != plan.active_revision())
     {
-        return Err(AppError::Conflict("The plan changed since this draft started. Your draft has not been saved; review the current plan before retrying.".into()));
+        return Err(AppError::Conflict(crate::messages::draft_conflict()));
     }
     let mut history = state.load_history_async(&date).await?;
     history.snapshot(&plan);
@@ -146,20 +146,22 @@ pub async fn replan_batch(
     for operation in &request.operations {
         match operation {
             ReplanOperation::Create { block_id, fields } => {
-                let label = fields.label.clone().ok_or_else(|| {
-                    AppError::BadRequest("create operation requires a label".to_string())
-                })?;
-                let start = fields.start.clone().ok_or_else(|| {
-                    AppError::BadRequest("create operation requires a start".to_string())
-                })?;
-                let duration = fields.duration.ok_or_else(|| {
-                    AppError::BadRequest("create operation requires a duration".to_string())
-                })?;
+                let label = fields
+                    .label
+                    .clone()
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_label()))?;
+                let start = fields
+                    .start
+                    .clone()
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_start()))?;
+                let duration = fields
+                    .duration
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_duration()))?;
                 validate_block_request(&start, duration)?;
 
                 let active_revision = plan
                     .active_revision_mut()
-                    .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
                 let mut block = Block::from_request(
                     AddBlockRequest {
                         label,
@@ -193,7 +195,7 @@ pub async fn replan_batch(
                 let block_index = active_block_index(&plan, &resolved_id)?;
                 let active_revision = plan
                     .active_revision_mut()
-                    .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
                 let block = &mut active_revision.blocks[block_index];
                 let before = block.clone();
                 block.apply_update(payload.clone());
@@ -211,9 +213,7 @@ pub async fn replan_batch(
                     .active_revision()
                     .and_then(|revision| revision.blocks.iter().find(|b| b.id == resolved_id))
                     .cloned()
-                    .ok_or_else(|| {
-                        AppError::NotFound(format!("Block '{block_id}' was not found"))
-                    })?;
+                    .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))?;
                 let details = block_update_details(&before, &after);
 
                 plan.change_log.push(ChangeLogEntry {
@@ -230,7 +230,7 @@ pub async fn replan_batch(
 
                 let active_revision = plan
                     .active_revision_mut()
-                    .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
                 let removed = active_revision.blocks.remove(block_index);
 
                 let mut details = BTreeMap::new();

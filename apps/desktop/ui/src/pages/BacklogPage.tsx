@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, CheckCheck, Clock3, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -23,11 +24,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { todayString } from "@/lib/utils";
 
-const columns: Array<{ status: BacklogStatus; title: string }> = [
-  { status: "todo", title: "To do" },
-  { status: "inprogress", title: "In progress" },
-  { status: "done", title: "Done" },
-];
 
 function nextStatus(status: BacklogStatus): BacklogStatus {
   switch (status) {
@@ -41,6 +37,12 @@ function nextStatus(status: BacklogStatus): BacklogStatus {
 }
 
 export function BacklogPage() {
+  const { t } = useTranslation();
+  const columns: Array<{ status: BacklogStatus; title: string }> = [
+    { status: "todo", title: t('backlog.toDo') },
+    { status: "inprogress", title: t('backlog.inProgress') },
+    { status: "done", title: t('planner.done') },
+  ];
   const [newTask, setNewTask] = useState("");
   const queryClient = useQueryClient();
   const backlogQuery = useQuery({ queryKey: ["backlog"], queryFn: getBacklog });
@@ -51,7 +53,7 @@ export function BacklogPage() {
     mutationFn: createBacklogTask,
     onSuccess: async () => {
       setNewTask("");
-      toast.success("Backlog task added");
+      toast.success(t('backlog.backlogTaskAdded'));
       await refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -83,9 +85,9 @@ export function BacklogPage() {
     <div className="grid gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Backlog board</CardTitle>
+          <CardTitle>{t('backlog.backlogBoard')}</CardTitle>
           <CardDescription>
-            Capture tasks here, then schedule them when you are ready.
+            {t('backlog.description')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -98,30 +100,29 @@ export function BacklogPage() {
             }}
           >
             <Input
-              aria-label="New task"
+              aria-label={t('backlog.newTask')}
               className="min-w-0 flex-1"
               data-testid="backlog-input"
               value={newTask}
               onChange={(event) => setNewTask(event.target.value)}
-              placeholder="Capture an unscheduled task"
+              placeholder={t('backlog.placeholder')}
             />
             <Button type="submit" className="shrink-0 whitespace-nowrap" disabled={!newTask.trim() || createMutation.isPending}>
               <Plus className="h-4 w-4" />
-              Add task
+              {t('backlog.addTask')}
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      {backlogQuery.isLoading ? <p role="status" className="text-sm text-muted">Loading tasks…</p> : backlogQuery.error ? <p role="alert" className="text-sm text-danger">Could not load tasks: {backlogQuery.error.message}</p> : backlog.length === 0 ? <Card><CardHeader><CardTitle>Your backlog is clear</CardTitle><CardDescription>Capture an unscheduled task above. You can start it or add it to today’s plan.</CardDescription></CardHeader></Card> : (
+      {backlogQuery.isLoading ? <p role="status" className="text-sm text-muted">{t('backlog.loadingTasks')}</p> : backlogQuery.error ? <p role="alert" className="text-sm text-danger">{t('backlog.couldNotLoadTasks')} {backlogQuery.error.message}</p> : backlog.length === 0 ? <Card><CardHeader><CardTitle>{t('backlog.yourBacklogIsClear')}</CardTitle><CardDescription>{t('backlog.emptyHint')}</CardDescription></CardHeader></Card> : (
       <div className="grid gap-4 md:grid-cols-3">
         {columns.map((column) => (
           <Card key={column.status}>
             <CardHeader>
               <CardTitle>{column.title}</CardTitle>
               <CardDescription>
-                {backlog.filter((item) => item.status === column.status).length}{" "}
-                task(s)
+                {t('counts.task', { count: backlog.filter((item) => item.status === column.status).length })}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
@@ -136,7 +137,6 @@ export function BacklogPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="font-medium text-ink">{item.label}</div>
-                        <div className="mt-1 text-xs text-muted">{item.id}</div>
                       </div>
                       <div className="flex flex-wrap justify-end gap-2">
                         {item.status !== "done" ? (
@@ -145,7 +145,7 @@ export function BacklogPage() {
                               to={`/planner?date=${todayString()}&schedule=${encodeURIComponent(item.label)}`}
                             >
                               <CalendarPlus className="h-3.5 w-3.5" />
-                              Schedule today
+                              {t('backlog.scheduleToday')}
                             </Link>
                           </Button>
                         ) : null}
@@ -159,16 +159,11 @@ export function BacklogPage() {
                             })
                           }
                         >
-                          {item.status === "done" ? (
-                            <Clock3 className="h-3.5 w-3.5" />
-                          ) : (
-                            <CheckCheck className="h-3.5 w-3.5" />
-                          )}
                           {item.status === "done"
-                            ? "Reopen"
+                            ? t('planner.reopen')
                             : item.status === "todo"
-                              ? "Start task"
-                              : "Complete task"}
+                              ? t('backlog.startTask')
+                              : t('backlog.completeTask')}
                         </Button>
                         <Button
                           size="sm"
@@ -176,7 +171,7 @@ export function BacklogPage() {
                           onClick={() => deleteMutation.mutate(item.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Delete
+                          {t('planner.delete')}
                         </Button>
                       </div>
                     </div>
@@ -185,7 +180,7 @@ export function BacklogPage() {
               {backlog.filter((item) => item.status === column.status)
                 .length === 0 ? (
                 <div className="rounded-[var(--db-radius)] border border-dashed border-line p-4 text-sm text-muted">
-                  No tasks here yet.
+                  {t('backlog.noTasksHereYet')}
                 </div>
               ) : null}
             </CardContent>

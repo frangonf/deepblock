@@ -1,3 +1,4 @@
+import { translate, fetchLocal } from '@/i18n';
 // A browser session stays bound to the dataset it opened. Replacement never
 // upgrades queued writes; reload starts a new session and preserves old drafts.
 let generation = "";
@@ -18,20 +19,20 @@ export function retireDataset() {
 export function assertDataset() {
   if (retired)
     throw new Error(
-      "Dataset replaced. Reload before continuing; older drafts remain recoverable.",
+      translate('dataset.replaced'),
     );
 }
 export function ensureDataset(baseUrl: string): Promise<string> {
-  initialized ??= fetch(`${baseUrl}/storage/status`, { cache: "no-store" })
+  initialized ??= fetchLocal(`${baseUrl}/storage/status`, { cache: "no-store" })
     .then(async (response) => {
       if (!response.ok)
-        throw new Error("Could not connect to dataset storage.");
+        throw new Error(translate('dataset.connectionFailed'));
       const status = (await response.json()) as {
         generation: string;
         unavailable: boolean;
       };
       if (status.unavailable)
-        throw new Error("Storage recovery required. Restart the backend.");
+        throw new Error(translate('dataset.recoveryRequired'));
       generation = status.generation;
       return generation;
     })
@@ -43,10 +44,10 @@ export function ensureDataset(baseUrl: string): Promise<string> {
 }
 export async function checkDataset(baseUrl: string) {
   const expected = await ensureDataset(baseUrl);
-  const response = await fetch(`${baseUrl}/storage/status`, {
+  const response = await fetchLocal(`${baseUrl}/storage/status`, {
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Could not check dataset identity.");
+  if (!response.ok) throw new Error(translate('dataset.checkFailed'));
   const status = (await response.json()) as { generation: string };
   if (status.generation !== expected) retireDataset();
 }

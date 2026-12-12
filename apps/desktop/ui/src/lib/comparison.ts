@@ -1,16 +1,18 @@
+import { translate, displayValue } from '@/i18n';
 import { formatMinutes } from "@/lib/utils";
 
 function fieldValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "")
-    return "not recorded";
+    return translate('comparison.notRecorded');
   if (field === "duration" || field === "actual_duration")
     return formatMinutes(Number(value));
   if (field === "focus_rating") return `${String(value)}/5`;
+  if (field === "type" || field === "status" || typeof value === "boolean") return displayValue(String(value));
   if (Array.isArray(value))
-    return value.length ? value.map(String).join(", ") : "none";
+    return value.length ? value.map(String).join(", ") : displayValue("none");
   if (typeof value === "object")
     return Object.entries(value as Record<string, unknown>)
-      .map(([key, item]) => `${key.replace(/_/g, " ")}: ${String(item)}`)
+      .map(([key, item]) => `${displayValue(key)}: ${typeof item === "boolean" ? displayValue(String(item)) : String(item)}`)
       .join("; ");
   return String(value);
 }
@@ -21,8 +23,8 @@ export function describeBlockChanges(
   return Object.entries(details).map(([field, value]) => {
     const label =
       field === "start"
-        ? "Start time"
-        : field.charAt(0).toUpperCase() + field.slice(1).replace(/_/g, " ");
+        ? translate('comparison.startTime')
+        : displayValue(field).charAt(0).toUpperCase() + displayValue(field).slice(1);
     if (
       value &&
       typeof value === "object" &&

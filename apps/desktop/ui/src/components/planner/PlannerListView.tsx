@@ -1,11 +1,15 @@
+import { revisionReason, displayValue } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useState } from "react";
 import {
+  Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardPenLine,
   GripVertical,
   PencilLine,
-  Trash2,
-  Check,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 
 import type { Block, BlockStatus, Revision } from "@/lib/api";
@@ -55,6 +59,7 @@ export function PlannerListView({
   onMoveBlock: (blockId: string, direction: -1 | 1) => void;
   onRepositionBlock: (blockId: string, start: string) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [dragState, setDragState] = useState<DragState>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
 
@@ -101,27 +106,21 @@ export function PlannerListView({
     return (
       <Card
         key={revision.id}
-        className={isActiveRevision ? "border-sky-400/40" : undefined}
+        className={isActiveRevision ? "border-accent/40" : undefined}
         data-testid="revision-column"
         data-revision-id={revision.id}
       >
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                Revision {revision.id}
-                {isActiveRevision ? (
-                  <Badge className="status-info">{canEdit ? "editable" : "read-only"}</Badge>
-                ) : null}
-              </CardTitle>
+              <CardTitle>{t('planner.revision')} {revision.id}</CardTitle>
               <CardDescription>
-                {revision.reason ||
+                {revisionReason(revision.reason, revision.id) ||
                   (revisionIndex === 0 && !isActiveRevision
-                    ? "Initial plan"
-                    : "No reason recorded")}
+                    ? t('planner.initialPlan')
+                    : t('planner.noReasonRecorded'))}
               </CardDescription>
             </div>
-            <Badge>{revision.blocks.length} blocks</Badge>
           </div>
         </CardHeader>
         <CardContent className="grid gap-3">
@@ -139,7 +138,7 @@ export function PlannerListView({
                 void handleBlockDrop(revision, 0);
               }}
             >
-              No blocks scheduled in this revision.
+              {t('planner.noBlocksPlanned')}
             </div>
           ) : (
             <>
@@ -169,7 +168,7 @@ export function PlannerListView({
                       }}
                     />
                     <div
-                      className={`rounded-[var(--db-radius)] border border-line bg-raised p-4 transition ${
+                      className={`border-t border-line py-3 transition ${
                         isDragging
                           ? "border-dashed border-accent/70 bg-accent/10 opacity-60"
                           : ""
@@ -183,19 +182,21 @@ export function PlannerListView({
                               {block.label}
                             </h3>
                             <Badge className={labelTone(block.type)}>
-                              {block.type}
+                              {displayValue(block.type)}
                             </Badge>
-                            <Badge>{block.status}</Badge>
+                            {block.status !== "proposed" ? (
+                              <Badge>{displayValue(block.status)}</Badge>
+                            ) : null}
                           </div>
                           <div className="text-sm text-muted">
                             {block.start} · {formatMinutes(block.duration)}
                             {block.focus_rating
-                              ? ` · focus ${block.focus_rating}/5`
+                              ? t('planner.focusRatingSummary', { rating: block.focus_rating })
                               : ""}
                           </div>
                           {block.next_action ? (
                             <p className="text-sm text-muted">
-                              Next: {block.next_action}
+                              {t('planner.next')} {block.next_action}
                             </p>
                           ) : null}
                           {block.artifacts.length > 0 ? (
@@ -203,7 +204,7 @@ export function PlannerListView({
                               {block.artifacts.map((artifact) => (
                                 <span
                                   key={artifact}
-                                  className="rounded-full border border-line px-2 py-1"
+                                  className="break-all"
                                 >
                                   {artifact}
                                 </span>
@@ -228,12 +229,12 @@ export function PlannerListView({
                             ) : (
                               <Check className="h-3.5 w-3.5" />
                             )}
-                            {block.status === "done" ? "Reopen" : "Mark done"}
+                            {block.status === "done" ? t('planner.reopen') : t('planner.markDone')}
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
-                            title={canDrag ? "Drag to reorder" : undefined}
+                            title={canDrag ? t('planner.dragToReorder') : undefined}
                             draggable={canDrag}
                             onDragStart={(event) => {
                               if (!canDrag) return;
@@ -252,7 +253,7 @@ export function PlannerListView({
                             disabled={!canDrag}
                           >
                             <GripVertical className="h-3.5 w-3.5" />
-                            Drag
+                            {t('planner.drag')}
                           </Button>
                           <Button
                             variant="ghost"
@@ -261,53 +262,60 @@ export function PlannerListView({
                             disabled={!canEdit || !isActiveRevision}
                           >
                             <PencilLine className="h-3.5 w-3.5" />
-                            Edit
+                            {t('contextSettings.edit')}
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onOpenArtifacts(block)}
-                            disabled={!canManageArtifacts}
-                            title={
-                              !canManageArtifacts
-                                ? "Save or discard draft changes before managing artifacts"
-                                : undefined
-                            }
-                          >
-                            <ClipboardPenLine className="h-3.5 w-3.5" />
-                            Artifacts
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onMoveBlock(block.id, -1)}
-                            disabled={
-                              !canEdit || !isActiveRevision || blockIndex === 0
-                            }
-                          >
-                            Up
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onMoveBlock(block.id, 1)}
-                            disabled={
-                              !canEdit ||
-                              !isActiveRevision ||
-                              blockIndex === revision.blocks.length - 1
-                            }
-                          >
-                            Down
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onDeleteBlock(block.id)}
-                            disabled={!canEdit || !isActiveRevision}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </Button>
+                          <details>
+                            <summary className="cursor-pointer px-2 py-1.5 text-sm text-muted">{t('planner.moreActions')}</summary>
+                            <div className="grid gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onOpenArtifacts(block)}
+                                disabled={!canManageArtifacts || !isActiveRevision}
+                                title={
+                                  !canManageArtifacts
+                                    ? t('planner.saveBeforeArtifacts')
+                                    : undefined
+                                }
+                              >
+                                <ClipboardPenLine className="h-3.5 w-3.5" />
+                                {t('planner.artifacts')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onMoveBlock(block.id, -1)}
+                                disabled={
+                                  !canEdit || !isActiveRevision || blockIndex === 0
+                                }
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                                {t('planner.up')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onMoveBlock(block.id, 1)}
+                                disabled={
+                                  !canEdit ||
+                                  !isActiveRevision ||
+                                  blockIndex === revision.blocks.length - 1
+                                }
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                                {t('planner.down')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onDeleteBlock(block.id)}
+                                disabled={!canEdit || !isActiveRevision}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {t('planner.delete')}
+                              </Button>
+                            </div>
+                          </details>
                         </div>
                       </div>
                     </div>
@@ -354,11 +362,11 @@ export function PlannerListView({
         : null}
 
       {showHistory && historyRevisions.length > 0 ? (
-        <div className="grid gap-6 animate-in fade-in slide-in-from-top-4 duration-300">
+        <div className="grid gap-6">
           <div className="flex items-center gap-4 py-2 opacity-50">
             <div className="h-px flex-1 bg-line" />
             <span className="text-xs uppercase tracking-widest text-ink">
-              Past intent
+              {t('planner.planHistory')}
             </span>
             <div className="h-px flex-1 bg-line" />
           </div>

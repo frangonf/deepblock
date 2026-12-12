@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
 import type { Block, RevisionCopyMode } from '@/lib/api';
@@ -5,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { copyModeOptions } from '@/components/planner/shared';
+import { copyModeLabels, copyModeOptions } from '@/components/planner/shared';
 import { BlockFields, SelectField, useBlockForm, type BlockFormInitialValues as BlockDialogInitialValues } from './BlockFields';
 
 export type { BlockFormInitialValues as BlockDialogInitialValues } from './BlockFields';
@@ -23,6 +24,7 @@ function BlockDialogForm({
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
   onDelete?: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const form = useBlockForm(block, initialValues);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -31,9 +33,9 @@ function BlockDialogForm({
   return (
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>{block ? 'Edit block' : 'Add block'}</DialogTitle>
+        <DialogTitle>{block ? t('planner.editBlock') : t('planner.addBlock')}</DialogTitle>
         <DialogDescription>
-          Changes join your draft. Save the revised plan when you are ready. Label, start and duration are required.
+          {t('planner.requiredFields')}
         </DialogDescription>
       </DialogHeader>
       <form
@@ -46,7 +48,7 @@ function BlockDialogForm({
             await onSubmit(form.payload);
             onOpenChange(false);
           } catch (error) {
-            setSubmitError(error instanceof Error ? error.message : 'Could not apply this block.');
+            setSubmitError(error instanceof Error ? error.message : t('planner.couldNotApplyThisBlock'));
           } finally {
             setIsSubmitting(false);
           }
@@ -71,16 +73,16 @@ function BlockDialogForm({
                   }
                 }}
               >
-                {isDeleting ? 'Deleting...' : 'Delete block'}
+                {isDeleting ? t('planner.deleting') : t('planner.deleteBlock')}
               </Button>
             ) : null}
           </div>
           <div className="flex gap-3">
             <Button variant="ghost" type="button" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('dataSettings.cancel')}
             </Button>
             <Button type="submit" disabled={isSubmitting || isDeleting}>
-              {isSubmitting ? 'Saving...' : 'Apply to draft'}
+              {isSubmitting ? t('planner.applying') : t('planner.applyToDraft')}
             </Button>
           </div>
         </div>
@@ -131,6 +133,7 @@ export function RevisionDialog({
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: { reason?: string; copy_mode?: RevisionCopyMode }) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const [copyMode, setCopyMode] = useState<RevisionCopyMode>('all');
 
@@ -138,8 +141,8 @@ export function RevisionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Revise the day</DialogTitle>
-          <DialogDescription>Create a new revision column and choose how much of the current plan carries forward.</DialogDescription>
+          <DialogTitle>{t('planner.reviseTheDay')}</DialogTitle>
+          <DialogDescription>{t('planner.revisionHint')}</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -152,15 +155,15 @@ export function RevisionDialog({
           }}
         >
           <label className="grid gap-2 text-sm text-muted">
-            <span>Reason</span>
-            <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why is the plan changing?" />
+            <span>{t('planner.reason')}</span>
+            <Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t('planner.whyIsThePlanChanging')} />
           </label>
-          <SelectField value={copyMode} onChange={(value) => setCopyMode(value as RevisionCopyMode)} options={copyModeOptions} label="Carry forward" />
+          <SelectField value={copyMode} onChange={(value) => setCopyMode(value as RevisionCopyMode)} options={copyModeOptions} labels={copyModeLabels()} label={t('planner.carryForward')} />
           <div className="flex justify-end gap-3">
             <Button variant="ghost" type="button" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('dataSettings.cancel')}
             </Button>
-            <Button type="submit">Create revision</Button>
+            <Button type="submit">{t('planner.createRevision')}</Button>
           </div>
         </form>
       </DialogContent>
@@ -181,25 +184,26 @@ export function ArtifactDialog({
   onAdd: (value: string) => Promise<void>;
   onRemove: (value: string) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [artifact, setArtifact] = useState('');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Artifacts</DialogTitle>
-          <DialogDescription>Attach proof of output such as URLs, paths, or delivery notes to {block?.label ?? 'this block'}.</DialogDescription>
+          <DialogTitle>{t('planner.artifacts')}</DialogTitle>
+          <DialogDescription>{t('planner.artifactHint')} {block?.label ?? t('planner.thisBlock')}.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-3">
             {(block?.artifacts ?? []).length === 0 ? (
-              <div className="rounded-[var(--db-radius)] border border-dashed border-line p-4 text-sm text-muted">No artifacts yet.</div>
+              <div className="rounded-[var(--db-radius)] border border-dashed border-line p-4 text-sm text-muted">{t('planner.noArtifactsYet')}</div>
             ) : (
               block?.artifacts.map((item) => (
                 <div key={item} className="flex items-center gap-3 rounded-[var(--db-radius)] border border-line bg-raised p-3 text-sm">
                   <span className="min-w-0 flex-1 truncate">{item}</span>
                   <Button variant="ghost" size="sm" onClick={() => void onRemove(item)}>
-                    Remove
+                    {t('planner.remove')}
                   </Button>
                 </div>
               ))
@@ -214,12 +218,12 @@ export function ArtifactDialog({
               setArtifact('');
             }}
           >
-            <Input value={artifact} onChange={(event) => setArtifact(event.target.value)} placeholder="https://github.com/... or docs/notes.md" />
+            <Input value={artifact} onChange={(event) => setArtifact(event.target.value)} placeholder={t('planner.artifactPlaceholder')} />
             <div className="flex justify-end gap-3">
               <Button variant="ghost" type="button" onClick={() => onOpenChange(false)}>
-                Done
+                {t('planner.done')}
               </Button>
-              <Button type="submit">Add artifact</Button>
+              <Button type="submit">{t('planner.addArtifact')}</Button>
             </div>
           </form>
         </div>

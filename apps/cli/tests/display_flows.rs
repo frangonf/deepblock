@@ -2,6 +2,11 @@ use deepblock_server::{app, models::DayPlan, state::AppState};
 use serde_json::{Value, json};
 use std::process::Command;
 async fn run_cli(endpoint: &str, args: &[&str]) -> String {
+    run_cli_in(endpoint, args, "en").await
+}
+
+async fn run_cli_in(endpoint: &str, args: &[&str], language: &str) -> String {
+    let language = language.to_owned();
     let arguments: Vec<String> = ["--server", endpoint]
         .into_iter()
         .chain(args.iter().copied())
@@ -10,6 +15,7 @@ async fn run_cli(endpoint: &str, args: &[&str]) -> String {
     let joined = arguments.join(" ");
     let output = tokio::task::spawn_blocking(move || {
         Command::new(env!("CARGO_BIN_EXE_deepb"))
+            .env("DEEPBLOCK_LANGUAGE", language)
             .args(&arguments)
             .output()
             .expect("cli binary runs")
@@ -175,7 +181,55 @@ async fn real_cli_prints_and_roundtrips_core_flows() {
     // Review prints its summary header.
     let stdout = run_cli(&endpoint, &["review"]).await;
     assert!(stdout.contains("Plan review"), "got: {stdout}");
-    assert!(stdout.contains("report(s)"), "got: {stdout}");
+    assert!(stdout.contains(" report"), "got: {stdout}");
 
+    let localized = run_cli_in(&endpoint, &["review"], "es").await;
+    assert!(localized.contains("Revisión del plan"), "{localized}");
+    let en = plan_json(&endpoint).await;
+    let es = run_cli_in(&endpoint, &["--json", "list"], "es").await;
+    assert_eq!(en, serde_json::from_str::<Value>(&es).unwrap());
     server.abort();
+}
+
+#[test]
+fn spanish_help_and_errors_preserve_command_names() {
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_deepb"))
+            .env("DEEPBLOCK_LANGUAGE", "es")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let help = run(&["--help"]);
+    assert!(help.status.success());
+    let text = String::from_utf8(help.stdout).unwrap();
+    assert!(
+        text.contains("Uso: deepb") && text.contains("Comandos:") && text.contains("outcome"),
+        "{text}"
+    );
+    let error = run(&["unknown-command"]);
+    assert_eq!(error.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&error.stderr).contains("Subcomando no válido"));
+}
+
+#[test]
+fn spanish_connection_error_identifies_the_unavailable_server() {
+    let address = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let endpoint = format!("http://{address}");
+    let output = Command::new(env!("CARGO_BIN_EXE_deepb"))
+        .env("DEEPBLOCK_LANGUAGE", "es")
+        .env("NO_PROXY", "127.0.0.1")
+        .args(["--server", &endpoint, "list"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        message.contains("No se pudo conectar con el servidor"),
+        "{message}"
+    );
+    assert!(message.contains(&endpoint), "{message}");
 }

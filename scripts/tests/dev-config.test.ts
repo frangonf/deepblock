@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { developmentConfig, selectHost } from '../dev-config.ts';
+import { developmentConfig, selectHost, viteCliArgs } from '../dev-config.ts';
 
 const interfaces = { en0: [{ address: '192.168.1.20', family: 'IPv4', internal: false }] };
 
@@ -52,4 +52,19 @@ test('localhost mode overrides LAN selection and clears inherited URL overrides'
   assert.equal(config.host, '127.0.0.1');
   assert.equal(config.env.VITE_API_BASE, undefined);
   assert.equal(config.env.VITE_WS_URL, undefined);
+});
+
+test('vite CLI arguments bypass Vite 8.4 command lock only when supported', () => {
+  assert.deepEqual(
+    viteCliArgs('all', '127.0.0.1', 5193, 'Options:\n  --strictPort  exit if occupied\n'),
+    ['--host', '127.0.0.1', '--port', '5193', '--strictPort'],
+  );
+  assert.deepEqual(
+    viteCliArgs('web', '10.0.0.5', 5193, 'Options:\n  --strictPort\n  --bypass-lock  bypass lock\n'),
+    ['--host', '10.0.0.5', '--port', '5193', '--strictPort', '--bypass-lock'],
+  );
+  assert.deepEqual(
+    viteCliArgs('preview', '127.0.0.1', 4173, 'Options:\n  --bypass-lock  bypass lock\n'),
+    ['preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort', '--bypass-lock'],
+  );
 });

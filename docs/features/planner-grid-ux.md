@@ -83,7 +83,7 @@ for retry. The version is available in Settings.
 
 ## Workspace consistency
 
-The planner, Compare, Review, Observed activity, and Notes share URL-backed day
+The planner, Compare, Review, Reality, and Notes share URL-backed day
 navigation (`?date=YYYY-MM-DD`). Sidebar navigation keeps that day, and malformed
 or impossible URL dates fall back to today. Today and future days support draft editing and revision saves. Historical plans stay read-only;
 activity audits remain available for today only. Comparisons load the selected
@@ -143,7 +143,7 @@ are recorded in [Core planning trust](core-planning-trust.md).
 Future days use the same explicit draft-save flow as today. Saved-history undo,
 redo, standalone revision creation, and activity audits still target today;
 the Plan actions menu explains this scope when viewing another date.
-ActivityWatch always shows a live snapshot for today, explicitly independent
+ActivityWatch always shows today's activity, explicitly independent
 of the selected plan date. Sidebar navigation preserves the plan date through
 that page. Activity timestamps follow the configured 12/24-hour preference;
 textual dates use an unambiguous month name, while native date inputs retain
