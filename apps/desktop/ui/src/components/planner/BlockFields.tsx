@@ -1,10 +1,9 @@
 import { readRange } from '@/lib/quick-block';
 import { Button } from '@/components/ui/button';
-import { useConfig } from '@/hooks/use-config';
 import { displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useId, useState } from 'react';
-import type { Block, BlockStatus, BlockType } from '@/lib/api';
+import type { ClientConfig, Block, BlockStatus, BlockType } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -68,14 +67,14 @@ export function SelectField({ value, onChange, options, label, labels }: {
   </label>;
 }
 
-export function BlockFields({ form: { values, update }, compact = false }: {
+export function BlockFields({ config, form: { values, update }, compact = false }: {
   form: ReturnType<typeof useBlockForm>;
+  config?: ClientConfig;
   compact?: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const config = useConfig();
-  const range = readRange(values.label, config.data);
+  const range = readRange(values.label, config);
   const columns = compact ? 'block-fields__row grid min-w-0 gap-3' : 'block-fields__row grid min-w-0 gap-4';
   const status = <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label={t('planner.status')} />;
   const details = <>
