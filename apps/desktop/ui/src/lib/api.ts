@@ -507,6 +507,11 @@ export async function refreshDatasetIdentity() { return checkDataset(await apiBa
 export type StorageStatus = components['schemas']['StorageStatus'];
 export type StorageCounts = { days: number; revisions: number; intent_snapshots: number; backlog_items: number; projects: number; goals: number; notes: number; first_date: string | null; last_date: string | null };
 export type ImportPreview = { preview_id: string; current: StorageCounts; incoming: StorageCounts; notes_added: string[]; notes_overwritten: string[]; notes_removed: string[]; configuration_included: boolean };
+export type SearchHit = {kind: 'note' | 'block' | 'task'; date: string | null; id: string | null; text:string};
+export function searchJournal(query:string) {
+  return apiFetch<SearchHit[]>('/search',{method:'POST',body:JSON.stringify({query})});
+}
+
 export function getStorageStatus(): Promise<StorageStatus> { return apiFetch('/storage/status'); }
 export function previewRecovery(): Promise<ImportPreview> { return apiFetch('/storage/recovery/preview', { method: 'POST' }); }
 export async function previewImport(file: File): Promise<ImportPreview | null> {

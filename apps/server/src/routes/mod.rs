@@ -13,6 +13,7 @@ pub mod outcomes;
 pub mod plans;
 pub mod range_review;
 pub mod review;
+pub mod search;
 pub mod storage;
 pub mod ws;
 
@@ -154,6 +155,7 @@ pub fn router(state: AppState) -> Router {
             "/blocks/{block_id}/artifacts",
             post(blocks::add_artifact).delete(blocks::remove_artifact),
         )
+        .route("/search", post(search::search))
         .route("/notes/ensure", post(notes::ensure_note))
         .route("/notes/{date}", get(notes::get_note).put(notes::save_note))
         .route(

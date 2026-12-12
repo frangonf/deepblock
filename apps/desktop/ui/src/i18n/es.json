@@ -802,5 +802,19 @@
     "copyDay": "Proponer una copia",
     "next": "Mes siguiente",
     "previous": "Mes anterior"
+  },
+  "journal": {
+    "title": "Diario y búsqueda",
+    "hint": "Buscar notas, tareas y planes",
+    "search": "Buscar",
+    "backlinks": "Enlaces a este día",
+    "link": "Insertar enlace de fecha",
+    "empty": "Sin resultados",
+    "meeting": "Añadir notas de la reunión {{meeting}}",
+    "notes": "Notas de reunión",
+    "decision": "Decisión",
+    "follow": "Seguimiento",
+    "project": "Buscar notas de {{name}}",
+    "block": "Anotar sobre {{label}}"
   }
 }

@@ -66,6 +66,7 @@ export function CalendarContext({ first, last, report }: { first: string; last: 
       : <ul>{state.events.map(({ date, start, duration, label }, index) =>
         <li key={index} className="flex flex-wrap items-center gap-2 border-t border-line py-2 text-sm">
           <span className="break-all">{date} · {start === null ? t('calendar.allDay') : formatTime(start) + ' · ' + formatMinutes(duration)} · {label || t('calendar.untitled')}</span>
+          <Link className="underline" state={{date,meeting:(start === null ? '' : formatTime(start) + ' ') + (label || t('calendar.untitled'))}} to={'/notes?date=' + date}>{t('journal.notes')}</Link>
           {date >= todayString() && <Button variant="outline" size="sm" asChild><Link to={'/planner?' + new URLSearchParams({
             date, schedule: label || t('calendar.untitled'), ...(start === null ? {} : { start: formatTime(start), duration: String(duration) })
           })}>{t('calendar.copy')}</Link></Button>}

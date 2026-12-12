@@ -6,7 +6,8 @@ import { FilePenLine, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { ensureNote, getNote } from '@/lib/api';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Journal } from '@/components/Journal';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useDayPlan } from '@/hooks/use-day-plan';
 import { shiftDate, todayString } from '@/lib/utils';
 import { DayNavigation } from '@/components/day-navigation';
@@ -18,6 +19,7 @@ export function NotesPage() {
   const { t } = useTranslation();
   const [date, setDate] = useSelectedDate();
   const [params, setParams] = useSearchParams();
+  const meeting = (useLocation().state as {meeting?:string; date?:string} | null);
   const reflecting = params.has("reflect");
 
   const noteQuery = useQuery({ queryKey: ['notes', date], queryFn: () => getNote(date) });
@@ -83,6 +85,9 @@ export function NotesPage() {
             </div>
             <CarryForward date={date} />
           </div>}
+          <Journal key={date} date={date} meeting={meeting?.date === date ? meeting.meeting : undefined}
+            disabled={!noteQuery.data || !!noteQuery.error || autosave.conflict}
+            append={text => autosave.update(autosave.content + (autosave.content ? '\n\n' : '') + text + '\n')} />
           <Textarea
             data-testid="notes-editor"
             aria-label={t('notes.dailyNote')}
