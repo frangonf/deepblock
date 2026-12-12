@@ -299,17 +299,17 @@ impl Settings {
         let end_hour = update.end_hour.unwrap_or(self.client.display.end_hour);
         if start_hour >= 24 {
             return Err(crate::error::AppError::BadRequest(
-                "start_hour must be between 0 and 23".to_string(),
+                crate::messages::start_hour(),
             ));
         }
         if !(1..=24).contains(&end_hour) {
             return Err(crate::error::AppError::BadRequest(
-                "end_hour must be between 1 and 24".to_string(),
+                crate::messages::end_hour(),
             ));
         }
         if start_hour >= end_hour {
             return Err(crate::error::AppError::BadRequest(
-                "start_hour must be before end_hour".to_string(),
+                crate::messages::hour_order(),
             ));
         }
 
@@ -381,9 +381,8 @@ pub struct DeepBlockPaths {
 
 impl DeepBlockPaths {
     pub fn resolve() -> AppResult<Self> {
-        let home_dir = dirs::home_dir().ok_or_else(|| {
-            crate::error::AppError::BadRequest("Unable to resolve home directory".to_string())
-        })?;
+        let home_dir = dirs::home_dir()
+            .ok_or_else(|| crate::error::AppError::BadRequest(crate::messages::home()))?;
         let data_root = env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| home_dir.join(".local").join("share"))

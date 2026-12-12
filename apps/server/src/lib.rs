@@ -4,6 +4,7 @@ pub mod config;
 pub mod context;
 pub mod error;
 pub mod history;
+pub mod messages;
 pub mod models;
 pub mod modules;
 pub mod persist;
@@ -65,9 +66,7 @@ pub async fn serve(host_override: Option<String>, port_override: Option<u16>) ->
         Err(_) => format!("{host}:{port}").parse()?,
     };
     if !addr.ip().is_loopback() {
-        return Err(AppError::BadRequest(
-            "DeepBlock server must bind to a loopback IP address (127.0.0.1 or ::1)".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::loopback()));
     }
 
     let listener = TcpListener::bind(addr).await?;

@@ -17,7 +17,7 @@ pub fn now_timestamp() -> String {
 pub fn validate_date_param(date: &str) -> AppResult<()> {
     if date.len() != 10 {
         return Err(crate::error::AppError::BadRequest(
-            "Invalid date format".to_string(),
+            crate::messages::date_format(),
         ));
     }
     let chars: Vec<char> = date.chars().collect();
@@ -25,17 +25,17 @@ pub fn validate_date_param(date: &str) -> AppResult<()> {
         if i == 4 || i == 7 {
             if *c != '-' {
                 return Err(crate::error::AppError::BadRequest(
-                    "Invalid date format".to_string(),
+                    crate::messages::date_format(),
                 ));
             }
         } else if !c.is_ascii_digit() {
             return Err(crate::error::AppError::BadRequest(
-                "Invalid date format".to_string(),
+                crate::messages::date_format(),
             ));
         }
     }
     chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
-        .map_err(|_| crate::error::AppError::BadRequest("Invalid calendar date".to_string()))?;
+        .map_err(|_| crate::error::AppError::BadRequest(crate::messages::calendar_date()))?;
     Ok(())
 }
 pub fn today_string() -> String {
