@@ -31,3 +31,18 @@ In desktop Focus mode, choose Pin for 15 minutes on a current, saved block to sh
 Choose Unpin intention in either window or close the card to reverse the action. Only one card is allowed. Every ten seconds the executor rechecks the block, dataset, and elapsed time. It removes the card after a change, connection loss, block end or fifteen minutes. Closing a card is final until the next explicit request. Window manager support for always-on-top varies.
 
 On Linux, set DEEPBLOCK_TEST_FOCUS_CARD=1 when running the Tauri E2E suite to include a pin and undo check against an isolated embedded server. The extra fixture is opt-in so the base native smoke test remains compatible with older builds.
+
+## Optional context adapter
+
+For one foreground application per recording session, enter its exact identifier, such as kitty. First test with a dedicated terminal window and a single visible tmux client. Run one producer explicitly from a trusted checkout. The producer runs independently of the recorder. Stop it with Ctrl+C. Keep the local rules file outside the repository.
+
+```sh
+mise exec -- node scripts/work-context.ts kitty tmux /path/to/local-rules.json
+mise exec -- node scripts/work-context.ts kitty git /path/to/local-rules.json
+```
+
+Use one command at a time. Rules are an array such as `[{"root":"/absolute/current/directory","alias":"personal"}]`. Git mode observes only the command's checkout and optionally matches an exact branch field. Tmux mode compares the current pane path to a root without executing anything there. It cannot determine the working directory on a remote host. Multiple clients and windows may be ambiguous. Only use these helpers where the producer owns that app's foreground context.
+
+An explicitly authorized local integration can call `publish({source:'ssh',app:'kitty',surface:'pane3',alias:'work'},desktopDirectory())` from scripts/work-context.ts. The producer must check active visibility and publish every four seconds. Only use aliases. The same interface accepts nvim, vscode, browser, github, gitlab and agent signals. Those producers require separate integration. Never send titles, raw URLs, hostnames, commands, prompts or tokens.
+
+The latest alias stays in context.json under the local desktop data directory until overwritten or removed. Stop the producer before removing that file. DeepBlock reads it only during opted-in sampling with the matching app in front, after exclusions. Missing, pre-session, future and older-than-ten-second hints yield gaps. The combined source replaces the bare identifier for mapping. Assign it explicitly in Recording. The file is local input from trusted software, with no identity verification. It cannot establish presence or create a separate clock.

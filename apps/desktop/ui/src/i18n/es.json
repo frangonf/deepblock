@@ -742,7 +742,8 @@
     "retention": "Conservar los registros nuevos estos días",
     "summary": "{{seconds}} segundos observados · {{gaps}} intervalos sin datos",
     "forget": "Eliminar intervalo",
-    "confirmInterval": "Eliminar registros incluidos los extremos"
+    "confirmInterval": "Eliminar registros incluidos los extremos",
+    "contextual": "Identificador opcional de aplicación para alias del adaptador local. Los datos ausentes o caducados dejan huecos."
   },
   "evidence": {
     "title": "Proyectos e intenciones",
