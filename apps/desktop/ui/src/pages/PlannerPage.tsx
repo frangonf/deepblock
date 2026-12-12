@@ -328,10 +328,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const source = useQuery({ queryKey: ['backlog'], queryFn: getBacklog, enabled: !!taskId });
   const task = source.data?.find(item => item.id === taskId);
   const queuedLabel = taskId ? task?.label : searchParams.get("schedule");
+  const newBlock = searchParams.has('new');
   const queuedInitialValues =
-    queuedLabel && canEdit
+    (queuedLabel || newBlock) && canEdit
       ? {
-          label: queuedLabel,
+          label: queuedLabel || "",
           duration: configQuery.data?.default_duration ?? 60,
           type: configQuery.data?.default_type ?? "focus",
         }
@@ -409,7 +410,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     {t('app.notes')}
                   </Link>
                 </Button>
-                {canEdit && currentDraftBlocks.length === 0 && (
+                {canEdit && (
                   <Button variant="ghost" size="sm" disabled={!activeRevision || isCommittingDraft} onClick={(event) => {
                     event.currentTarget.closest('details')?.removeAttribute('open');
                     setShowTemplate(true);
@@ -675,8 +676,15 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         />
       )}
 
-      {showTemplate && canEdit && currentDraftBlocks.length === 0 && (
-        <DayTemplate key={selectedDate} date={selectedDate} onClose={() => setShowTemplate(false)} onApply={draft.addTemplate} />
+      {(showTemplate || searchParams.has("template")) && canEdit && activeRevision && (
+        <DayTemplate key={selectedDate} date={selectedDate} allowApply={!currentDraftBlocks.length && !isCommittingDraft} onClose={() => {
+          setShowTemplate(false);
+          if (searchParams.has("template")) {
+            const next = new URLSearchParams(searchParams);
+            next.delete("template");
+            setSearchParams(next, { replace: true });
+          }
+        }} onApply={draft.addTemplate} />
       )}
       <BlockDialog
         open={blockDialogOpen}
@@ -687,10 +695,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           if (!open) {
             setEditingBlock(null);
             setBlockDialogInitialValues(undefined);
-            if (queuedLabel || taskId) {
+            if (queuedLabel || taskId || newBlock) {
               setSearchParams(
                 (current) => {
                   const next = new URLSearchParams(current);
+                  next.delete("new");
                   next.delete("schedule");
                   next.delete("scheduleTask");
                   return next;

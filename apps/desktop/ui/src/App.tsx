@@ -1,3 +1,4 @@
+import { Commands } from '@/components/Commands';
 import { useLocalClock } from '@/hooks/use-local-clock';
 import { useTranslation } from 'react-i18next';
 import { displayValue, translate } from '@/i18n';
@@ -9,6 +10,7 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart4,
+  CalendarDays,
   BookOpenText,
   KanbanSquare,
   LayoutGrid,
@@ -37,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 const ActivityWatchPage = lazy(() => import('@/pages/ActivityWatchPage').then((module) => ({ default: module.ActivityWatchPage })));
 const PlannerPage = lazy(() => import('@/pages/PlannerPage').then((module) => ({ default: module.PlannerPage })));
+const WeekPage = lazy(() => import('@/pages/WeekPage').then(module => ({ default: module.WeekPage })));
 const ComparePage = lazy(() => import('@/pages/ComparePage').then((module) => ({ default: module.ComparePage })));
 const RealityPage = lazy(() => import('@/pages/RealityPage').then((module) => ({ default: module.RealityPage })));
 const ReviewPage = lazy(() => import('@/pages/ReviewPage').then((module) => ({ default: module.ReviewPage })));
@@ -54,6 +57,7 @@ type NavItem = {
 
 function routeTitle(pathname: string) {
   switch (pathname) {
+    case '/week': return translate('week.title');
     case '/compare':
       return translate('app.compareRevisions');
     case '/reality':
@@ -80,6 +84,7 @@ function DatasetApp() {
   const { t } = useTranslation();
   const navItems: NavItem[] = [
     { to: '/planner', label: t('app.planner'), icon: LayoutGrid },
+    { to: '/week', label: t('week.title'), icon: CalendarDays },
     { to: '/compare', label: t('app.compare'), icon: ArrowLeftRight },
     { to: '/reality', label: t('app.reality'), icon: Activity },
     { to: '/review', label: t('app.review'), icon: BarChart4 },
@@ -205,11 +210,11 @@ function DatasetApp() {
     <div className="app-shell">
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <header className="app-header">
-        <span className="text-sm text-muted">{t('app.workspace')} {title}</span>
+        <span className="min-w-0 truncate text-sm text-muted">{t('app.workspace')} {title}</span>
+        <Commands date={selectedDate} />
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto"
           onClick={() => modeMutation.mutate(nextMode)}
           disabled={modeMutation.isPending || modeQuery.isLoading}
           title={t('app.intentHint')}
@@ -243,6 +248,7 @@ function DatasetApp() {
             <Routes>
               <Route path="/" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
               <Route path="/planner" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
+              <Route path="/week" element={<WeekPage />} />
               <Route path="/compare" element={<ComparePage />} />
               <Route path="/reality" element={<RealityPage />} />
               <Route path="/review" element={<ReviewPage />} />

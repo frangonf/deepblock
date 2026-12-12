@@ -230,7 +230,14 @@
     "useTemplate": "Usar un día como plantilla",
     "sourceDay": "Copiar de",
     "otherDay": "Elige otro día.",
-    "templateHint": "Revisa un día guardado y copia el horario y las siguientes acciones como bloques nuevos. Se omiten los bloques cancelados, enlaces, resultados y actividad."
+    "templateHint": "Revisa un día guardado y copia el horario y las siguientes acciones como bloques nuevos. Se omiten los bloques cancelados, enlaces, resultados y actividad.",
+    "savedTemplates": "Plantillas guardadas",
+    "chooseSource": "Elegir un día",
+    "templateName": "Nombre de la plantilla",
+    "saveTemplate": "Guardar plantilla",
+    "removeTemplate": "Eliminar plantilla",
+    "templateLocal": "Solo se guarda en este dispositivo para estos datos. Elige un día vacío para aplicar una plantilla.",
+    "templateError": "Las plantillas han cambiado o no están disponibles. Vuelve a abrir para reintentar."
   },
   "review": {
     "intentHistory": "Historial de intenciones",
@@ -662,5 +669,35 @@
     "remaining": "Quedan {{time}}",
     "reschedule": "Reprogramar",
     "notes": "Abrir notas"
+  },
+  "week": {
+    "title": "Semana",
+    "previous": "Semana anterior",
+    "next": "Semana siguiente",
+    "current": "Esta semana",
+    "total": "Planes guardados · {{time}} programadas, sin bloques cancelados ni cambios sin guardar",
+    "partial": "El total semanal estará disponible cuando se carguen los siete días.",
+    "retry": "Volver a cargar el día"
+  },
+  "commands": {
+    "title": "Comandos",
+    "hint": "Ctrl o ⌘ + K · Escribe para filtrar, usa las flechas y pulsa Intro para elegir.",
+    "add": "Añadir bloque",
+    "template": "Aplicar plantilla",
+    "capture": "Anotar tarea pendiente",
+    "tomorrow": "Planificar mañana",
+    "reflect": "Iniciar reflexión",
+    "search": "Buscar un comando",
+    "empty": "Ningún comando coincide"
+  },
+  "reflection": {
+    "title": "Reflexión diaria",
+    "hint": "Añade las preguntas que te sirvan a tu nota diaria. Todo es opcional.",
+    "intended": "¿Qué me propuse?",
+    "changes": "¿Qué cambió?",
+    "completed": "¿Qué terminé?",
+    "carry": "¿Qué podría retomar?",
+    "lesson": "¿Qué aprendí?",
+    "move": "Planificar {{label}} el {{date}}"
   }
 }
