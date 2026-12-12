@@ -18,6 +18,22 @@ The React app is the source of truth for both browser and desktop rendering:
 
 That means there is no second frontend package and no duplicated route tree, component tree, or styling layer.
 
+## Interface messages
+
+The browser and desktop load the same English and Spanish catalogs from
+`apps/desktop/ui/src/i18n/`. Use `useTranslation()` inside components so a
+language change updates the view without remounting forms. Use `translate` in
+helpers at the point a message is needed. Keep API values and user text intact.
+Use named interpolation variables and i18next plural forms for counts.
+The English catalog defines the TypeScript keys. Vitest checks that the Spanish
+catalog has the same keys and interpolation variables.
+
+Application errors retain `detail` and include a category in `code`
+(`invalid_request`, `not_found`, `conflict` or `internal_error`).
+The UI translates the category and retains actionable details. Review reports
+keep the English `suggestion` and supply a `suggestion_code` for translation.
+Clients can fall back to the original text for older responses or unknown codes.
+
 ## Shared visual theme
 
 Both runtimes use [Design System v1](design-system.md#react-theme-implementation).

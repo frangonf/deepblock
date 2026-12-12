@@ -4,6 +4,18 @@ DeepBlock stores shared settings in `~/.config/deepblock/config.toml`.
 
 The Rust server is the source of truth for these settings, and the Rust CLI plus Tauri desktop read the same file/API.
 
+## Interface language
+
+In **Settings → Language on this device**, choose English (default) or Español.
+The selection takes effect immediately, including while editing other settings.
+Both translations ship with the application and work offline.
+
+The browser and desktop app remember their choices independently in local
+storage under `deepblock.language`. If storage is unavailable, the selection
+lasts until the page reloads. Data bundles and shared TOML settings exclude this
+preference. Changing language leaves existing plans, notes and labels intact.
+The CLI, technical diagnostics and server-provided error details may still use English.
+
 ## Example
 
 ```toml
