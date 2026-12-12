@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlannerDraft, usePlannerDraft } from '@/hooks/use-planner-draft';
 import { draftNamespace } from '@/lib/dataset';
@@ -66,6 +66,7 @@ export function PlanAlternatives({ date, active, draft, editable, timeFormat }: 
   const key = 'deepblock.plan-alternatives.v1:' + draftNamespace() + ':' + date;
   const [copies, setCopies] = useState(() => readCopies(key, date));
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [picked, pick] = useState('');
@@ -118,6 +119,7 @@ export function PlanAlternatives({ date, active, draft, editable, timeFormat }: 
       <Button
         size="sm"
         variant="outline"
+        ref={trigger}
         aria-haspopup="dialog"
         onClick={() => {
           choose(selected?.name ?? '');
@@ -127,7 +129,14 @@ export function PlanAlternatives({ date, active, draft, editable, timeFormat }: 
         {t('alternatives.title')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            if (trigger.current) {
+              event.preventDefault();
+              trigger.current.focus();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{t('alternatives.title')}</DialogTitle>
             <DialogDescription>{t('alternatives.hint')}</DialogDescription>
