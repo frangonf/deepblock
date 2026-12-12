@@ -10,4 +10,10 @@ The API's optional module registry still describes server processors. Desktop ob
 
 ## Isolated test
 
-The ignored synthetic_x11_foreground test requires a private Xvfb display with an xmessage window selected as _NET_ACTIVE_WINDOW. Never point it at a live user desktop. The default Rust tests exercise pause, deletion, stale epochs and dataset separation using temporary storage. UI tests cover interval boundaries and unknown coverage.
+The ignored synthetic_x11_foreground test requires a private Xvfb display with an xmessage window on _NET_WM_DESKTOP 2 selected as _NET_ACTIVE_WINDOW. Never point it at a live user desktop. The default Rust tests exercise pause, deletion, stale epochs and dataset separation using temporary storage. UI tests cover interval boundaries and unknown coverage.
+
+## Project context
+
+X11 also reads the window's numeric workspace when supplied by the window manager. Sticky windows, missing properties and macOS produce app-only context. The timeline groups stable observations by exact app and workspace. Switching workspaces breaks the interval even if the foreground app stays the same.
+
+In Automatic project context, associate a source with an existing project. Rules are local to the current dataset and immediately reclassify matching retained samples. Original observations and plans stay intact. Unassign to clear a rule. The mapping retains the source identifier, project ID and change time until cleared or all observations are deleted. Missing projects are unresolved. Apps that host multiple repositories on the same workspace need more specific context before they can be distinguished.

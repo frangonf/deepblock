@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { locale } from '@/i18n';
+import { getContext } from '@/lib/api';
+import { Select } from '@/components/ui/select';
+import { displayValue, locale } from '@/i18n';
 import { useSelectedDate } from '@/hooks/use-selected-date';
-import { changeRecording, useRecordingStatus, useSamples, timeline, type RecordingAction } from '@/lib/recording';
+import { changeRecording, mapProject, useRecordingStatus, useSamples, timeline, type RecordingAction } from '@/lib/recording';
 import { DayNavigation } from '@/components/day-navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,6 +17,13 @@ export function RecordingPage() {
   const status = useRecordingStatus();
   const [date, select] = useSelectedDate();
   const samples = useSamples(date);
+  const catalog = useQuery({ queryKey: ['context'], queryFn: getContext });
+  const projects = catalog.data?.projects ?? [];
+  const sources = [...new Map((samples.data ?? []).filter(row => row.app).map(row => [JSON.stringify([row.app, row.workspace]), row])).values()];
+  const mapping = useMutation({
+    mutationFn: ({ id, project }: { id: number; project: string }) => mapProject(id, project || null),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['observations'] }),
+  });
   const [excluded, setExcluded] = useState('');
   const [confirm, setConfirm] = useState(false);
   const control = useMutation({
@@ -61,11 +70,28 @@ export function RecordingPage() {
       <CardContent className="grid gap-3">
         <DayNavigation date={date} onChange={select} />
         <p className="text-sm text-muted">{t('record.coverage')}</p>
+        {!!sources.length && <details>
+          <summary className="cursor-pointer">{t('record.rules')}</summary>
+          <p className="my-2 text-sm text-muted">{t('record.rulesHint')}</p>
+          {catalog.error && <p role="alert">{t('planner.contextError')}</p>}
+          {mapping.error && <p role="alert">{t('errors.recordingFailed')}</p>}
+          {sources.map(row => <label key={JSON.stringify([row.app, row.workspace])} className="my-2 grid gap-2 text-sm sm:grid-cols-2">
+            <span className="break-all">{row.app} · {row.workspace === null ? t('record.appOnly') : t('record.workspace', { number: row.workspace + 1 })}</span>
+            <Select value={row.project ?? ''} disabled={mapping.isPending || !catalog.data}
+              onChange={event => mapping.mutate({ id: row.id, project: event.target.value })}>
+              <option value="">{t('planner.unassigned')}</option>
+              {row.project && !projects.some(project => project.id === row.project) && <option value={row.project}>{t('record.unknown')}</option>}
+              {projects.map(project => <option value={project.id} key={project.id}>{project.name} · {displayValue(project.ownership)}</option>)}
+            </Select>
+          </label>)}
+        </details>}
         {samples.error ? <p role="alert">{t('errors.recordingFailed')}</p>
           : !entries.length ? <p>{t('record.empty')}</p>
           : <ol className="max-h-96 overflow-auto text-sm">{entries.map(row =>
             <li className="break-all border-b border-line py-2" key={row.start.id}>
               <span className="tabular-nums text-muted">{clock.format(row.start.at)} – {clock.format(row.end.at)}</span> · {row.app ?? t('record.unknown')}
+              {row.app && row.start.workspace !== null && <> · {t('record.workspace', { number: row.start.workspace + 1 })}</>}
+              {row.app && <> · {projects.find(project => project.id === row.start.project)?.name ?? t('planner.unassigned')}</>}
             </li>)}</ol>}
       </CardContent>
     </Card>

@@ -35,11 +35,17 @@ struct Session {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Control {
-    Start { excluded: Vec<String> },
+    Start {
+        excluded: Vec<String>,
+    },
     Pause,
     Resume,
     Stop,
     Erase,
+    Map {
+        sample: i64,
+        project: Option<String>,
+    },
 }
 
 #[derive(Serialize)]
@@ -56,6 +62,25 @@ pub struct Sample {
     elapsed: i64,
     at: i64,
     app: Option<String>,
+    workspace: Option<u32>,
+    project: Option<String>,
+    mapped_at: Option<i64>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Foreground {
+    app: String,
+    workspace: Option<u32>,
+}
+
+#[cfg(test)]
+impl From<&str> for Foreground {
+    fn from(app: &str) -> Self {
+        Self {
+            app: app.into(),
+            workspace: Some(0),
+        }
+    }
 }
 
 fn supported() -> bool {
@@ -88,9 +113,23 @@ fn database(path: &std::path::Path) -> Result<Connection> {
           id INTEGER PRIMARY KEY AUTOINCREMENT, generation TEXT NOT NULL, session TEXT NOT NULL,
           sequence INTEGER NOT NULL, elapsed INTEGER NOT NULL, at INTEGER NOT NULL, app TEXT,
           UNIQUE(session,sequence));
-        CREATE INDEX IF NOT EXISTS samples_time ON samples(at);",
+        CREATE INDEX IF NOT EXISTS samples_time ON samples(at);
+        CREATE TABLE IF NOT EXISTS mappings (
+          generation TEXT NOT NULL, app TEXT NOT NULL, workspace INTEGER NOT NULL,
+          project TEXT NOT NULL, mapped_at INTEGER NOT NULL, PRIMARY KEY(generation,app,workspace));",
     )
     .map_err(|_| ERROR)?;
+    if db
+        .pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+        .map_err(|_| ERROR)?
+        == 0
+    {
+        db.execute_batch(
+            "BEGIN IMMEDIATE; ALTER TABLE samples ADD COLUMN workspace INTEGER;
+            PRAGMA user_version=1; COMMIT;",
+        )
+        .map_err(|_| ERROR)?;
+    }
     db.execute(
         "DELETE FROM samples WHERE at < ?1",
         [Utc::now().timestamp_millis() - 7 * 86400000],
@@ -105,8 +144,10 @@ fn read(db: &Connection, generation: &str, from: i64, until: i64) -> Result<Vec<
     }
     let mut statement = db
         .prepare(
-            "SELECT id,session,sequence,elapsed,at,app FROM samples
-        WHERE generation=?1 AND at>=?2 AND at<?3 ORDER BY at,id LIMIT 6500",
+            "SELECT s.id,s.session,s.sequence,s.elapsed,s.at,s.app,s.workspace,m.project,m.mapped_at
+        FROM samples s LEFT JOIN mappings m ON m.generation=s.generation AND m.app=s.app
+          AND m.workspace=coalesce(s.workspace,-1)
+        WHERE s.generation=?1 AND at>=?2 AND at<?3 ORDER BY at,id LIMIT 6500",
         )
         .map_err(|_| ERROR)?;
     statement
@@ -118,6 +159,9 @@ fn read(db: &Connection, generation: &str, from: i64, until: i64) -> Result<Vec<
                 elapsed: row.get(3)?,
                 at: row.get(4)?,
                 app: row.get(5)?,
+                workspace: row.get(6)?,
+                project: row.get(7)?,
+                mapped_at: row.get(8)?,
             })
         })
         .map_err(|_| ERROR)?
@@ -146,8 +190,27 @@ impl Inner {
         generation: String,
         path: &std::path::Path,
     ) -> Result<()> {
-        self.fault = false;
+        if !matches!(control, Control::Map { .. }) {
+            self.fault = false;
+        }
         match control {
+            Control::Map { sample, project } => {
+                let db = database(path)?;
+                let (app,workspace):(String,i64)=db.query_row("SELECT app,coalesce(workspace,-1) FROM samples WHERE id=?1 AND generation=?2 AND app IS NOT NULL",params![sample,generation],|row|Ok((row.get(0)?,row.get(1)?))).map_err(|_|ERROR)?;
+                if let Some(project) = project {
+                    if project.is_empty() || project.len() > 256 {
+                        return Err(ERROR);
+                    }
+                    db.execute("INSERT OR REPLACE INTO mappings(generation,app,workspace,project,mapped_at)
+                    VALUES (?1,?2,?3,?4,?5)",params![generation,app,workspace,project,Utc::now().timestamp_millis()]).map_err(|_|ERROR)?;
+                } else {
+                    db.execute(
+                        "DELETE FROM mappings WHERE generation=?1 AND app=?2 AND workspace=?3",
+                        params![generation, app, workspace],
+                    )
+                    .map_err(|_| ERROR)?;
+                }
+            }
             Control::Start { excluded } => {
                 if generation.is_empty()
                     || self.session.is_some()
@@ -185,31 +248,41 @@ impl Inner {
             Control::Erase => {
                 self.session = None;
                 database(path)?
-                    .execute("DELETE FROM samples", [])
+                    .execute_batch(
+                        "BEGIN IMMEDIATE; DELETE FROM samples; DELETE FROM mappings; COMMIT;",
+                    )
                     .map_err(|_| ERROR)?;
             }
         }
         Ok(())
     }
 
-    fn append(&mut self, path: &std::path::Path, epoch: &str, app: Option<String>) -> Result<()> {
+    fn append(
+        &mut self,
+        path: &std::path::Path,
+        epoch: &str,
+        app: Option<Foreground>,
+    ) -> Result<()> {
         let Some(session) = self.session.as_mut().filter(|s| !s.paused && s.id == epoch) else {
             return Ok(());
         };
         session.sequence += 1;
         self.fault = app.is_none();
-        let name = app.filter(|name| !session.excluded.contains(&name.to_lowercase()));
+        let observation = app.filter(|item| !session.excluded.contains(&item.app.to_lowercase()));
+        let name = observation.as_ref().map(|item| &item.app);
+        let workspace = observation.as_ref().and_then(|item| item.workspace);
         database(path)?
             .execute(
-                "INSERT INTO samples(generation,session,sequence,elapsed,at,app)
-          VALUES (?1,?2,?3,?4,?5,?6)",
+                "INSERT INTO samples(generation,session,sequence,elapsed,at,app,workspace)
+          VALUES (?1,?2,?3,?4,?5,?6,?7)",
                 params![
                     session.generation,
                     session.id,
                     session.sequence,
                     session.started.elapsed().as_millis() as i64,
                     Utc::now().timestamp_millis(),
-                    name
+                    name,
+                    workspace
                 ],
             )
             .map_err(|_| ERROR)?;
@@ -311,7 +384,7 @@ async fn output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
-async fn foreground() -> Option<String> {
+async fn foreground() -> Option<Foreground> {
     let root = output(
         "/usr/bin/xprop",
         &[
@@ -327,20 +400,36 @@ async fn foreground() -> Option<String> {
     u32::from_str_radix(id.strip_prefix("0x")?, 16)
         .ok()
         .filter(|value| *value != 0)?;
-    let value = output("/usr/bin/xprop", &["-id", id, "WM_CLASS"]).await?;
-    let class = value.rsplit_once(", \"")?.1.strip_suffix('"')?;
-    (!class.is_empty() && class.len() <= 256).then(|| class.to_string())
+    let value = output(
+        "/usr/bin/xprop",
+        &["-id", id, "WM_CLASS", "_NET_WM_DESKTOP"],
+    )
+    .await?;
+    let mut lines = value.lines();
+    let class = lines.next()?.rsplit_once(", \"")?.1.strip_suffix('"')?;
+    let workspace = lines
+        .next()
+        .and_then(|line| line.split_once(" = "))
+        .and_then(|(_, value)| value.parse::<u32>().ok())
+        .filter(|id| *id < 4096);
+    (!class.is_empty() && class.len() <= 256).then(|| Foreground {
+        app: class.to_string(),
+        workspace,
+    })
 }
 
 #[cfg(target_os = "macos")]
-async fn foreground() -> Option<String> {
+async fn foreground() -> Option<Foreground> {
     let name=output("/usr/bin/osascript",&["-l","JavaScript","-e",
         "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier.js"]).await?;
-    (!name.is_empty() && name.len() <= 256 && name != "undefined").then_some(name)
+    (!name.is_empty() && name.len() <= 256 && name != "undefined").then_some(Foreground {
+        app: name,
+        workspace: None,
+    })
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-async fn foreground() -> Option<String> {
+async fn foreground() -> Option<Foreground> {
     None
 }
 
@@ -351,7 +440,13 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires an isolated Xvfb display with the DeepBlock test window"]
     async fn synthetic_x11_foreground() {
-        assert_eq!(foreground().await.as_deref(), Some("Xmessage"));
+        assert_eq!(
+            foreground().await,
+            Some(Foreground {
+                app: "Xmessage".into(),
+                workspace: Some(2)
+            })
+        );
     }
 
     #[test]
@@ -392,6 +487,26 @@ mod tests {
         assert!(rows[0].app.is_none());
         assert_eq!(rows[1].app.as_deref(), Some("Editor"));
         assert!(samples("two").is_empty());
+        let map = || Control::Map {
+            sample: rows[1].id,
+            project: Some("work".into()),
+        };
+        assert!(state.apply(map(), "two".into(), &path).is_err());
+        state.apply(map(), "one".into(), &path).unwrap();
+        state
+            .append(
+                &path,
+                &new,
+                Some(Foreground {
+                    app: "Editor".into(),
+                    workspace: Some(1),
+                }),
+            )
+            .unwrap();
+        let mapped = samples("one");
+        assert!(mapped[0].workspace.is_none());
+        assert_eq!(mapped[1].project.as_deref(), Some("work"));
+        assert!(mapped[2].project.is_none());
         state.apply(Control::Erase, "one".into(), &path).unwrap();
         state.append(&path, &new, Some("late".into())).unwrap();
         assert!(samples("one").is_empty());

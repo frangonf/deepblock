@@ -715,7 +715,7 @@
   },
   "record": {
     "title": "Registro",
-    "privacy": "Solo si activas el registro, DeepBlock observa el identificador de la aplicación activa cada 15 segundos, incluso en segundo plano. No guarda títulos, URL, teclas ni capturas. Las muestras quedan en este dispositivo fuera de las copias de seguridad. Al acceder se eliminan los datos de más de siete días. Sal o detén el registro para terminar.",
+    "privacy": "Solo si activas el registro, DeepBlock observa el identificador de la aplicación activa y el número de espacio disponible cada 15 segundos, incluso en segundo plano. No guarda títulos, URL, teclas ni capturas. Las muestras quedan en este dispositivo fuera de las copias de seguridad. Al acceder se eliminan los datos de más de siete días. Sal o detén el registro para terminar.",
     "off": "Registro desactivado",
     "starting": "Esperando la primera muestra",
     "paused": "Registro en pausa",
@@ -733,6 +733,10 @@
     "timeline": "Cronología de aplicaciones",
     "coverage": "Una ventana activa no implica atención. Los cambios, las exclusiones y los intervalos sin datos son desconocidos. No se mide el tiempo fuera de las observaciones.",
     "empty": "No hay intervalos observados para este día.",
-    "unknown": "Desconocido"
+    "unknown": "Desconocido",
+    "rules": "Contexto automático de proyectos",
+    "rulesHint": "Elige un proyecto para cada aplicación y espacio de trabajo observados en la fecha seleccionada. Las reglas se aplican a las observaciones coincidentes de todo el conjunto de datos y se conservan hasta que las borres. Sin espacio de trabajo, la regla solo afecta a muestras sin ese dato.",
+    "workspace": "Espacio {{number}}",
+    "appOnly": "Solo aplicación"
   }
 }
