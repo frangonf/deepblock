@@ -27,9 +27,17 @@ helpers at the point a message is needed. Keep API values and user text intact.
 Use named interpolation variables and i18next plural forms for counts.
 The English catalog defines the TypeScript keys. Vitest checks that the Spanish
 catalog has the same keys and interpolation variables.
+ESLint flags literal JSX text, common accessibility attributes and literal
+toast messages. Check dynamic strings and formatting in both languages too.
+The desktop shell returns the CLI directory in `shell_path_directory` so the
+UI can render setup instructions in the selected language.
 
 Application errors retain `detail` and include a category in `code`
 (`invalid_request`, `not_found`, `conflict` or `internal_error`).
+The UI sends `Accept-Language` with HTTP requests and passes the language to
+native file operations. The server localizes `detail` per request and returns
+a stable `detail_code` for application validation, conflict and lookup errors.
+Add these messages in both languages in `apps/server/src/messages.rs`.
 The UI translates the category and retains actionable details. Review reports
 keep the English `suggestion` and supply a `suggestion_code` for translation.
 Clients can fall back to the original text for older responses or unknown codes.
