@@ -40,6 +40,16 @@ function replayOperations(base: Block[], operations: DraftOperation[]) {
 export function usePlannerDraft(date: string, revision: Revision | null, committing: boolean) {
   const [drafts, setDrafts] = useState<Record<string, PlannerDraft>>(loadDrafts);
   const latestDrafts = useRef(drafts);
+  // One original operation log per day suffices for repeated undo and redo.
+  const [redoLogs, setRedoLogs] = useState<Record<string, PlannerDraft>>({});
+  const clearRedo = useCallback((day: string) => {
+    setRedoLogs(previous => {
+      if (!previous[day]) return previous;
+      const next = { ...previous };
+      delete next[day];
+      return next;
+    });
+  }, []);
   // Validate before queueing a render so the UI can catch rejected gestures.
   // Also keep consecutive edits within one event in order.
   const updateDrafts = useCallback((update: (previous: Record<string, PlannerDraft>) => Record<string, PlannerDraft>) => {
@@ -66,6 +76,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   useEffect(() => {
     const completed = (event: Event) => {
       const completedDate = (event as CustomEvent<string>).detail;
+      clearRedo(completedDate);
       updateDrafts((previous) => {
         const remaining = { ...previous };
         delete remaining[completedDate];
@@ -74,7 +85,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     };
     window.addEventListener(completedEvent, completed);
     return () => window.removeEventListener(completedEvent, completed);
-  }, [updateDrafts]);
+  }, [updateDrafts, clearRedo]);
 
   useEffect(() => {
     if (!hasUnsavedDrafts) return;
@@ -83,11 +94,12 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasUnsavedDrafts]);
 
-  const change = useCallback((update: (draft: PlannerDraft) => PlannerDraft) => {
+  const change = useCallback((update: (draft: PlannerDraft) => PlannerDraft, undoing = false) => {
     if (!revision || committing) return;
     updateDrafts((previous) => {
       const before = previous[date] ?? newDraft(date, revision);
       const next = update(before);
+      if (!undoing && next.operations.length > before.operations.length) clearRedo(date);
       if (JSON.stringify(next.blocks) === JSON.stringify(next.baseRevision.blocks)) {
         const remaining = { ...previous };
         delete remaining[date];
@@ -101,12 +113,21 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
       }
       return { ...previous, [date]: next };
     });
-  }, [committing, date, revision, updateDrafts]);
+  }, [committing, date, revision, updateDrafts, clearRedo]);
 
   const create = useCallback((input: DraftBlockInput) => {
     const block = createDraftBlock(input);
     change((draft) => ({ ...draft, blocks: applyDraftCreate(draft.blocks, block), operations: [...draft.operations, { type: 'create', block }] }));
     return block;
+  }, [change]);
+
+  const addTemplate = useCallback((inputs: DraftBlockInput[]) => {
+    const additions = inputs.map(createDraftBlock);
+    change(draft => {
+      const blocks = additions.reduce(applyDraftCreate, draft.blocks);
+      const operations = additions.map(block => ({ type: 'create' as const, block }));
+      return { ...draft, blocks, operations: [...draft.operations, ...operations] };
+    });
   }, [change]);
 
   const updateMany = useCallback((updates: Array<{ blockId: string; payload: Record<string, unknown> }>) => {
@@ -132,17 +153,36 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   const rebase = useCallback(() => {
     if (!revision || !current || committing) return;
     const blocks = replayOperations(revision.blocks, current.operations);
+    clearRedo(date);
     updateDrafts((previous) => ({ ...previous, [date]: { ...current, baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) }, blocks } }));
-  }, [committing, current, date, revision, updateDrafts]);
+  }, [committing, current, date, revision, updateDrafts, clearRedo]);
 
   const undo = useCallback(() => {
     if (!latestDrafts.current[date]?.operations.length) return;
     change((draft) => {
+      setRedoLogs(previous => previous[date] ? previous : { ...previous, [date]: draft });
       const offset = draft.undoPoints?.at(-1) ?? draft.operations.length - 1;
       const operations = draft.operations.slice(0, offset);
       return { ...draft, operations, undoPoints: draft.undoPoints?.slice(0, -1), blocks: replayOperations(draft.baseRevision.blocks, operations) };
-    });
+    }, true);
   }, [change, date]);
+
+  const original = redoLogs[date];
+  const canRedo = !!original && !conflict && JSON.stringify(original.baseRevision) === JSON.stringify(revision);
+  const redo = useCallback(() => {
+    if (!canRedo) return;
+    change(draft => {
+      const points = original.undoPoints ?? original.operations.map((_, index) => index);
+      const end = points.find(offset => offset > draft.operations.length) ?? original.operations.length;
+      const operations = original.operations.slice(0, end);
+      if (end === original.operations.length) clearRedo(date);
+      return {
+        ...draft, reason: draft.reason ?? original.reason, operations,
+        undoPoints: points.filter(offset => offset < end),
+        blocks: replayOperations(draft.baseRevision.blocks, operations),
+      };
+    }, true);
+  }, [canRedo, change, clearRedo, date, original]);
 
   const setReason = useCallback((reason: string) => {
     if (committing) return;
@@ -161,5 +201,5 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     window.dispatchEvent(new CustomEvent(completedEvent, { detail: date }));
   }, [date]);
   const discard = useCallback(() => { if (!committing) complete(); }, [committing, complete]);
-  return { blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, discard, complete };
+  return { blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
 }

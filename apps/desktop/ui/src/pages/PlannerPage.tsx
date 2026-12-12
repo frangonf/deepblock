@@ -1,3 +1,4 @@
+import { DayTemplate } from "@/components/planner/DayTemplate";
 import { FocusSummary } from "@/components/planner/FocusSummary";
 import { useTranslation } from 'react-i18next';
 import { PlannerContext } from '@/components/planner/PlannerContext';
@@ -62,6 +63,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
   const [plannerView, setPlannerView] = useState<PlannerViewMode>(searchParams.has("block") ? "list" : "calendar");
+  const [showTemplate, setShowTemplate] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const [blockDialogInitialValues, setBlockDialogInitialValues] = useState<
@@ -284,11 +286,18 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   };
 
   const onPlannerShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.shiftKey || event.altKey || isCommittingDraft) return;
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || isCommittingDraft) return;
     if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
     if (document.querySelector('[role="dialog"]')) return;
 
     const key = event.key.toLowerCase();
+    if (event.shiftKey) {
+      if ((event.ctrlKey || event.metaKey) && key === 'z' && canEdit && draft.canRedo) {
+        event.preventDefault();
+        draft.redo();
+      }
+      return;
+    }
     if (event.ctrlKey || event.metaKey) {
       if (!canEdit || !isDraftDirty) return;
       if (key === 'z') {
@@ -400,6 +409,12 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     {t('app.notes')}
                   </Link>
                 </Button>
+                {canEdit && currentDraftBlocks.length === 0 && (
+                  <Button variant="ghost" size="sm" disabled={!activeRevision || isCommittingDraft} onClick={(event) => {
+                    event.currentTarget.closest('details')?.removeAttribute('open');
+                    setShowTemplate(true);
+                  }}>{t('planner.useTemplate')}</Button>
+                )}
                 {!isToday ? <p className="p-2 text-xs text-muted">{t('planner.todayOnly')}{canEdit && t('planner.futureEditing')}</p> : null}
                 <Button
                   variant="ghost"
@@ -603,6 +618,16 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     activeRevisionId={activeRevision?.id ?? null}
                     canEdit={canEdit && !isCommittingDraft}
                     onEditBlock={openEditBlockDialog}
+                    onDuplicate={(block) => {
+                      const end = parseTime(block.start) + block.duration;
+                      openNewBlockDialog({
+                        label: block.label,
+                        start: end + block.duration <= 1440 ? formatTime(end) : block.start,
+                        duration: block.duration,
+                        type: block.type,
+                        nextAction: block.next_action ?? '',
+                      });
+                    }}
                     canManageArtifacts={canEdit && !isDraftDirty && !isCommittingDraft}
                     onOpenArtifacts={setArtifactBlock}
                     onDeleteBlock={stageDraftDelete}
@@ -635,6 +660,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           onSave={saveDraft}
           onDiscard={discardDraft}
           onUndo={draft.undo}
+          onRedo={draft.canRedo ? draft.redo : undefined}
           onRebase={() => {
             try {
               draft.rebase();
@@ -649,6 +675,9 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         />
       )}
 
+      {showTemplate && canEdit && currentDraftBlocks.length === 0 && (
+        <DayTemplate key={selectedDate} date={selectedDate} onClose={() => setShowTemplate(false)} onApply={draft.addTemplate} />
+      )}
       <BlockDialog
         open={blockDialogOpen}
         block={editingBlock}

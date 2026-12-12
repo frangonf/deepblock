@@ -47,6 +47,7 @@ export function PlannerListView({
   canEdit,
   showHistory,
   onEditBlock,
+  onDuplicate,
   onOpenArtifacts,
   canManageArtifacts = true,
   onDeleteBlock,
@@ -61,6 +62,7 @@ export function PlannerListView({
   canEdit: boolean;
   showHistory: boolean;
   onEditBlock: (block: Block) => void;
+  onDuplicate: (block: Block) => void;
   onOpenArtifacts: (block: Block) => void;
   canManageArtifacts?: boolean;
   onDeleteBlock: (blockId: string) => void;
@@ -283,6 +285,9 @@ export function PlannerListView({
                           <details>
                             <summary className="cursor-pointer px-2 py-1.5 text-sm text-muted">{t('planner.moreActions')}</summary>
                             <div className="grid gap-1">
+                              <Button variant="ghost" size="sm" disabled={!canDrag} onClick={() => onDuplicate(block)}>
+                                {t('planner.duplicate')}
+                              </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"

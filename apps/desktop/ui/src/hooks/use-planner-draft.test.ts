@@ -14,6 +14,36 @@ const date = '2026-10-01';
 describe('planner draft safety', () => {
   beforeEach(() => sessionStorage.clear());
 
+  it('replays a whole template and a later edit, and drops redo on a new edit', () => {
+    const { result } = renderHook(() => usePlannerDraft(date, revision, false));
+    act(() => result.current.addTemplate([
+      { label: 'One', start: '11:00', duration: 30, type: 'focus' },
+      { label: 'Two', start: '12:00', duration: 30, type: 'break' },
+    ]));
+    act(() => result.current.update('work', { label: 'Revised' }));
+    act(() => result.current.undo());
+    act(() => result.current.undo());
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.canRedo).toBe(true);
+    act(() => result.current.redo());
+    expect(result.current.blocks.map(item => item.label)).toEqual(['Work', 'One', 'Two']);
+    act(() => result.current.redo());
+    expect(result.current.blocks[0].label).toBe('Revised');
+    expect(result.current.canRedo).toBe(false);
+    act(() => result.current.undo());
+    act(() => result.current.update('work', { label: 'Different' }));
+    expect(result.current.canRedo).toBe(false);
+  });
+
+  it('does not partially apply invalid template blocks', () => {
+    const { result } = renderHook(() => usePlannerDraft(date, revision, false));
+    expect(() => result.current.addTemplate([
+      { label: 'Valid', start: '11:00', duration: 30, type: 'focus' },
+      { label: 'Overflow', start: '23:45', duration: 30, type: 'break' },
+    ])).toThrow('24:00');
+    expect(result.current.dirty).toBe(false);
+  });
+
   it('counts affected blocks and clears drafts that return to the saved plan', () => {
     const { result } = renderHook(() => usePlannerDraft(date, revision, false));
     act(() => result.current.update('work', { label: 'Changed' }));
