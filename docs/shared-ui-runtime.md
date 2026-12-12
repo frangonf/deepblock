@@ -187,3 +187,16 @@ sequence covers all notifications. Reconnects or gaps require checking the
 dataset identity and reloading cached views. The backend closes lagged sockets.
 A notification carries no plan content, can never authorize a write and is
 independent of portable data. An older backend may still send broad refreshes.
+
+## Quick capture
+
+Use the list-plus button or Ctrl+Shift+Space (⌘+Shift+Space on macOS) to jot
+down a backlog task without leaving the selected day. Enter submits, Escape
+discards, and a retry after a lost reply uses the same capture ID. Closing
+the dialog returns focus to the previous control. Capture never schedules time.
+
+In the desktop dialog, opt into that shortcut outside the app for this session.
+Only the main window can request this one binding. The OS may reserve it, and
+Wayland sessions are unsupported. An unavailable binding leaves the in-app
+shortcut usable. The Linux native harness can exercise registration and release
+under Xvfb with `DEEPBLOCK_TEST_CAPTURE=1` and `XDG_SESSION_TYPE=x11`.

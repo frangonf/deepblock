@@ -224,3 +224,16 @@ test('opt-in observation controls pause, resume and erase in isolated Xvfb', {
     await waitForBodyText('No observed intervals');
   } finally { app.kill(); }
 });
+
+test('desktop can register and release its opt-in capture shortcut', {
+  timeout: 45_000, skip: process.env.DEEPBLOCK_TEST_CAPTURE !== '1' || process.platform !== 'linux',
+}, async () => {
+  const click = async (xpath: string) => client.elementClick(elementId(await client.findElement('xpath', xpath)));
+  await click("//button[@aria-label='Quick capture']");
+  const enable = 'Enable shortcut outside DeepBlock for this session';
+  await waitForBodyText(enable, 10_000);
+  await click("//button[normalize-space()='" + enable + "']");
+  await waitForBodyText('Disable global shortcut', 10_000);
+  await click("//button[normalize-space()='Disable global shortcut']");
+  await waitForBodyText(enable, 10_000);
+});

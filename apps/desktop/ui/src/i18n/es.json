@@ -1,4 +1,14 @@
 {
+  "quickCapture": {
+    "title": "Captura rápida",
+    "hint": "Captura rápida (Ctrl/⌘ + Mayús + Espacio)",
+    "description": "Añade una tarea sin cambiar tu horario.",
+    "save": "Añadir a pendientes",
+    "saved": "Tarea añadida a pendientes",
+    "enable": "Activar atajo fuera de DeepBlock durante esta sesión",
+    "disable": "Desactivar atajo global",
+    "unavailable": "Atajo global no disponible. Usa el botón o Ctrl/⌘ + Mayús + Espacio aquí."
+  },
   "app": {
     "planner": "Planificador",
     "compare": "Comparar",

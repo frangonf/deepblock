@@ -1,4 +1,5 @@
 import { affectedByDay, type LocalEvent, missedChange } from '@/lib/local-events';
+import { QuickCapture } from '@/components/QuickCapture';
 import { Commands } from '@/components/Commands';
 import { isTauriRuntime } from '@/lib/runtime';
 import { useRecordingStatus, changeRecording } from '@/lib/recording';
@@ -237,6 +238,7 @@ function DatasetApp() {
         {recorder.data && recorder.data.state !== 'off' && <NavLink to="/recording" title={t(`record.${recorder.data.state}`)}
           aria-label={t(`record.${recorder.data.state}`)} className="shrink-0 text-danger"><Radio className="size-5" /></NavLink>}
         <Commands date={selectedDate} />
+        <QuickCapture />
         <Button
           variant="ghost"
           size="sm"
