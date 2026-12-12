@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Project, IntentSnapshot } from './api';
 import type { Sample } from './recording';
-import { assess } from './reflection';
+import { assess, groupSessions } from './reflection';
 
 const start = new Date('2030-01-03T09:00:00').getTime();
 const a: Project = { id: 'a', ownership: 'personal', name: 'A' };
@@ -27,4 +27,12 @@ it('recomputes corrections and leaves missing evidence and competing blocks unre
   expect(assess(rows,[intent],[b]).totals.unresolved).toBe(60000);
   expect(assess(rows,[],[a,b]).totals.unresolved).toBe(60000);
   expect(assess(rows,[{ ...intent, blocks: [...intent.blocks, ...intent.blocks] }],[a,b]).totals.unresolved).toBe(60000);
+});
+
+it('groups mapped research without crediting a switch interval or bridging a pause', () => {
+  const data = rows.map((r,i) => i >= 2 ? {...r,app:'Browser'} : r);
+  const review = (samples:Sample[]) => groupSessions(assess(samples,[snapshot(0,a)],[a,b]).episodes);
+  expect(review(data).groups.map(group => [group.measured,group.gap])).toEqual([[45000,15000]]);
+  expect(review(data.map((r,i) => i>=2 ? {...r,project:b.id} : r)).switches).toBe(1);
+  expect(review(data.map((r,i) => i>=2 ? {...r,session:'new'} : r)).groups).toHaveLength(2);
 });

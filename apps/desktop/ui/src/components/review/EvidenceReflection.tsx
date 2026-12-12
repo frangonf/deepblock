@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { locale } from '@/i18n';
 import { getContext, getIntentHistory } from '@/lib/api';
 import { useSamples } from '@/lib/recording';
-import { assess } from '@/lib/reflection';
+import { Select } from '@/components/ui/select';
+import { assess, groupSessions, type Interpretation } from '@/lib/reflection';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export function EvidenceReflection({ date }: { date: string }) {
@@ -29,6 +30,7 @@ export function EvidenceReflection({ date }: { date: string }) {
           <dd className="font-semibold tabular-nums">{duration.format(result.totals[key] / 1000)}</dd>
         </div>)}
       </dl>
+      {result.episodes.length > 0 && <SessionReview key={date} result={result} />}
       {result.episodes.length > 0 && <details>
         <summary className="cursor-pointer">{t('evidence.detail')}</summary>
         <ol className="max-h-80 overflow-y-auto">{result.episodes.map(item => <li className="break-words border-b border-line py-2" key={item.first.id}>
@@ -44,4 +46,31 @@ export function EvidenceReflection({ date }: { date: string }) {
       </div>
     </CardContent>
   </Card>;
+}
+
+function SessionReview({ result }: { result: ReturnType<typeof assess> }) {
+  const { t } = useTranslation();
+  const { groups, switches } = groupSessions(result.episodes);
+  const [choices, set] = useState<Record<string,Interpretation>>({});
+  const clock = new Intl.DateTimeFormat(locale(), {timeStyle:'medium'});
+  const sessions = groups.map(group => ({
+    ...group, key:JSON.stringify([group.first.first.id,group.last.last.id,group.first.version,group.first.project.id]),
+  }));
+  const research = sessions.reduce((sum,g) => sum + (choices[g.key] === 'research' ? g.measured : 0),0);
+  return <details>
+    <summary className="cursor-pointer">{t('sessions.summary',{groups:groups.length,switches})}</summary>
+    <p className="my-2 text-muted">{t('sessions.hint')}</p>
+    {!!research && <p role="status">{t('sessions.total',{time:Math.round(research/1000)})}</p>}
+    <ol className="max-h-96 overflow-auto">{sessions.map(group =>
+      <li key={group.key} className="grid gap-1 border-b border-line py-2">
+        <strong>{clock.format(group.first.first.at)} – {clock.format(group.last.last.at)} · {group.first.project.name}</strong>
+        <span>{[...new Set(group.evidence.map(item=>item.first.app))].join(' · ')}</span>
+        <span>{t('sessions.timing',{observed:Math.round(group.measured/1000),gap:Math.round(group.gap/1000)})}</span>
+        <Select aria-label={t('sessions.interpret',{name:group.first.label})} value={choices[group.key] ?? 'unsure'}
+          onChange={event=>set({...choices,[group.key]:event.target.value as Interpretation})}>
+          {(['unsure','project','research','unrelated'] as const).map(choice=>
+            <option key={choice} value={choice}>{t(`sessions.${choice}`)}</option>)}
+        </Select>
+      </li>)}</ol>
+  </details>;
 }
