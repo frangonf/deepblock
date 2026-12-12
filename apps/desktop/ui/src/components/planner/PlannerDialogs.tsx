@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 
-import type { Block, RevisionCopyMode } from '@/lib/api';
+import type { Block, ClientConfig, RevisionCopyMode } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -14,12 +14,14 @@ export type { BlockFormInitialValues as BlockDialogInitialValues } from './Block
 function BlockDialogForm({
   block,
   initialValues,
+  config,
   onOpenChange,
   onSubmit,
   onDelete,
 }: {
   block: Block | null;
   initialValues?: BlockDialogInitialValues;
+  config?: ClientConfig;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
   onDelete?: () => Promise<void>;
@@ -55,7 +57,7 @@ function BlockDialogForm({
         }}
       >
         {submitError && <p role="alert" className="text-sm text-danger">{submitError}</p>}
-        <BlockFields form={form} />
+        <BlockFields config={config} form={form} />
         <div className="sticky bottom-0 flex flex-wrap justify-between gap-3 bg-surface py-1">
           <div>
             {block && onDelete ? (
@@ -95,6 +97,7 @@ export function BlockDialog({
   open,
   block,
   initialValues,
+  config,
   onOpenChange,
   onSubmit,
   onDelete,
@@ -102,6 +105,7 @@ export function BlockDialog({
   open: boolean;
   block: Block | null;
   initialValues?: BlockDialogInitialValues;
+  config?: ClientConfig;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
   onDelete?: () => Promise<void>;
@@ -115,6 +119,7 @@ export function BlockDialog({
           key={dialogKey}
           block={block}
           initialValues={initialValues}
+          config={config}
           onOpenChange={onOpenChange}
           onSubmit={onSubmit}
           onDelete={onDelete}

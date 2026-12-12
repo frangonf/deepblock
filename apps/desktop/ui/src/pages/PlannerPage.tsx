@@ -734,6 +734,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         }} onApply={draft.addTemplate} />
       )}
       <BlockDialog
+        config={configQuery.data}
         open={blockDialogOpen}
         block={editingBlock}
         initialValues={queuedInitialValues ?? blockDialogInitialValues}
