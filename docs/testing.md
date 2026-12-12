@@ -87,7 +87,7 @@ preservation across copy modes, Unicode label ordering, immutable draft operatio
 strict release versions/tags and complete release asset inventories. They use the
 real implementation and requirement-based oracles, with bounded generated cases.
 
-Rust runs 128 cases per property and persists shrunk failures in
+The planner model exercises edits, grouped undo and redo, rejected gestures, saves, date switches and reloads across two days. The Rust integration property uses 16 bounded command sequences against a temporary SQLite database, including restore previews and stale writers. Rust library properties run 128 cases each. Rust persists shrunk failures in
 `proptest-regressions/`. Commit those regression seeds when they capture a real
 bug. Replay a run with `PROPTEST_RNG_SEED=<reported seed>`; proptest also prints
 minimal failing inputs. TypeScript runs 100 cases with seed `20261009` for stable
