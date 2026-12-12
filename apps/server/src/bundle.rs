@@ -146,7 +146,8 @@ fn decode(
         return Err(AppError::BadRequest(crate::messages::bundle_entries()));
     }
     let mut planning = None;
-    let mut days = BTreeMap::new();
+    let mut days = BTreeMap::<String, crate::storage::StoredDayPlan>::new();
+    let mut started = BTreeSet::new();
     let mut intents = Vec::new();
     let mut page = 0;
     let mut notes = BTreeMap::new();
@@ -188,6 +189,30 @@ fn decode(
                 intents.extend(chunk);
                 page += 1;
             }
+            // The manifest is a BTreeMap. Both stacks sort after their plan headers.
+            name if text::history_path(name).is_some() && manifest.bundle_version == 2 => {
+                let bad = || AppError::BadRequest(crate::messages::bundle_entries());
+                let (redo, date, offset) = text::history_path(name).ok_or_else(bad)?;
+                let history = days
+                    .get_mut(date)
+                    .and_then(|d| d.history.as_mut())
+                    .ok_or_else(bad)?;
+                let stack = if redo {
+                    &mut history.redo
+                } else {
+                    &mut history.undo
+                };
+                if stack.len() != offset || (started.insert((date.to_owned(), redo)) && offset != 0)
+                {
+                    return Err(bad());
+                }
+                let records: Vec<crate::models::DayPlan> =
+                    serde_json::from_slice(&bytes).map_err(invalid)?;
+                if records.is_empty() || records.len() > text::HISTORY_PAGE {
+                    return Err(bad());
+                }
+                stack.extend(records);
+            }
             name if name.starts_with("notes/") => {
                 let date = &name[6..name.len() - 3];
                 notes.insert(date.to_owned(), String::from_utf8(bytes).map_err(invalid)?);
@@ -213,6 +238,9 @@ fn decode(
     Ok(portable)
 }
 fn safe_name(name: &str) -> bool {
+    if text::history_path(name).is_some() {
+        return true;
+    }
     if matches!(
         name,
         "manifest.json" | "planning.json" | "configuration/config.toml"

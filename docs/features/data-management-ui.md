@@ -10,8 +10,9 @@ features available through the backend.
 A bundle contains `manifest.json`, `planning.json`, managed daily Markdown files
 under `notes/YYYY-MM-DD.md`, and existing TOML under
 `configuration/config.toml`. The manifest lists entry sizes and SHA-256 hashes.
-New ZIPs use archive version 2. Daily plans and undo history are in
-`plans/YYYY-MM-DD.json`. Ordered intent pages are in `intents/00000000.json`
+New ZIPs use archive version 2. Daily plans are in
+`plans/YYYY-MM-DD.json`. Ordered snapshot pages live in `undo/` and `redo/`.
+Ordered intent pages are in `intents/00000000.json`
 and subsequent files. The header and resources stay in `planning.json`.
 Version 1 ZIPs still import. The archive version is separate from portable planning format version 1
 and planning database schema version 5.
