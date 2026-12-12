@@ -904,5 +904,11 @@
     "id": "Encrypted task ID",
     "preview": "Decrypt for review",
     "error": "Check the origin, token, connection and passphrase."
+  },
+  "canvas": {
+    "fit": "Fit day",
+    "quiet": "Distraction-free planner",
+    "open": "{{time}} open",
+    "conflict": "Overlap"
   }
 }

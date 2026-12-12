@@ -1,6 +1,7 @@
 import { sessionDuration } from '@/lib/capacity';
 import { Briefs } from '@/components/planner/Briefs';
 import { ShiftProposal } from "@/components/planner/ShiftProposal";
+import { DayOverview } from "@/components/planner/DayOverview";
 import { FirstPlan } from "@/components/planner/FirstPlan";
 import { DayTemplate } from "@/components/planner/DayTemplate";
 import { FocusSummary } from "@/components/planner/FocusSummary";
@@ -21,6 +22,8 @@ import {
   CalendarDays,
   Ellipsis,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   Minus,
   NotebookTabs,
   Plus,
@@ -60,12 +63,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-type PlannerViewMode = "calendar" | "list";
+type PlannerViewMode = "calendar" | "list" | "overview";
 
 export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
+  const [quiet, setQuiet] = useState(false);
   const [plannerView, setPlannerView] = useState<PlannerViewMode>(searchParams.has("block") ? "list" : "calendar");
   const [showTemplate, setShowTemplate] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -387,10 +391,14 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   };
 
   return (
-    <div className="planner-workspace" data-testid="planner-workspace">
+    <div className="planner-workspace" data-quiet={quiet} data-testid="planner-workspace">
       <div className="planner-workspace__body">
         <div className="planner-toolbar">
           <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="ghost" aria-pressed={quiet}
+              aria-label={t('canvas.quiet')} title={t('canvas.quiet')} onClick={() => setQuiet(!quiet)}>
+              {quiet ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </Button>
             <DayNavigation
               date={selectedDate}
               onChange={setSelectedDate}
@@ -565,9 +573,10 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                       <LayoutGrid aria-hidden="true" className="hidden h-4 w-4 sm:block" />
                       {t('planner.list')}
                     </TabsTrigger>
+                    <TabsTrigger value="overview">{t('canvas.fit')}</TabsTrigger>
                   </TabsList>
-                  <Button
-                  className="planner-view-history"
+                  {plannerView !== "overview" && <Button
+                    className="planner-view-history"
                     ref={historyTrigger}
                     variant="outline"
                     size="sm"
@@ -575,7 +584,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     onClick={() => setShowHistory((current) => !current)}
                   >
                     {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
-                  </Button>
+                  </Button>}
                   {plannerView === "calendar" && (
                   <div role="group" aria-label={t('planner.calendarZoom')} className="planner-zoom ml-auto flex items-center gap-1">
                       <Button variant="outline" size="sm" aria-label={t('planner.zoomOut')} title={t('planner.zoomOut')} disabled={calendarScale <= 0.5} onClick={() => setCalendarScale(calendarScale - 0.25)}>
@@ -589,10 +598,14 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   )}
                 </div>
 
-                {showHistory && historyRevisions.length === 0 && (
+                {plannerView !== "overview" && showHistory && historyRevisions.length === 0 && (
                   <p role="status" className="mt-3 text-sm text-muted">{t('planner.noEarlier')}</p>
                 )}
 
+                <TabsContent value="overview">
+                  <DayOverview blocks={currentDraftBlocks} timeFormat={configQuery.data?.time_format ?? '24h'}
+                    onEdit={canEdit && !isCommittingDraft && !draft.conflict ? openEditBlockDialog : undefined} />
+                </TabsContent>
                 <TabsContent value="calendar">
                   <PlannerCalendarView
                     historyRevisions={historyRevisions}
@@ -657,9 +670,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         )}
 
         {activeRevision && canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
+        <div className="planner-tools">
         {canEdit && !draft.conflict && !isCommittingDraft && currentDraftBlocks.length > 0 && <ShiftProposal key={`shift-${selectedDate}`} blocks={currentDraftBlocks} apply={draft.updateMany} />}
         {currentDraftBlocks.length>0 && <Briefs key={selectedDate} blocks={currentDraftBlocks}/>}
         <PlannerContext blocks={currentDraftBlocks} onUpdate={stageDraftUpdate} disabled={!canEdit || isCommittingDraft} />
+        </div>
       </div>
 
       {canEdit && activeRevision && (
