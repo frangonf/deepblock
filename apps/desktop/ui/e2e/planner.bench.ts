@@ -53,14 +53,27 @@ async function rendered(page: Page, columns: number) {
     ({ columns, blocks }) => {
       const current = document.querySelector('[data-testid="planner-calendar"]');
       const strip = current?.parentElement;
-      if (!strip || strip.children.length !== columns) return false;
+      const scroller = current?.querySelector('[data-testid="planner-calendar-column"]');
+      if (!strip || !current || !scroller || strip.children.length !== columns) return false;
+      const cards = current.querySelectorAll<HTMLElement>('[data-testid="calendar-event"]');
+      if (cards.length !== blocks) return false;
+      // This fixture edits one title and keeps block IDs and times stable.
+      // Every visible history column must paint the same visible time slots.
+      const viewport = scroller.getBoundingClientRect();
+      const expected = [...cards].filter(card => {
+        const rect = card.getBoundingClientRect();
+        return rect.bottom > viewport.top && rect.top < viewport.bottom;
+      }).map(card => card.dataset.blockId);
+      if (!expected.length) return false;
       const bounds = strip.getBoundingClientRect();
       let visible = 0;
       for (const column of strip.children) {
         const rect = column.getBoundingClientRect();
         if (rect.left >= bounds.right || rect.right <= bounds.left) continue;
         visible++;
-        if (column.querySelectorAll('[data-testid="calendar-event"]').length !== blocks) return false;
+        if (column === current) continue;
+        const mounted = new Set([...column.querySelectorAll<HTMLElement>('[data-block-id]')].map(card => card.dataset.blockId));
+        if (!expected.every(id => mounted.has(id))) return false;
       }
       return visible > (columns === 1 ? 0 : 1);
     },
@@ -125,6 +138,7 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     },
   );
   const mountedColumns = await page.getByTestId('planner-calendar-column').count();
+  const mountedCards = await page.getByTestId('calendar-event').count();
   await expect(page.getByTestId('calendar-resource-header')).toHaveCount(revisions);
   await page.getByText('Review changes', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Review changes' });
@@ -180,6 +194,7 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     history,
     timeline,
     mountedColumns,
+    mountedCards,
     undoRedo,
   });
   console.log(output);
