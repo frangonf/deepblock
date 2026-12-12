@@ -170,3 +170,11 @@ today's date while loading.
 See [Planner grid UX](features/planner-grid-ux.md) for current behavior and the
 [October UI/UX audit](project-analysis/ui-ux-audit-2026-10-01.md) for resolutions,
 remaining graphics work and local validation results.
+
+## Offline operation
+
+Local queries and mutations always run, even after an operating system offline
+signal. A save succeeds only on local acknowledgement. Writes never retry
+automatically on reconnect. Keep external requests opt-in with their own network
+policy. The offline Playwright regression exercises real loopback writes while
+dispatching browser connectivity events independently of the local network.
