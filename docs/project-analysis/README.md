@@ -1,9 +1,12 @@
 # Project analysis
 
+For everyday use, start with the [documentation index](../README.md). For the feature freeze, see the [source baseline](../reference/review-baseline.md) and [review procedure](../how-to/review-candidate.md).
+
 This directory separates current product guidance, implementation status, future
 architecture, and historical evidence for the Rust/Tauri repository. Merged code,
 platform verification, and acceptance through ordinary use are distinct statuses.
 
+- [Roadmap and acceptance checks](roadmap-status.md) — available features, remaining validation and deferred ideas
 - [`v1-readiness.md`](v1-readiness.md) — current candidate scope, recovery test and platform release gates
 
 - [`mindful-self-direction.md`](mindful-self-direction.md): product purpose and experience criteria; notebook simplicity, neutral open time, voluntary reflection, and user-controlled assistance

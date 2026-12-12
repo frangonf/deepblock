@@ -10,7 +10,7 @@ The client must initialize using the [2025-06-18 stdio protocol](https://modelco
 
 In Planner open Replan after an interruption, select only movable blocks and enter the delay. The preview skips protected commitments and refuses overflow. Applying the shifts is a single undoable draft edit. Saving remains a separate action.
 
- Apply the [product principles](../project-analysis/mindful-self-direction.md) and current [planning/context contracts](planning-context-contracts.md).
+Apply the [product principles](../project-analysis/mindful-self-direction.md) and current [planning/context contracts](planning-context-contracts.md).
 
 ## Why this document exists
 

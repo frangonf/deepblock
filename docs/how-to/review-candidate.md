@@ -1,0 +1,68 @@
+# Review the frozen candidate
+
+Use the [December review baseline](../reference/review-baseline.md) for every comparison. Keep the PRs open. Record a separate result for any proposed fix.
+
+## Get the exact source
+
+From a parent directory, create a **new** review checkout. Leave your development checkout and any unsaved changes in place.
+
+```sh
+git clone --branch feat/selective-restore https://github.com/frangonf/deepblock.git deepblock-review
+cd deepblock-review
+git switch --detach dc169d96c1056f52c07c8313c620e20b421a35c1
+git rev-parse HEAD
+git status --short
+```
+
+Check the full commit against the baseline. The status output should be empty. Follow the [prerequisites](../../README.md#prerequisites) and [installation steps](../../README.md#install) starting **after** the clone. Install dependencies before testing offline.
+
+## Start an isolated planner
+
+Use mock plans and a separate browser profile. If you have existing data, save pending edits, export unsaved drafts separately and keep a [verified backup](../features/storage-portability.md) outside the live directory. Never use your only copy for recovery tests.
+
+In the review checkout, build the server before setting any data directories. This keeps the toolchain on its usual paths.
+
+```sh
+mise exec -- cargo build --locked -p deepblock-server
+```
+
+In that terminal start the server with a fresh dataset. Keep the printed directory path so you can reopen it later.
+
+```sh
+qa=$(mktemp -d "$HOME/deepblock-review.XXXXXXXX") &&
+printf 'Review data in %s\n' "$qa" &&
+XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_STATE_HOME="$qa/state" \
+  DEEPBLOCK_SERVER_HOST=127.0.0.1 DEEPBLOCK_SERVER_PORT=8012 \
+  DEEPBLOCK_DEV_MODE=1 DEEPBLOCK_DEV_ORIGINS=http://127.0.0.1:5175 \
+  "${CARGO_TARGET_DIR:-target}/debug/deepblock-server"
+```
+
+Wait for the server to report `127.0.0.1:8012`. In another terminal at the same checkout, start the frontend.
+
+```sh
+DEEPBLOCK_DEV_LOCAL=1 DEEPBLOCK_DEV_PORT=5175 DEEPBLOCK_SERVER_PORT=8012 mise run dev:web
+```
+
+Open [the isolated planner](http://127.0.0.1:5175/planner) and check that the day is empty. If a port is occupied, pick another unused pair and update both commands, including the frontend origin. For additional clients, [target the same backend explicitly](../configuration.md) and check the dataset before editing.
+
+Stop each process with Ctrl+C. To reopen the same dataset, set `qa` to the printed path and repeat the server command starting at `XDG_DATA_HOME`, then restart the frontend. Reuse the same ports and browser profile.
+
+## Review in stack order
+
+Review each PR against its immediate base. Use the [combined change](../reference/review-baseline.md) to check interactions across PRs. The ranges below are inclusive and follow dependency order.
+
+| Day    | PRs                   | What to check                                                                                                                                                                                                                                                      |
+| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mon 14 | #25, #10, #11, #27–35 | [Save two revisions](../tutorials/first-plan.md) offline. Reload, switch languages and edit a note in two sessions. Verify that neither draft silently replaces the other.                                                                                         |
+| Tue 15 | #36–57                | Plan without integrations. Then test optional tools individually. Exercise recording consent, pause, lock, sleep and deletion with synthetic data. Check that plans and notes survive.                                                                             |
+| Wed 16 | #58–74                | Move flexible work past a fixed meeting. Check the preview, undo, redo and compare versions. Try keyboard, screen reader and touch in English and Spanish.                                                                                                         |
+| Thu 17 | #78–94                | Export text and ZIP, restore into a fresh root and compare history, feedback and Markdown after restart. Check offline saves, search, ActivityWatch failure and dense calendar timings.                                                                            |
+| Fri 18 | #95–99                | Recover a terminal draft, interrupt a browser save and retry safely. Preview a repeat over a clock change, skip a conflict and move a block to another date. [Restore one block](recover-a-plan.md#restore-part-of-a-saved-day) and check unrelated edits survive. |
+
+Use [focused tests](../testing.md) for failures and [the recovery rehearsal](../project-analysis/v1-readiness.md#reproduce-the-checks) for upgrades. Simulate storage failure only in isolated tests. Leave a platform marked untested when the device is unavailable.
+
+## Record the decision
+
+Stop testing with real data if you see silent loss, a duplicate revision, a failed restore, a displaced fixed commitment, unexpected recording or an inability to plan offline. Preserve a sanitized reproducer. Keep private plans, notes, exports and recordings out of PR comments.
+
+For each finding record the PR, commit, OS, client, steps, expected and actual behavior, severity and retest result. At the end of the week record what remains open against the [release checklist](../project-analysis/v1-readiness.md#before-stable-distribution). Continue [ordinary-use testing](../testing.md#personal-qa-across-machines) beyond the review week.
