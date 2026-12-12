@@ -862,5 +862,21 @@
     "reserve": "Experiment with unallocated minutes",
     "experiment": "Leave {{minutes}} minutes open each day next week. Did this help?",
     "add": "Add experiment · {{label}}"
+  },
+  "exchange": {
+    "title": "Encrypted transfer",
+    "warning": "Experimental. A snapshot includes the full saved bundle, including notes and configuration, up to 10 MiB. Restoring replaces the destination after preview. Keep a separate backup. Use a unique random passphrase and keep it safe. There is no password recovery.",
+    "quick": "Private quick capture",
+    "offline": "Type or dictate with your device keyboard. Save an encrypted file, then open it in DeepBlock Settings. Use a unique random passphrase and transfer it separately.",
+    "passphrase": "Passphrase (16+ characters)",
+    "confirm": "Repeat passphrase to export",
+    "saved": "Check the saved file before closing.",
+    "failed": "Transfer failed. Check the file, size, passphrase and dataset.",
+    "create": "Save encrypted task",
+    "unsupported": "Open on a secure device origin with Web Crypto.",
+    "open": "Open encrypted file",
+    "snapshot": "Save encrypted snapshot",
+    "imported": "Task is in the backlog.",
+    "add": "Accept task"
   }
 }

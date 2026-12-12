@@ -101,3 +101,41 @@ pub async fn delete_backlog_task(
 
     Ok(Json(backlog))
 }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Capture {
+    id: String,
+    label: String,
+}
+
+// Accept immutable captures on explicit approval. Redelivery never resets later edits.
+pub async fn capture(
+    State(state): State<AppState>,
+    Json(input): Json<Capture>,
+) -> AppResult<Json<Backlog>> {
+    let label = input.label.trim().to_owned();
+    let uuid = Uuid::parse_str(&input.id)
+        .map_err(|_| AppError::BadRequest(crate::messages::task_details()))?;
+    if label.is_empty() || label.len() > 2048 || uuid.get_version_num() != 4 {
+        return Err(AppError::BadRequest(crate::messages::task_details()));
+    }
+    let id = uuid.to_string();
+    let _guard = state.backlog_lock.lock().await;
+    let mut tasks = state.load_backlog_async().await?;
+    if let Some(task) = tasks.iter().find(|t| t.id == id) {
+        if task.label != label {
+            return Err(AppError::Conflict(crate::messages::task_changed()));
+        }
+        return Ok(Json(task.clone()));
+    }
+    let entry = Backlog {
+        id,
+        label,
+        ..Default::default()
+    };
+    tasks.push(entry.clone());
+    state.save_backlog_async(&tasks).await?;
+    state.events.send_refresh("backlog_created");
+    Ok(Json(entry))
+}

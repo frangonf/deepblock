@@ -1,3 +1,4 @@
+import { Exchange } from './Exchange';
 import { useTranslation } from 'react-i18next';
 import { translate, locale, language } from '@/i18n';
 import { useRef, useState } from "react";
@@ -156,6 +157,7 @@ export function DataSettings() {
             {t('dataSettings.importBundle')}
           </Button>
         </div>
+        <Exchange preview={value=>{setConfirmed(false);setPreview(value);}}/>
         <input
           ref={picker}
           type="file"

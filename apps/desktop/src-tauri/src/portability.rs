@@ -161,13 +161,19 @@ pub async fn desktop_export_bundle(
 pub async fn desktop_export_drafts(
     app: tauri::AppHandle,
     content: String,
+    encrypted: Option<bool>,
     language: Option<String>,
 ) -> Result<bool, String> {
     if content.len() > 16 * 1024 * 1024 {
         return Err("draftSize".into());
     }
     let spanish = language.as_deref() == Some("es");
-    let Some(path) = choose(&app, true, "deepblock-unsaved-drafts.json", spanish).await? else {
+    let name = if encrypted == Some(true) {
+        "deepblock-encrypted.json"
+    } else {
+        "deepblock-unsaved-drafts.json"
+    };
+    let Some(path) = choose(&app, true, name, spanish).await? else {
         return Ok(false);
     };
     tokio::task::spawn_blocking(move || {

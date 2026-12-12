@@ -525,6 +525,30 @@ export async function commitImport(previewId: string) {
   retireDataset();
   return result;
 }
+export function acceptCapture(id:string,label:string) {
+  return apiFetch<BacklogItem>('/capture',{method:'POST',body:JSON.stringify({id,label})});
+}
+export function previewSnapshot(bytes:ArrayBuffer) {
+  return apiFetch<ImportPreview>('/storage/import/preview',{method:'POST', headers:{'Content-Type':'application/octet-stream'},body:bytes});
+}
+export async function snapshotBytes() {
+  const base=await apiBaseUrl();
+  await checkDataset(base);
+  assertDataset();
+  const response=await fetchLocal(base+'/storage/export',{cache:'no-store'});
+  if(!response.ok || !response.body) throw new TypeError();
+  const reader=response.body.getReader();
+  const chunks:BlobPart[]=[];
+  let size=0;
+  for(;;) {
+    const {value,done}=await reader.read();
+    if(done) {await checkDataset(base);assertDataset();return new Blob(chunks).arrayBuffer();}
+    size+=value.length;
+    if(size>10*1024*1024){await reader.cancel();throw new RangeError();}
+    chunks.push(value);
+  }
+}
+
 export async function downloadBundle(recovery = false): Promise<boolean> {
   if (isTauriRuntime()) return invokeTauriCommand<boolean>('desktop_export_bundle', { recovery, language: language() });
   const base = await apiBaseUrl();
