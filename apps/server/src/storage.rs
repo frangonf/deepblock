@@ -1,4 +1,7 @@
 //! Canonical structured planning storage. Never shared with observation workers.
+#[cfg(test)]
+mod snapshot_tests;
+mod snapshots;
 use crate::{
     config::DeepBlockPaths,
     context::{ContextCatalog, IntentSnapshot},
@@ -19,7 +22,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 2;
+pub const DATABASE_VERSION: u32 = 3;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -171,24 +174,30 @@ impl PlanningStore {
             let legacy = read_legacy(paths)?;
             Self::activate(paths, &legacy)?;
         }
-        let connection =
+        let mut connection =
             Connection::open_with_flags(&target, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         connection.busy_timeout(Duration::from_secs(2))?;
         connection.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")?;
         let version: u32 = connection.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 1 {
-            connection.execute_batch("BEGIN IMMEDIATE; CREATE TABLE dataset (singleton INTEGER PRIMARY KEY CHECK(singleton=1), generation TEXT NOT NULL); PRAGMA user_version=2;")?;
-            connection.execute(
-                "INSERT INTO dataset VALUES (1,?1)",
-                [uuid::Uuid::new_v4().to_string()],
-            )?;
-            connection.execute_batch("COMMIT")?;
-        } else if version != DATABASE_VERSION {
+        if !(1..=DATABASE_VERSION).contains(&version) {
             return Err(AppError::BadRequest(crate::messages::database_version()));
         }
         let check: String = connection.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
         if check != "ok" {
             return Err(AppError::BadRequest(crate::messages::database_integrity()));
+        }
+        if version < DATABASE_VERSION {
+            let tx =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            if version == 1 {
+                tx.execute_batch("CREATE TABLE dataset (singleton INTEGER PRIMARY KEY CHECK(singleton=1), generation TEXT NOT NULL);")?;
+                tx.execute(
+                    "INSERT INTO dataset VALUES (1,?1)",
+                    [uuid::Uuid::new_v4().to_string()],
+                )?;
+            }
+            snapshots::install(&tx)?;
+            tx.commit()?;
         }
         let store = Self {
             connection: Mutex::new(connection),
@@ -212,15 +221,13 @@ impl PlanningStore {
             connection.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")?;
             let transaction = connection.transaction()?;
             transaction.execute_batch(include_str!("planning-schema.sql"))?;
+            snapshots::install(&transaction)?;
             transaction.execute(
                 "INSERT INTO dataset VALUES (1,?1)",
                 [uuid::Uuid::new_v4().to_string()],
             )?;
-            for (date, day) in &portable.days {
-                transaction.execute(
-                    "INSERT INTO days VALUES (?1, ?2)",
-                    params![date, serde_json::to_string(day)?],
-                )?;
+            for day in portable.days.values() {
+                snapshots::replace(&transaction, day)?;
             }
             for (key, document) in &portable.resources {
                 transaction.execute(
@@ -259,6 +266,11 @@ impl PlanningStore {
 
     pub fn load_day(&self, date: &str) -> AppResult<Option<StoredDayPlan>> {
         validate_date_param(date)?;
+        snapshots::load(&*self.lock()?, date)
+    }
+
+    pub(crate) fn load_plan(&self, date: &str) -> AppResult<Option<DayPlan>> {
+        validate_date_param(date)?;
         let document: Option<String> = self
             .lock()?
             .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
@@ -285,11 +297,8 @@ impl PlanningStore {
         let transaction = connection.transaction()?;
         transaction
             .execute_batch("DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
-        for (date, day) in &portable.days {
-            transaction.execute(
-                "INSERT INTO days VALUES (?1,?2)",
-                params![date, serde_json::to_string(day)?],
-            )?;
+        for day in portable.days.values() {
+            snapshots::replace(&transaction, day)?;
         }
         for (key, document) in &portable.resources {
             transaction.execute(
@@ -322,21 +331,52 @@ impl PlanningStore {
 
     pub fn commit_day(&self, day: &StoredDayPlan) -> AppResult<()> {
         validate_plan(&day.plan.date, &day.plan)?;
+        self.transact_plan(|tx| {
+            snapshots::replace(tx, day)?;
+            Ok(&day.plan)
+        })?;
+        Ok(())
+    }
+
+    pub(crate) fn save_plan(&self, plan: &DayPlan) -> AppResult<()> {
+        validate_date_param(&plan.date)?;
+        validate_plan(&plan.date, plan)?;
+        self.transact_plan(|tx| {
+            snapshots::write(tx, plan, true)?;
+            Ok(plan)
+        })?;
+        Ok(())
+    }
+
+    pub(crate) fn commit_edit(&self, plan: DayPlan) -> AppResult<DayPlan> {
+        validate_date_param(&plan.date)?;
+        validate_plan(&plan.date, &plan)?;
+        self.transact_plan(|tx| {
+            snapshots::edit(tx, &plan)?;
+            Ok(plan)
+        })
+    }
+
+    pub(crate) fn step_history(&self, date: &str, redo: bool) -> AppResult<DayPlan> {
+        validate_date_param(date)?;
+        self.transact_plan(|tx| snapshots::step(tx, date, redo))
+    }
+
+    fn transact_plan<T: std::borrow::Borrow<DayPlan>>(
+        &self,
+        change: impl FnOnce(&rusqlite::Transaction<'_>) -> AppResult<T>,
+    ) -> AppResult<T> {
         let mut connection = self.lock()?;
-        let transaction = connection.transaction()?;
-        let catalog: ContextCatalog = read_resource(&transaction, "context")?.unwrap_or_default();
-        for block in day
-            .plan
-            .active_revision()
-            .into_iter()
-            .flat_map(|r| &r.blocks)
-        {
+        let tx = connection.transaction()?;
+        let result = change(&tx)?;
+        let plan = result.borrow();
+        let catalog: ContextCatalog = read_resource(&tx, "context")?.unwrap_or_default();
+        for block in plan.active_revision().into_iter().flat_map(|r| &r.blocks) {
             validate_associations(&block.metadata, &catalog)?;
         }
-        transaction.execute("INSERT INTO days(date,document) VALUES (?1,?2) ON CONFLICT(date) DO UPDATE SET document=excluded.document", params![day.plan.date, serde_json::to_string(day)?])?;
-        append_changed_intent(&transaction, &day.plan, &catalog)?;
-        transaction.commit()?;
-        Ok(())
+        append_changed_intent(&tx, plan, &catalog)?;
+        tx.commit()?;
+        Ok(result)
     }
 
     pub fn load_resource<T: serde::de::DeserializeOwned>(&self, key: &str) -> AppResult<Option<T>> {
@@ -355,10 +395,10 @@ impl PlanningStore {
         let connection = self.lock()?;
         let mut statement = connection.prepare("SELECT document FROM days ORDER BY date DESC")?;
         for row in statement.query_map([], |r| r.get::<_, String>(0))? {
-            let day: StoredDayPlan = serde_json::from_str(&row?)?;
-            if let Some(revision) = day.plan.active_revision() {
+            let plan: DayPlan = serde_json::from_str(&row?)?;
+            if let Some(revision) = plan.active_revision() {
                 for block in &revision.blocks {
-                    if !visit(&day.plan.date, block) {
+                    if !visit(&plan.date, block) {
                         return Ok(());
                     }
                 }
@@ -374,7 +414,7 @@ impl PlanningStore {
             .prepare("SELECT document FROM days WHERE date >= ?1 AND date <= ?2 ORDER BY date")?;
         let mut days = Vec::new();
         for row in statement.query_map(params![start, end], |r| r.get::<_, String>(0))? {
-            days.push(serde_json::from_str::<StoredDayPlan>(&row?)?.plan);
+            days.push(serde_json::from_str::<DayPlan>(&row?)?);
         }
         Ok(days)
     }
@@ -427,8 +467,12 @@ impl PlanningStore {
             return Err(AppError::BadRequest(crate::messages::context_ids()));
         }
         transaction.execute("INSERT INTO resources(key,document) VALUES ('context',?1) ON CONFLICT(key) DO UPDATE SET document=excluded.document", [serde_json::to_string(catalog)?])?;
-        for day in read_structured(&transaction)?.0.into_values() {
-            append_changed_intent(&transaction, &day.plan, catalog)?;
+        {
+            let mut days = transaction.prepare("SELECT document FROM days ORDER BY date")?;
+            for row in days.query_map([], |r| r.get::<_, String>(0))? {
+                let plan: DayPlan = serde_json::from_str(&row?)?;
+                append_changed_intent(&transaction, &plan, catalog)?;
+            }
         }
         transaction.commit()?;
         Ok(())
@@ -525,10 +569,30 @@ type StructuredData = (
 );
 fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
     let mut days = BTreeMap::new();
-    let mut statement = connection.prepare("SELECT date,document FROM days ORDER BY date")?;
-    for row in statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
-        let (date, document) = row?;
-        days.insert(date, serde_json::from_str(&document)?);
+    let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    match version {
+        1 | 2 => {
+            // Previous offline backups must remain verifiable without upgrading
+            // the read-only backup file.
+            let mut statement =
+                connection.prepare("SELECT date,document FROM days ORDER BY date")?;
+            for row in
+                statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            {
+                let (date, document) = row?;
+                days.insert(date, serde_json::from_str(&document)?);
+            }
+        }
+        DATABASE_VERSION => {
+            let mut statement = connection.prepare("SELECT date FROM days ORDER BY date")?;
+            for row in statement.query_map([], |r| r.get::<_, String>(0))? {
+                let date = row?;
+                let day = snapshots::load(connection, &date)?
+                    .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
+                days.insert(date, day);
+            }
+        }
+        _ => return Err(AppError::BadRequest(crate::messages::database_version())),
     }
     let mut resources = BTreeMap::new();
     let mut statement = connection.prepare("SELECT key,document FROM resources ORDER BY key")?;

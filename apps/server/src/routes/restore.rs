@@ -127,21 +127,14 @@ pub(super) async fn restore_revision(
         .ok_or_else(|| AppError::Conflict(messages::restore_source()))?;
     let blocks = schedule(source, active)?;
     let reason = messages::restore_reason(&source.id).to_string();
-    let history = if matches!(request.mode, Mode::Commit) {
-        let mut history = state.load_history_async(&date).await?;
-        history.snapshot(&plan);
-        Some(history)
-    } else {
-        None
-    };
     append_revision(&mut plan, Some(reason), RevisionCopyMode::Empty)?;
     let revision = plan
         .active_revision_mut()
         .ok_or_else(|| AppError::BadRequest(messages::missing_revision()))?;
     revision.blocks = blocks;
     let result = revision.clone();
-    if let Some(history) = history {
-        state.commit_plan_async(&plan, &history).await?;
+    if matches!(request.mode, Mode::Commit) {
+        state.commit_edit_async(plan).await?;
         state.events.send_refresh("plan_revised");
     }
     Ok(Json(result))

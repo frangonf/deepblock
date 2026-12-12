@@ -220,6 +220,12 @@ pub struct DayPlan {
 }
 
 impl DayPlan {
+    pub(crate) fn bootstrap(date: &str) -> Self {
+        let mut plan = Self::new(date);
+        plan.revisions[0].created_at = format!("{date}T00:00:00.000000");
+        plan
+    }
+
     pub fn new(date: impl Into<String>) -> Self {
         Self {
             schema_version: 1,

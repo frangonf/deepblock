@@ -386,8 +386,6 @@ pub async fn add_block(
     let _date_guard = date_lock.lock().await;
     let mut plan = state.load_plan_async(&date).await?;
     validate_block_request(&request.start, request.duration)?;
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
 
     let existing_blocks = plan
         .active_revision()
@@ -409,7 +407,7 @@ pub async fn add_block(
         details: Default::default(),
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("block_added");
 
     Ok(Json(plan))
@@ -431,8 +429,6 @@ pub async fn delete_block(
         .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?
         .blocks[block_index]
         .clone();
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
     maybe_append_auto_revision(
         &state,
         &mut plan,
@@ -467,7 +463,7 @@ pub async fn delete_block(
         details,
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("block_deleted");
 
     Ok(Json(plan))
@@ -498,8 +494,6 @@ pub async fn patch_block(
         return Ok(Json(plan));
     }
 
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
     maybe_append_requested_or_auto_revision(
         &state,
         &mut plan,
@@ -543,7 +537,7 @@ pub async fn patch_block(
         details,
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("block_updated");
 
     Ok(Json(plan))
@@ -588,8 +582,6 @@ pub async fn move_block(
         next_index
     };
 
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
     maybe_append_auto_revision(
         &state,
         &mut plan,
@@ -632,7 +624,7 @@ pub async fn move_block(
         details,
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("block_moved");
 
     Ok(Json(plan))
@@ -661,8 +653,6 @@ pub async fn reposition_block(
         return Ok(Json(plan));
     }
 
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
     maybe_append_auto_revision(
         &state,
         &mut plan,
@@ -704,7 +694,7 @@ pub async fn reposition_block(
         details: block_update_details(&before, &after),
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("block_repositioned");
 
     Ok(Json(plan))
@@ -739,9 +729,6 @@ pub async fn add_artifact(
         return Err(AppError::BadRequest(crate::messages::duplicate_artifact()));
     }
 
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
-
     let updated_block = {
         let active_revision = plan
             .active_revision_mut()
@@ -761,7 +748,7 @@ pub async fn add_artifact(
         details,
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("artifact_added");
 
     Ok(Json(plan))
@@ -805,9 +792,6 @@ pub async fn remove_artifact(
             ))
         })?;
 
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
-
     let (updated_block, removed_artifact) = {
         let active_revision = plan
             .active_revision_mut()
@@ -827,7 +811,7 @@ pub async fn remove_artifact(
         details,
     });
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("artifact_removed");
 
     Ok(Json(plan))

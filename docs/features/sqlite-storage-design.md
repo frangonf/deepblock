@@ -19,9 +19,9 @@ and writer; no evidence worker receives this connection.
 
 ## Schema and transactions
 
-`apps/server/src/planning-schema.sql` is the executable schema. A day row retains
-the existing serialized plan and bounded `_history` together, preserving revision
-and undo/redo semantics without a relational rewrite. Named resources hold backlog,
+`apps/server/src/planning-schema.sql` and `apps/server/src/storage/history.sql`
+define the schema. Each day row contains the plan with all saved revisions.
+Separate indexed rows hold the undo and redo stacks. Named resources hold backlog,
 global mode and the validated context catalog. Intent rows append immutable intent
 snapshots, indexed by date/time/insertion order. Changing a plan and appending its
 intent version is one transaction. Notes and outcome-only changes preserve intent.
@@ -38,6 +38,20 @@ Database schema version 2 adds an operational dataset generation row.
 The transactional upgrade preserves existing planning values. Generation changes
 only on whole-dataset replacement; it is not exported as user planning data.
 Archive and portable planning versions remain independent of database versions.
+
+Database schema version 3 separates undo and redo from normal reads. Each
+successful edit copies the previous plan into one undo row, clears redo and
+retains the latest 50 undo snapshots for that date. Undo and redo move one
+snapshot at a time. Note and audit updates keep both stacks. Snapshot rows
+contain complete plans, so storage use still grows with the revision count.
+
+The first open of a version 1 or 2 database upgrades it in one transaction
+and checks each reconstructed day against its original before committing.
+Allow space for the rollback journal during upgrade. A failed upgrade leaves
+the old database intact. Older servers reject version 3. Use a pre-upgrade
+backup or a portable export for rollback. Portable planning JSON still includes
+the complete inline `_history`. Old SQLite backups can be verified and restored
+without modifying the backup file.
 
 ## Legacy import and activation
 

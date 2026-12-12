@@ -348,8 +348,17 @@ fn schema_one_upgrade_preserves_data_and_persists_generation() {
     drop(state);
     let connection =
         rusqlite::Connection::open(deepblock_server::storage::PlanningStore::path(&paths)).unwrap();
+    // Reconstruct the old inline history representation as well as its schema.
+    for (date, day) in &expected.days {
+        connection
+            .execute(
+                "UPDATE days SET document=?1 WHERE date=?2",
+                rusqlite::params![serde_json::to_string(day).unwrap(), date],
+            )
+            .unwrap();
+    }
     connection
-        .execute_batch("DROP TABLE dataset; PRAGMA user_version=1;")
+        .execute_batch("DROP TABLE day_snapshots; ALTER TABLE days DROP COLUMN has_history; DROP TABLE dataset; PRAGMA user_version=1;")
         .unwrap();
     drop(connection);
     let store = deepblock_server::storage::PlanningStore::open(&paths).unwrap();
