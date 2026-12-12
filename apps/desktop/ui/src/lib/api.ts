@@ -327,6 +327,11 @@ export async function setMode(mode: InteractionMode): Promise<ModeResponse> {
   });
 }
 
+type CalendarBlock = Pick<Block, 'id' | 'label' | 'start' | 'duration'> & { task_id?: string };
+export function getCalendar(start: string, end: string, signal: AbortSignal) {
+  return apiFetch<Record<string, CalendarBlock[]>>(`/plan/calendar?${new URLSearchParams({ start, end })}`, { signal });
+}
+
 export async function getPlan(date?: string, signal?: AbortSignal): Promise<DayPlan> {
   return apiFetch<DayPlan>(date ? `/plan/${date}` : '/plan/today', { signal });
 }

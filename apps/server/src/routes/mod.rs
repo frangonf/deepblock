@@ -133,6 +133,7 @@ pub fn router(state: AppState) -> Router {
         .route("/plan/compare", get(compare::compare_plan))
         .route("/blocks/{block_id}/outcome", patch(outcomes::patch_outcome))
         .route("/plan/review", get(review::review_today_plan))
+        .route("/plan/calendar", get(range_review::calendar))
         .route("/review/range", get(range_review::review_range))
         .route("/plan/audit", post(audit::audit_plan))
         .route(

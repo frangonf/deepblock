@@ -358,7 +358,7 @@ fn schema_one_upgrade_preserves_data_and_persists_generation() {
             .unwrap();
     }
     connection
-        .execute_batch("DROP TABLE revision_links; DROP TABLE revision_content; DROP TABLE day_snapshots; ALTER TABLE days DROP COLUMN has_history; DROP TABLE dataset; PRAGMA user_version=1;")
+        .execute_batch("DROP TABLE calendar_blocks; DROP TABLE block_search; DROP TABLE revision_links; DROP TABLE revision_content; DROP TABLE day_snapshots; ALTER TABLE days DROP COLUMN has_history; DROP TABLE dataset; PRAGMA user_version=1;")
         .unwrap();
     drop(connection);
     let store = deepblock_server::storage::PlanningStore::open(&paths).unwrap();

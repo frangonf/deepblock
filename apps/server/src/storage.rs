@@ -1,4 +1,6 @@
 //! Canonical structured planning storage. Never shared with observation workers.
+mod projections;
+pub use projections::Calendar;
 mod revisions;
 #[cfg(test)]
 mod snapshot_tests;
@@ -23,7 +25,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 4;
+pub const DATABASE_VERSION: u32 = 5;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -197,7 +199,10 @@ impl PlanningStore {
                     [uuid::Uuid::new_v4().to_string()],
                 )?;
             }
-            snapshots::install(&tx, version)?;
+            if version < 4 {
+                snapshots::install(&tx, version)?;
+            }
+            projections::install(&tx)?;
             tx.commit()?;
         }
         let store = Self {
@@ -230,6 +235,7 @@ impl PlanningStore {
             for day in portable.days.values() {
                 snapshots::replace(&transaction, day)?;
             }
+            projections::install(&transaction)?;
             for (key, document) in &portable.resources {
                 transaction.execute(
                     "INSERT INTO resources VALUES (?1, ?2)",
@@ -300,6 +306,7 @@ impl PlanningStore {
             .execute_batch("DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
         for day in portable.days.values() {
             snapshots::replace(&transaction, day)?;
+            projections::refresh(&transaction, &day.plan)?;
         }
         for (key, document) in &portable.resources {
             transaction.execute(
@@ -376,6 +383,7 @@ impl PlanningStore {
             validate_associations(&block.metadata, &catalog)?;
         }
         revisions::collect(&tx, &plan.date)?;
+        projections::refresh(&tx, plan)?;
         append_changed_intent(&tx, plan, &catalog)?;
         tx.commit()?;
         Ok(result)
@@ -387,25 +395,6 @@ impl PlanningStore {
 
     pub fn save_resource<T: Serialize + ?Sized>(&self, key: &str, value: &T) -> AppResult<()> {
         self.lock()?.execute("INSERT INTO resources(key,document) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET document=excluded.document", params![key, serde_json::to_string(value)?])?;
-        Ok(())
-    }
-
-    pub(crate) fn visit_active_blocks(
-        &self,
-        mut visit: impl FnMut(&str, &crate::models::Block) -> bool,
-    ) -> AppResult<()> {
-        let connection = self.lock()?;
-        let mut statement = connection.prepare("SELECT document FROM days ORDER BY date DESC")?;
-        for row in statement.query_map([], |r| r.get::<_, String>(0))? {
-            let plan = revisions::read(&connection, &row?, 0)?;
-            if let Some(revision) = plan.active_revision() {
-                for block in &revision.blocks {
-                    if !visit(&plan.date, block) {
-                        return Ok(());
-                    }
-                }
-            }
-        }
         Ok(())
     }
 
@@ -585,7 +574,7 @@ fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
                 days.insert(date, serde_json::from_str(&document)?);
             }
         }
-        3 | DATABASE_VERSION => {
+        3..=DATABASE_VERSION => {
             let mut statement = connection.prepare("SELECT date FROM days ORDER BY date")?;
             for row in statement.query_map([], |r| r.get::<_, String>(0))? {
                 let date = row?;

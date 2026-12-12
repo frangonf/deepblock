@@ -23,9 +23,9 @@ pub async fn search(
     if term.is_empty() || term.len() > 1024 {
         return Ok(Json(Vec::new()));
     }
-    let matches = move |s: &str| s.to_lowercase().contains(&term);
     let hits = state
         .io(move |s| {
+            let matches = |s: &str| s.to_lowercase().contains(&term);
             let mut hits = Vec::new();
             for (date, body) in crate::storage::read_notes(&s.paths)?.into_iter().rev() {
                 if let Some(line) = body.lines().find(|line| matches(line)) {
@@ -58,18 +58,14 @@ pub async fn search(
                     }
                 }
             }
-            let limit = hits.len() + 100;
-            s.planning_store()?.visit_active_blocks(|date, block| {
-                if matches(&block.label) || block.next_action.as_deref().is_some_and(&matches) {
-                    hits.push(Hit {
-                        kind: "block",
-                        date: Some(date.to_owned()),
-                        id: Some(block.id.clone()),
-                        text: block.label.chars().take(240).collect(),
-                    });
-                }
-                hits.len() < limit
-            })?;
+            for (date, id, label) in s.planning_store()?.search_blocks(&term)? {
+                hits.push(Hit {
+                    kind: "block",
+                    date: Some(date),
+                    id: Some(id),
+                    text: label.chars().take(240).collect(),
+                });
+            }
             Ok(hits)
         })
         .await?;
