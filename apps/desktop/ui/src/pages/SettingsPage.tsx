@@ -1,3 +1,4 @@
+import { WorkspaceHistory } from '@/components/WorkspaceFocus';
 import { useTranslation } from 'react-i18next';
 import { displayValue, translate, changeLanguage } from '@/i18n';
 import { DataSettings } from '@/components/DataSettings';
@@ -144,6 +145,7 @@ export function SettingsPage() {
           <option value="es" lang="es">Español</option>
         </Select>
       </label>
+      <WorkspaceHistory />
       <DataSettings />
       <ContextSettings />
       <Card>

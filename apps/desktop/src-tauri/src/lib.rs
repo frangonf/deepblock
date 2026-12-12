@@ -1,6 +1,7 @@
 mod assistance;
 mod portability;
 mod recording;
+mod workspace;
 use portability::{desktop_export_bundle, desktop_export_drafts, desktop_import_preview};
 use std::time::{Duration, Instant};
 
@@ -250,6 +251,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(managed_children)
+        .manage(workspace::Switches::default())
         .manage(assistance::Pins::default())
         .manage(recording::Recorder::default())
         .manage(runtime_state.clone())
@@ -309,6 +311,7 @@ pub fn run() {
             recording::recording_status,
             recording::recording_control,
             recording::recording_samples,
+            workspace::workspace_focus,
             assistance::focus_card,
             assistance::pin_focus,
             assistance::unpin_focus,

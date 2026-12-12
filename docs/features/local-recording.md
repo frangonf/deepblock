@@ -50,3 +50,11 @@ The latest alias stays in context.json under the local desktop data directory un
 ## Interpreting sessions
 
 Review groups evidence from adjacent surfaces within the same recording session, intention and project when a switch took at most twenty seconds. The intervening interval stays unresolved. Inspect the underlying samples separately. Mark a session as project work, supporting research, other or unclassified while reviewing. These interpretations are temporary and expire when the evidence changes or the view closes. Record any lasting insights in Notes. Project changes describe transitions within a commitment. No cost, loss of focus or personal score is inferred.
+
+## Manual workspace focus
+
+In desktop Focus mode, expand Switch workspace under a saved current block. The experimental adapters expect [AeroSpace](https://nikitabobko.github.io/AeroSpace/commands) at /opt/homebrew/bin/aerospace or [swaymsg](https://man.archlinux.org/man/swaymsg.1.en) at /usr/bin/swaymsg in a Sway session. Use plain numeric names from 1 to 99 for both workspaces. This feature works independently of recording.
+
+The adapter checks the saved block, dataset and current workspace before switching. It verifies the destination afterward. It never relocates windows, executes project commands or closes documents. A switch may hide DeepBlock. Use the window manager to bring it to the target workspace if needed. Review the last ten switches under Settings during this session. Undo can restore the most recent source for 15 minutes while the destination is focused. An intervening manual switch away prevents undo while elsewhere. New requests have a 30-second cooldown.
+
+No automated interventions are enabled. A manager timeout may leave the change unconfirmed. In that case use native workspace controls. Physical validation on both managers is outstanding.
