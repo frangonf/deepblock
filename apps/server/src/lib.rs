@@ -3,6 +3,7 @@ pub mod bundle;
 pub mod config;
 pub mod context;
 pub mod error;
+pub mod estimates;
 pub mod history;
 pub mod messages;
 pub mod models;

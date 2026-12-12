@@ -39,3 +39,21 @@ pub async fn calendar(
         .await
         .map(Json)
 }
+
+#[derive(Deserialize)]
+pub struct EstimateQuery {
+    project: String,
+    minutes: u16,
+}
+pub async fn estimate(
+    State(state): State<AppState>,
+    Query(query): Query<EstimateQuery>,
+) -> AppResult<Json<crate::estimates::Estimate>> {
+    state
+        .io(move |s| {
+            s.planning_store()?
+                .project_estimate(&query.project, query.minutes)
+        })
+        .await
+        .map(Json)
+}

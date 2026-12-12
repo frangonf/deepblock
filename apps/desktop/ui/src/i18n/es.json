@@ -1,4 +1,16 @@
 {
+  "projectTime": {
+    "current": "Tiempo previsto · {{time}}",
+    "compare": "Comparar historial del proyecto",
+    "dismiss": "Cerrar comparación",
+    "unavailable": "El historial no está disponible. Se mantiene la estimación original.",
+    "source": "{{start}} – {{end}} · Registraste el tiempo de {{reported}} de {{eligible}} bloques del proyecto en {{days}} días.",
+    "insufficient": "Se necesitan al menos tres registros en dos días distintos para sugerir una duración.",
+    "basis": "La mediana del tiempo registrado dividido por el previsto fue de {{ratio}}×. Estimaste {{time}} para esta tarea.",
+    "try": "Probar {{time}}",
+    "restore": "Volver a {{time}}",
+    "hint": "Solo cambian los huecos propuestos. Tu tarea y tus planes guardados se mantienen."
+  },
   "quickCapture": {
     "title": "Captura rápida",
     "hint": "Captura rápida (Ctrl/⌘ + Mayús + Espacio)",
