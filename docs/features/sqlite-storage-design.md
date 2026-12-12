@@ -51,8 +51,8 @@ collects unreferenced payloads after pruning or branching.
 The first open of a version 1, 2 or 3 database upgrades it in one transaction
 and checks each reconstructed day against its original before committing.
 Allow space for the rollback journal during upgrade. A failed upgrade leaves
-the old database intact. Older servers reject version 4. Use a pre-upgrade
-backup or a portable export for rollback. Portable planning JSON still includes
+the old database intact. Earlier servers reject newer schemas. Use a pre-upgrade
+backup or a portable export for rollback. Legacy planning JSON retains
 the complete inline `_history`. Old SQLite backups can be verified and restored
 without modifying the backup file.
 
@@ -97,8 +97,9 @@ new data/config/state root; never overwrite a live installation. Database and
 filesystem changes do not share a transaction: failed restore staging is discarded,
 and final activation occurs only after all files validate and are written.
 
-The implemented bundle format adds a versioned ZIP containing this planning document, independent Markdown
-entries and optional configuration. The owning backend supports coordinated live
+The version 2 archive codec writes the same named text entries to a folder
+or ZIP. It separates readable day plans, undo and redo pages, ordered intent
+pages, other resources, Markdown and optional configuration. The owning backend supports coordinated live
 replacement with preview, a durable recovery journal and stale-client fencing.
 Settings stays local during live import; offline import into fresh roots restores
 configuration. See [data management](data-management-ui.md) for the current UI
@@ -126,3 +127,26 @@ and linked task IDs. Search uses literal lowercased substrings across block
 labels and next actions, with a scan of the projection for terms shorter than
 three characters. Tasks and external Markdown still read their source values
 on search so external edits are immediately visible.
+
+## Local ownership and transport boundaries
+
+A normal save only needs the local application and its storage root. The
+desktop shell can start or reuse the loopback owner. Browser and CLI commands
+use the same domain validation, dataset generation and revision preconditions.
+The UI caches read models. It must keep an unsaved draft available when a
+precondition fails. Derived indexes can be regenerated from a restored plan.
+
+A future backup destination could accept a completed archive as bytes and
+return it unchanged for the existing validation and preview. Its availability
+must never determine whether a revision can commit. Keep credentials and
+delivery acknowledgements outside the portable dataset. A checksum detects
+corruption but cannot authenticate who supplied a backup. Plain files contain
+sensitive data. This application does not send them anywhere automatically.
+
+A backup represents one snapshot. Concurrent device edits would require
+stable operation identities, durable acknowledgements, explicit conflict
+handling and a deletion policy. SQLite row IDs, reusable revision letters,
+local dataset generations and WebSocket sequence numbers have different
+lifetimes and cannot serve as cross-device identities. Keep reconciliation
+outside the planning transaction and submit any accepted change through
+the ordinary revision API. No replication worker is installed.

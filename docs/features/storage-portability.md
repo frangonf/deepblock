@@ -24,7 +24,8 @@ deepb storage restore /absolute/path/new-backup-directory /absolute/path/new-ins
 
 The plain folder and ZIP share the same versioned, checksummed text entries.
 Open daily schedules and their revision history in `plans/YYYY-MM-DD.json`,
-Markdown in `notes/`, ordered intent pages in `intents/`, the remaining
+undo and redo stacks in `undo/` and `redo/`, Markdown in `notes/`,
+ordered intent pages in `intents/`, the remaining
 resources in `planning.json` and settings in `configuration/config.toml`.
 These files contain private data in clear text. Keep the original unchanged
 for restoration. Import rejects altered or extra files and symbolic links.

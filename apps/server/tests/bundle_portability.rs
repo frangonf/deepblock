@@ -469,3 +469,42 @@ fn reads_a_version_one_zip_with_inline_history() {
     zip.finish().unwrap();
     assert_eq!(bundle::read(&dest).unwrap(), portable);
 }
+
+#[test]
+fn history_pages_round_trip_with_independent_stack_order_and_reject_gaps() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    seed(&state);
+    let mut data = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    let day = data.days.get_mut("2026-01-05").unwrap();
+    let history = day.history.as_mut().unwrap();
+    for i in 1..=20 {
+        let mut frame = day.plan.clone();
+        frame.revisions[0].reason = Some(i.to_string());
+        history.undo.push_back(frame.clone());
+        history.redo.push_front(frame);
+    }
+    let folder = dir.path().join("archive");
+    bundle::write_directory(&folder, &data).unwrap();
+    assert_eq!(bundle::read_directory(&folder).unwrap(), data);
+    let zip = dir.path().join("copy.zip");
+    bundle::write(&zip, &data).unwrap();
+    assert_eq!(bundle::read(&zip).unwrap(), data);
+    // Keep file digests valid but leave a hole in the logical sequence.
+    let path = folder.join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let part = "undo/2026-01-05-00000008.json";
+    std::fs::remove_file(folder.join(part)).unwrap();
+    manifest["files"]
+        .as_object_mut()
+        .unwrap()
+        .remove(part)
+        .unwrap();
+    std::fs::write(path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    assert!(bundle::read_directory(&folder).is_err());
+}

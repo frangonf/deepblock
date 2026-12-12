@@ -5,6 +5,59 @@ use super::{
 };
 use crate::messages;
 
+pub(super) const HISTORY_PAGE: usize = 8;
+
+pub(super) fn history_path(name: &str) -> Option<(bool, &str, usize)> {
+    let (kind, rest) = name.split_once('/')?;
+    let redo = match kind {
+        "redo" => true,
+        "undo" => false,
+        _ => return None,
+    };
+    let (date, offset) = rest.strip_suffix(".json")?.rsplit_once('-')?;
+    if offset.len() != 8 || !offset.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    crate::models::validate_date_param(date).ok()?;
+    Some((redo, date, offset.parse().ok()?))
+}
+
+// Keep the per-file safety limit even when individual snapshots vary greatly in size.
+// Each record is serialized once. A single oversized record fails before publication.
+fn pages<T: serde::Serialize>(
+    rows: &[T],
+    max: usize,
+    mut emit: impl FnMut(usize, usize, &[u8]) -> AppResult<()>,
+) -> AppResult<()> {
+    let mut buffer = vec![b'['];
+    let mut first = 0;
+    let mut page = 0;
+    for (index, row) in rows.iter().enumerate() {
+        let bytes = serde_json::to_vec(row)?;
+        if bytes.len() + 2 > MAX_JSON as usize {
+            return Err(AppError::BadRequest(messages::planning_size()));
+        }
+        if index - first == max
+            || (index > first && buffer.len() + bytes.len() + 2 > MAX_JSON as usize)
+        {
+            buffer.push(b']');
+            emit(page, first, &buffer)?;
+            page += 1;
+            first = index;
+            buffer.truncate(1);
+        }
+        if index != first {
+            buffer.push(b',');
+        }
+        buffer.extend_from_slice(&bytes);
+    }
+    if first < rows.len() {
+        buffer.push(b']');
+        emit(page, first, &buffer)?;
+    }
+    Ok(())
+}
+
 pub(super) fn emit(
     data: &PortablePlanning,
     mut send: impl FnMut(&str, &[u8]) -> AppResult<()>,
@@ -42,18 +95,28 @@ pub(super) fn emit(
     };
     part("planning.json", &serde_json::to_vec_pretty(&header)?)?;
     for (date, day) in &data.days {
+        // An empty history marker distinguishes an absent stack from a saved empty one.
+        let head = crate::storage::StoredDayPlan {
+            plan: day.plan.clone(),
+            history: day.history.as_ref().map(|_| Default::default()),
+        };
         part(
             &format!("plans/{date}.json"),
-            &serde_json::to_vec_pretty(day)?,
+            &serde_json::to_vec_pretty(&head)?,
         )?;
+        if let Some(history) = &day.history {
+            for (name, stack) in [("undo", &history.undo), ("redo", &history.redo)] {
+                let records = stack.iter().collect::<Vec<_>>();
+                pages(&records, HISTORY_PAGE, |_, offset, bytes| {
+                    part(&format!("{name}/{date}-{offset:08}.json"), bytes)
+                })?;
+            }
+        }
     }
     // Preserve insertion order across dates, including equal timestamps.
-    for (i, page) in data.intents.chunks(128).enumerate() {
-        part(
-            &format!("intents/{i:08}.json"),
-            &serde_json::to_vec_pretty(page)?,
-        )?;
-    }
+    pages(&data.intents, 128, |i, _, bytes| {
+        part(&format!("intents/{i:08}.json"), bytes)
+    })?;
     for (date, body) in &data.notes {
         part(&format!("notes/{date}.md"), body.as_bytes())?;
     }
@@ -114,7 +177,7 @@ pub fn read_directory(root: &Path) -> AppResult<PortablePlanning> {
             if entry.file_type()?.is_dir()
                 && matches!(
                     name.as_str(),
-                    "plans" | "intents" | "notes" | "configuration"
+                    "plans" | "intents" | "notes" | "configuration" | "undo" | "redo"
                 )
             {
                 pending.push(format!("{name}/"));
