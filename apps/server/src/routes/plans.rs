@@ -111,7 +111,7 @@ pub async fn replan_batch(
     let _date_guard = date_lock.lock().await;
 
     let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
-    apply_replan(&mut plan, request, offset)?;
+    apply_replan(&mut plan, request, offset, false)?;
     let plan = if date_query.active {
         let position = offset + plan.revisions.len() - 1;
         plan.revisions.drain(..plan.revisions.len() - 1);
@@ -125,7 +125,20 @@ pub async fn replan_batch(
     Ok(Json(plan))
 }
 
-fn apply_replan(plan: &mut DayPlan, request: ReplanRequest, offset: usize) -> AppResult<()> {
+/// Run the commit algorithm on an isolated copy. Draft references stay
+/// addressable across edits until the server allocates persistent block IDs.
+pub fn preview_replan(base: &DayPlan, request: ReplanRequest) -> AppResult<DayPlan> {
+    let mut preview = base.clone();
+    apply_replan(&mut preview, request, 0, true)?;
+    Ok(preview)
+}
+
+fn apply_replan(
+    plan: &mut DayPlan,
+    request: ReplanRequest,
+    offset: usize,
+    preview: bool,
+) -> AppResult<()> {
     if request
         .base_revision
         .as_ref()
@@ -201,6 +214,14 @@ fn apply_replan(plan: &mut DayPlan, request: ReplanRequest, offset: usize) -> Ap
                 block.apply_update(fields.clone());
 
                 if let Some(client_id) = block_id {
+                    if preview {
+                        if client_id.is_empty()
+                            || active_revision.blocks.iter().any(|b| b.id == *client_id)
+                        {
+                            return Err(AppError::BadRequest(crate::messages::block_id()));
+                        }
+                        block.id.clone_from(client_id);
+                    }
                     created_ids.insert(client_id.clone(), block.id.clone());
                 }
                 let entry = ChangeLogEntry {

@@ -71,6 +71,11 @@ Open the printed browser URL, normally [localhost:5173](http://localhost:5173). 
 
 Starting the application creates its local storage directories. Use the [configuration guide](docs/configuration.md) to isolate development data if you already have an installation.
 
+For keyboard planning in a terminal, keep the local server running and open
+`mise exec -- cargo run --locked -p deepblock-cli -- tui` in another shell.
+The [terminal planner](docs/features/terminal-planner.md) supports draft edits,
+revision history, dated CLI commands and JSON batch previews.
+
 ## Configuration
 
 | Files                     | Default location                  |

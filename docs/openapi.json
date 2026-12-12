@@ -784,6 +784,7 @@
             ]
           },
           "operations": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/ReplanOperation"
             },

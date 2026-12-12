@@ -265,6 +265,7 @@ export interface components {
              */
             base_revision?: components["schemas"]["Revision"] | null;
             copy_mode?: components["schemas"]["RevisionCopyMode"] | null;
+            /** @default [] */
             operations?: components["schemas"]["ReplanOperation"][];
             reason?: string | null;
         };

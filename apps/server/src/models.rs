@@ -375,7 +375,7 @@ pub struct MoveBlockRequest {
 /// deliberately not `type` — flattened block payloads already use `type` for
 /// the block type.
 #[cfg_attr(test, derive(schemars::JsonSchema))]
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ReplanOperation {
     Create {
@@ -396,7 +396,7 @@ pub enum ReplanOperation {
 }
 
 #[cfg_attr(test, derive(schemars::JsonSchema))]
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct ReplanRequest {
     /// Optional optimistic precondition: a full snapshot, not just a revision
     /// letter (the active revision can be edited without changing its id).

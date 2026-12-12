@@ -1,0 +1,51 @@
+# Terminal planning with deepb
+
+Run `deepb tui` on the machine that owns the data. Use a terminal on that machine or an interactive SSH session with a pseudo-terminal. The TUI shares server discovery, HTTP requests, optimistic checks and SQLite storage with the other clients. No terminal service, account or watcher is required.
+
+From a checkout, start a local server with `DEEPBLOCK_DEV_LOCAL=1 mise run dev:server` if one is not already running. In another terminal run the CLI through Cargo.
+
+```bash
+mise exec -- cargo run --locked -p deepblock-cli -- tui
+```
+
+With a built CLI, use `deepb tui --date 2099-03-15` to choose a day. Set `DEEPBLOCK_LANGUAGE=es` for Spanish prompts. Command names, type names and hotkeys stay the same.
+
+## Plan a day
+
+Press **a** to add a block. The editor suggests a start time, minutes and type. Type the label, or press **Ctrl+U** to replace the entire line with something like `09:00 45 focus Design review`. The available types are `focus`, `shallow`, `urgent` and `break`. Press **Enter** to stage the change. Press **Esc** to cancel typing.
+
+| Keys                  | Action                                                                           |
+| --------------------- | -------------------------------------------------------------------------------- |
+| ↑ ↓ or j k, Home, End | Select a block and keep it visible                                               |
+| a, e, d               | Add, edit or remove a block in the draft                                         |
+| J, K                  | Move the selection 15 minutes later or earlier                                   |
+| +, -                  | Lengthen or shorten the selection by 15 minutes                                  |
+| >                     | Delay the selected and subsequent flexible blocks by 15 minutes in one undo step |
+| u, U                  | Undo or redo a draft action                                                      |
+| ← →                   | Browse saved revisions and return to the working draft                           |
+| s                     | Save the entire draft in one batch                                               |
+| r                     | Reload from the server, confirming before discarding a draft                     |
+| [ ], t                | Go to the previous day, next day or today                                        |
+| q or Esc              | Exit, confirming before discarding a draft                                       |
+
+At 80 × 24 the agenda scrolls with the selection. Wider terminals show the preceding revision on the left when one exists. Time bars run from midnight to midnight with a marker every six hours. **◆** marks protected time. Moves and resizes preview displacement and reject changes to protected times. Removing a block is explicit. Past days and previous revisions are read-only.
+
+The first save fills an untouched revision A. Subsequent saves append a revision. The terminal keeps the base snapshot and dataset generation from the loaded day. A stale base or dataset leaves the draft visible. Compare it with the saved plan in another client before deciding whether to reload. A lost acknowledgement can mean the server committed the edit. Check `deepb list` before retrying. Drafts are held in memory and disappear if the terminal process is killed.
+
+## Script a revision
+
+The existing `list`, `add`, `edit`, `delete`, `move`, `reposition`, `artifact`, `compare` and `review` commands accept `--date YYYY-MM-DD`. Scheduling edits are for today and future dates. Use `outcome --date` to add voluntary feedback to an earlier day. The standalone `revise`, saved-history `undo` and `redo`, and ActivityWatch `check` commands still operate on today.
+
+`deepb replan` reads one [ReplanRequest](../openapi.json) from standard input. It previews by default. Add `--apply` to commit. A local block ID can refer to a newly created block later in the same request. The server assigns persistent IDs and timestamps on save.
+
+```bash
+printf '%s\n' '{"operations":[{"op":"create","block_id":"draft","label":"Read","type":"focus","start":"09:00","duration":30},{"op":"update","block_id":"draft","duration":45}]}' | deepb --json replan --date 2099-03-15
+```
+
+For separate preview and apply commands, include the same `base_revision` object from the last element of `deepb --json list --date YYYY-MM-DD`'s `revisions` array in both requests. If omitted, each invocation reads its own current base. Like other explicit CLI edits, a scripted batch can change protected blocks. Inspect the preview before applying it.
+
+`deepb restore-revision A --date YYYY-MM-DD` previews restoring a saved schedule. Use `--apply` to append the restored schedule. Each invocation resolves the requested source and active snapshots from the server. Existing evidence and fixed commitments follow the browser's [restore rules](planner-grid-ux.md#restore-an-earlier-schedule).
+
+## Validation
+
+`mise exec -- cargo test --locked -p deepblock-cli` covers the model, English and Spanish terminal rendering, narrow and wide layouts, a replaced dataset, scripted previews and real HTTP saves. On Unix a pseudo-terminal test drives the executable, races an external edit, checks the unsaved draft prompt and verifies terminal mode restoration. For manual acceptance, repeat the keyboard workflow over SSH, resize while scrolling, interrupt the session and verify shell echo.
