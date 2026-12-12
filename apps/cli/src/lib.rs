@@ -2,6 +2,7 @@ mod activitywatch;
 mod cli;
 mod client;
 mod output;
+mod tui;
 
 use anyhow::{Result, anyhow};
 use deepblock_server::messages::{in_language, spanish, text};
@@ -133,6 +134,50 @@ async fn execute(cli: Cli) -> Result<()> {
                 )
             );
         }
+        Command::Tui { date } => {
+            if cli.json {
+                anyhow::bail!(text(
+                    "Use list or replan for JSON output",
+                    "Usa list o replan para obtener JSON"
+                ));
+            }
+            tui::run(
+                client_base_url().await?,
+                date.unwrap_or_else(deepblock_server::models::today_string),
+            )
+            .await?;
+        }
+        Command::Replan { date, apply } => {
+            use deepblock_server::models::{ReplanRequest, today_string, validate_date_param};
+            let date = date.unwrap_or_else(today_string);
+            validate_date_param(&date)?;
+            let mut request: ReplanRequest = serde_json::from_reader(std::io::stdin().lock())?;
+            if request.operations.is_empty() {
+                anyhow::bail!(text("No operations supplied", "Faltan operaciones"));
+            }
+            let client = DeepBlockClient::new(client_base_url().await?);
+            let plan = client.get_plan(Some(&date)).await?;
+            if request.base_revision.is_none() {
+                request.base_revision = plan.active_revision().cloned();
+            }
+            let preview = deepblock_server::routes::plans::preview_replan(&plan, request.clone())?;
+            let result = if apply {
+                if date < today_string() {
+                    anyhow::bail!(text(
+                        "Past days are read-only",
+                        "Los días anteriores son de solo lectura"
+                    ));
+                }
+                client.replan(&date, &request).await?
+            } else {
+                preview
+            };
+            if cli.json {
+                print_json(&result)?;
+            } else {
+                print_plan(&result);
+            }
+        }
         Command::List { date } => {
             let client = DeepBlockClient::new(client_base_url().await?);
             let plan = client.get_plan(date.as_deref()).await?;
@@ -143,12 +188,13 @@ async fn execute(cli: Cli) -> Result<()> {
             }
         }
         Command::Add {
+            date,
             label,
             start,
             duration,
             block_type,
         } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.add_block(label, start, duration, block_type).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -157,6 +203,7 @@ async fn execute(cli: Cli) -> Result<()> {
             }
         }
         Command::Edit {
+            date,
             block_id,
             label,
             start,
@@ -168,7 +215,7 @@ async fn execute(cli: Cli) -> Result<()> {
             next_action,
             content_path,
         } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let request = deepblock_server::models::UpdateBlockRequest {
                 project_id: None,
                 goal_id: None,
@@ -192,8 +239,8 @@ async fn execute(cli: Cli) -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Delete { block_id } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Delete { date, block_id } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.delete_block(&block_id).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -202,10 +249,11 @@ async fn execute(cli: Cli) -> Result<()> {
             }
         }
         Command::Move {
+            date,
             block_id,
             direction,
         } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.move_block(&block_id, direction).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -213,8 +261,12 @@ async fn execute(cli: Cli) -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Reposition { block_id, start } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Reposition {
+            date,
+            block_id,
+            start,
+        } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.reposition_block(&block_id, start).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -222,8 +274,8 @@ async fn execute(cli: Cli) -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Artifact { command } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Artifact { date, command } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = match command {
                 ArtifactCommand::Add { block_id, artifact } => {
                     client.add_artifact(&block_id, artifact).await?
@@ -247,8 +299,12 @@ async fn execute(cli: Cli) -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Compare { base, compare } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Compare {
+            date,
+            base,
+            compare,
+        } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_date(date)?;
             let comparison = client.compare(base, compare).await?;
             if cli.json {
                 print_json(&comparison)?;
@@ -428,8 +484,28 @@ async fn execute(cli: Cli) -> Result<()> {
                 );
             }
         }
-        Command::Review => {
+        Command::RestoreRevision {
+            source,
+            date,
+            apply,
+        } => {
+            let date = date.unwrap_or_else(deepblock_server::models::today_string);
+            deepblock_server::models::validate_date_param(&date)?;
             let client = DeepBlockClient::new(client_base_url().await?);
+            let mut plan = client.get_plan(Some(&date)).await?;
+            let result = client.restore_revision(&plan, &source, apply).await?;
+            if cli.json {
+                print_json(&result)?;
+            } else {
+                if !apply {
+                    println!("{}", text("Preview only", "Solo vista previa"));
+                }
+                plan.revisions = vec![result];
+                print_plan(&plan);
+            }
+        }
+        Command::Review { date } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_date(date)?;
             let review = client.review().await?;
             if cli.json {
                 print_json(&review)?;

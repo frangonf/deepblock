@@ -1,7 +1,11 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(name = "deepb", about = "Rust CLI scaffold for DeepBlock", version)]
+#[command(
+    name = "deepb",
+    about = "Plan and review your day locally with DeepBlock",
+    version
+)]
 pub struct Cli {
     #[arg(long, global = true, env = "DEEPBLOCK_SERVER_URL")]
     pub server: Option<String>,
@@ -13,6 +17,18 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Open the interactive day planner.
+    Tui {
+        #[arg(long)]
+        date: Option<String>,
+    },
+    /// Preview a JSON batch on stdin. Use --apply to save one revision.
+    Replan {
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        apply: bool,
+    },
     /// Annotate voluntary feedback without revising the schedule.
     Outcome {
         block_id: String,
@@ -41,6 +57,8 @@ pub enum Command {
         date: Option<String>,
     },
     Add {
+        #[arg(long)]
+        date: Option<String>,
         label: String,
         #[arg(long)]
         start: String,
@@ -50,6 +68,8 @@ pub enum Command {
         block_type: String,
     },
     Edit {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
         #[arg(long)]
         label: Option<String>,
@@ -71,19 +91,27 @@ pub enum Command {
         content_path: Option<String>,
     },
     Delete {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
     },
     Move {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
         #[arg(value_parser = ["up", "down"])]
         direction: String,
     },
     Reposition {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
         #[arg(long)]
         start: String,
     },
     Artifact {
+        #[arg(long, global = true)]
+        date: Option<String>,
         #[command(subcommand)]
         command: ArtifactCommand,
     },
@@ -94,6 +122,8 @@ pub enum Command {
         copy_mode: Option<String>,
     },
     Compare {
+        #[arg(long)]
+        date: Option<String>,
         #[arg(long)]
         base: Option<String>,
         #[arg(long)]
@@ -129,7 +159,18 @@ pub enum Command {
     },
     Status,
     Stop,
-    Review,
+    Review {
+        #[arg(long)]
+        date: Option<String>,
+    },
+    /// Preview an earlier schedule. Use --apply to append it as a new revision.
+    RestoreRevision {
+        source: String,
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        apply: bool,
+    },
     Check,
     Open,
 }
@@ -269,7 +310,19 @@ fn spanish_help(help: &str) -> String {
     let mut result = help.to_owned();
     for (english, spanish) in [
         (
-            "Rust CLI scaffold for DeepBlock",
+            "Preview an earlier schedule. Use --apply to append it as a new revision",
+            "Previsualiza un horario anterior. Usa --apply para añadirlo como una nueva revisión",
+        ),
+        (
+            "Open the interactive day planner",
+            "Abre el planificador diario interactivo",
+        ),
+        (
+            "Preview a JSON batch on stdin. Use --apply to save one revision",
+            "Previsualiza un lote JSON de la entrada estándar. Usa --apply para guardar una revisión",
+        ),
+        (
+            "Plan and review your day locally with DeepBlock",
             "Interfaz de línea de comandos de DeepBlock",
         ),
         (
@@ -420,7 +473,7 @@ mod tests {
     #[test]
     fn parses_review_command() {
         let cli = Cli::parse_from(["deepb", "review"]);
-        assert!(matches!(cli.command, Some(Command::Review)));
+        assert!(matches!(cli.command, Some(Command::Review { date: None })));
     }
 
     #[test]
@@ -469,6 +522,7 @@ mod tests {
         match cli.command {
             Some(Command::Artifact {
                 command: ArtifactCommand::Remove { block_id, artifact },
+                ..
             }) => {
                 assert_eq!(block_id, "block-1");
                 assert_eq!(artifact, "https://example.com/pr/1");

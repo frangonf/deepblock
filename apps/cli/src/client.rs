@@ -20,6 +20,7 @@ use serde::de::DeserializeOwned;
 
 pub struct DeepBlockClient {
     base_url: String,
+    date: Option<String>,
     client: Client,
     generation: tokio::sync::OnceCell<String>,
 }
@@ -46,6 +47,11 @@ impl DeepBlockClient {
                     })
             })
             .await?;
+        let request = if let Some(date) = &self.date {
+            request.query(&[("date", date)])
+        } else {
+            request
+        };
         let response = request
             .header("x-deepblock-dataset-generation", generation)
             .header("Accept-Language", text("en", "es"))
@@ -93,9 +99,65 @@ impl DeepBlockClient {
     pub fn new(base_url: String) -> Self {
         Self {
             base_url,
+            date: None,
             client: Client::new(),
             generation: tokio::sync::OnceCell::new(),
         }
+    }
+
+    pub fn for_date(mut self, date: Option<String>) -> Result<Self> {
+        if let Some(value) = &date {
+            deepblock_server::models::validate_date_param(value)?;
+        }
+        self.date = date;
+        Ok(self)
+    }
+
+    pub fn for_schedule(self, date: Option<String>) -> Result<Self> {
+        let client = self.for_date(date)?;
+        if client.date.as_ref().is_some_and(|d| d < &today_string()) {
+            return Err(anyhow!(text(
+                "Past days are read-only",
+                "Los días anteriores son de solo lectura"
+            )));
+        }
+        Ok(client)
+    }
+
+    pub async fn restore_revision(
+        &self,
+        plan: &DayPlan,
+        source: &str,
+        apply: bool,
+    ) -> Result<deepblock_server::models::Revision> {
+        let revision = plan
+            .revisions
+            .iter()
+            .find(|r| r.id == source)
+            .ok_or_else(|| anyhow!(text("Unknown revision", "Revisión desconocida")))?;
+        let payload = serde_json::json!({"source_revision": revision,"base_revision":plan.active_revision(),
+            "mode":if apply{"commit"}else{"preview"}});
+        self.send_json(
+            self.client
+                .post(format!("{}/plan/restore-revision", self.base_url))
+                .query(&[("date", &plan.date)])
+                .json(&payload),
+        )
+        .await
+    }
+
+    pub async fn replan(
+        &self,
+        date: &str,
+        request: &deepblock_server::models::ReplanRequest,
+    ) -> Result<DayPlan> {
+        self.send_json(
+            self.client
+                .post(format!("{}/plan/replan", self.base_url))
+                .query(&[("date", date)])
+                .json(request),
+        )
+        .await
     }
 
     pub async fn health(&self) -> Result<HealthResponse> {
