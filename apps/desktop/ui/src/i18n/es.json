@@ -957,5 +957,26 @@
     "back": "Volver al historial",
     "dirty": "Guarda o descarta tu borrador antes de restaurar una versión.",
     "stale": "El plan cambió. Vuelve al historial y repite la vista previa."
+  },
+  "alternatives": {
+    "title": "Alternativas",
+    "hint": "Guarda borradores con nombre para este día en esta pestaña. Se conservan al recargar y quedan fuera del historial. Pueden perderse al cerrar la pestaña.",
+    "name": "Nombre de la alternativa",
+    "keep": "Guardar copia",
+    "duplicate": "Elige otro nombre.",
+    "choose": "Alternativa que quieres ver",
+    "compare": "Comparar con",
+    "open": "Usar como borrador",
+    "saved": "Volver al plan guardado",
+    "saveFirst": "Guarda una copia del borrador actual antes de cambiar.",
+    "remove": "Eliminar copia",
+    "confirm": "¿Eliminar «{{name}}» de esta pestaña?",
+    "cancel": "Cancelar",
+    "stale": "Esta copia pertenece a un plan anterior. Todavía puedes consultarla.",
+    "invalid": "No se puede recuperar esta copia de forma segura.",
+    "storage": "No se pudo acceder al almacenamiento de esta pestaña. Tu borrador sigue igual.",
+    "working": "Borrador actual",
+    "active": "Plan guardado",
+    "kept": "Borrador actual guardado como «{{name}}»."
   }
 }

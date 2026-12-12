@@ -957,5 +957,26 @@
     "back": "Back to history",
     "dirty": "Save or discard your draft before restoring a version.",
     "stale": "The plan changed. Go back and preview again."
+  },
+  "alternatives": {
+    "title": "Alternatives",
+    "hint": "Keep named drafts for this day in this tab. They survive reloads and stay out of saved history. Closing the tab can remove them.",
+    "name": "Alternative name",
+    "keep": "Keep a copy",
+    "duplicate": "Choose a different name.",
+    "choose": "Alternative to preview",
+    "compare": "Compare with",
+    "open": "Use as draft",
+    "saved": "Return to saved plan",
+    "saveFirst": "Keep a copy of the current draft before switching.",
+    "remove": "Delete copy",
+    "confirm": "Delete “{{name}}” from this tab?",
+    "cancel": "Cancel",
+    "stale": "This copy belongs to an earlier plan. You can still review it.",
+    "invalid": "This copy cannot be replayed safely.",
+    "storage": "Could not access tab storage. Your draft is unchanged.",
+    "working": "Current draft",
+    "active": "Saved plan",
+    "kept": "Current draft kept as “{{name}}”."
   }
 }

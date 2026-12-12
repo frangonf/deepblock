@@ -188,6 +188,12 @@ Add block suggests the next gap that fits the default duration, from the current
 
 Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Drag the slider or use the arrow keys, Home and End to move between snapshots, including the original plan. Previous follows the selection. Choose an earlier baseline to hold it while advancing. The upper and lower strips show scheduled times before and after the change. Select a changed block name to highlight its path. Cancelled blocks stay out of the time strips. View schedule shows the selected plan, including unchanged blocks. The timestamp is when the revision was created. Compare still defaults to the first nonempty version and latest saved plan. Browsing either view is read-only. Timing changes include the amount moved, shortened or extended.
 
+### Try more than one plan
+
+After an edit, open **Alternatives** beside the view controls. Give the draft a name and choose **Keep a copy**. Continue editing or choose **Return to saved plan** to try another approach. Compare a copy against the saved plan, working draft or another copy. Switching requires a copy of the current draft so you can get it back. **Use as draft** reopens the selected operations, reason and grouped undo history. Only the usual **Save revised plan** action commits that draft.
+
+Copies belong to this day and dataset in this tab. They survive a reload, stay outside the database and exports, and can disappear when the tab closes. Delete individual copies with confirmation. After a change to the saved plan, earlier copies remain available for comparison only.
+
 ### Restore an earlier schedule
 
 In **Review changes**, select an earlier saved version and choose **Preview restore**. The preview compares the current saved plan to the proposed new revision. Check the removed blocks as well as time changes. **Back to history** leaves the plan alone. **Save as new revision** appends the previewed schedule once and records its source. Existing versions remain available. Save or discard the current draft first. Past dates stay read-only.
