@@ -14,6 +14,24 @@ From the repository root, start with the smallest check that exercises the chang
 
 The focused unit and browser runs took about 12 seconds and one minute respectively on a warm Linux checkout with a built server. Allow extra time for the first Rust build. Run the broader quality gates before shipping.
 
+### Dense planner benchmark
+
+Run `mise run bench:planner` alone with the usual Playwright ports free. The separate Playwright configuration uses the disposable server and a synthetic day of 96 consecutive 15-minute blocks. It saves 32 revisions through the Rust API, changing one label at a time. The final assertion checks that opening and exploring history left the entire plan unchanged.
+
+The command prints the individual samples and medians in milliseconds and writes `planner-timings.json` under `apps/desktop/ui/test-results/`. Copy it before the next browser run. Compare two commits with the same machine, build profile, browser and background load.
+
+| Metric                      | Measurement                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `earlyWrites`, `lateWrites` | First and last five single-label saves during setup, including the response and JSON decoding |
+| `readPlan`                  | 11 reads of the full saved day over loopback including JSON decoding                          |
+| `calendar`                  | Five navigations to the planner until all 96 active cards are present                         |
+| `history`                   | Three openings of the history strip until 3,072 cards are present, excluding closing time     |
+| `timeline`                  | Seven keyboard round trips between the first and last revision in the inspector               |
+
+Reads and UI measurements discard one warm-up each. Calendar and history also wait two animation frames. These end-to-end measurements include Playwright overhead and use a development server. They help identify regressions locally. They have no machine-specific pass threshold and stay outside normal PR checks.
+
+For a reference run on a busy Linux x64 Ryzen 5 3600 with Chromium 159, Vite and the debug server, median saves grew from 129 ms early to 2,631 ms late. Reading the plan took 680 ms, the active calendar took 1,559 ms, opening history took 6,332 ms and the timeline round trip took 408 ms. Reproduce on an idle machine before setting a performance budget or attributing time to storage or rendering.
+
 ## Planner usability checks
 
 Use a disposable dataset and synthetic names. The [planner guide](features/planner-grid-ux.md) describes the interactions. Run the following scenarios from the UI directory with the local server ports available.
