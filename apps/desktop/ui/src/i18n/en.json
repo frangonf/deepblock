@@ -910,5 +910,9 @@
     "quiet": "Distraction-free planner",
     "open": "{{time}} open",
     "conflict": "Overlap"
+  },
+  "quick": {
+    "example": "Write proposal 9–11",
+    "use": "Use {{start}} for {{duration}} min"
   }
 }

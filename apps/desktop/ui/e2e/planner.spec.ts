@@ -13,6 +13,7 @@ test('planner supports add, artifact, and revise flows', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Add block' }).click();
   await page.getByLabel('Label').fill(blockLabel);
+  await page.getByLabel('Start', {exact:true}).fill('07:00');
   await page.getByLabel('Duration (minutes)').fill('90');
   await page.getByRole('button', { name: 'Apply to draft' }).click();
 

@@ -1,7 +1,9 @@
+import { readRange } from '@/lib/quick-block';
+import { Button } from '@/components/ui/button';
 import { displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useId, useState } from 'react';
-import type { Block, BlockStatus, BlockType } from '@/lib/api';
+import type { ClientConfig, Block, BlockStatus, BlockType } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -65,16 +67,18 @@ export function SelectField({ value, onChange, options, label, labels }: {
   </label>;
 }
 
-export function BlockFields({ form: { values, update }, compact = false }: {
+export function BlockFields({ config, form: { values, update }, compact = false }: {
   form: ReturnType<typeof useBlockForm>;
+  config?: ClientConfig;
   compact?: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
+  const range = readRange(values.label, config);
   const columns = compact ? 'block-fields__row grid min-w-0 gap-3' : 'block-fields__row grid min-w-0 gap-4';
   const status = <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label={t('planner.status')} />;
   const details = <>
-    {compact && status}
+    {status}
     <div className={columns}>
       <label className="grid min-w-0 gap-2 text-sm text-muted">
         <span>{t('planner.focusRating')}</span>
@@ -96,8 +100,13 @@ export function BlockFields({ form: { values, update }, compact = false }: {
   return <>
     <label className="grid min-w-0 gap-2 text-sm text-muted">
       <span>{t('planner.label')}</span>
-      <Input required value={values.label} onChange={(event) => update('label', event.target.value)} />
+      <Input required placeholder={t('quick.example')} value={values.label} onChange={(event) => update('label', event.target.value)} />
     </label>
+    {range && <Button variant="outline" type="button" className="whitespace-normal" onClick={()=>{
+      update('label',range.label);
+      update('start',range.start);
+      update('duration',range.duration);
+    }}>{t('quick.use',{start:range.start,duration:range.duration})}</Button>}
     <div className={columns}>
       <label className="grid min-w-0 gap-2 text-sm text-muted">
         <span>{t('planner.start')}</span>
@@ -111,11 +120,10 @@ export function BlockFields({ form: { values, update }, compact = false }: {
     </div>
     <div className={columns}>
       <SelectField value={values.type} onChange={(value) => update('type', value as BlockType)} options={typeOptions} label={t('planner.type')} />
-      {!compact && status}
     </div>
-    {compact ? <details className="border-t border-line">
+    <details className="border-t border-line">
       <summary className="cursor-pointer py-2 text-sm text-muted">{t('planner.blockDetails')}</summary>
       <div className="grid gap-3 pt-1">{details}</div>
-    </details> : details}
+    </details>
   </>;
 }

@@ -249,10 +249,16 @@ test('narrow history opens on the current column and scrolls left to earlier rev
 test('failed revision saves retain the draft and reason for retry', async ({ page, request }) => {
   const label = `Recover draft ${Date.now()}`;
   const reason = 'Protect the writing session';
-  await page.goto('/planner');
-  const before = await (await request.get(`${api}/plan/today`)).json();
+  const date = '2051-08-08';
+  const seed = await request.post(`${api}/plan/replan?date=${date}`, {
+    data: { operations: [{op:'create',label:'Original commitment',start:'12:00',duration:30}] },
+  });
+  expect(seed.ok()).toBe(true);
+  await page.goto('/planner?date=' + date);
+  const before = await (await request.get(`${api}/plan/${date}`)).json();
   await page.getByRole('button', { name: 'Add block', exact: true }).click();
   await page.getByLabel('Label', { exact: true }).fill(label);
+  await page.getByLabel('Start', {exact:true}).fill('08:00');
   await page.getByRole('button', { name: 'Apply to draft', exact: true }).click();
   const event = page.getByTestId('planner-calendar').getByTestId('calendar-event').filter({ hasText: label });
   await expect(event).toHaveAttribute('data-unsaved', 'true');
@@ -266,13 +272,13 @@ test('failed revision saves retain the draft and reason for retry', async ({ pag
   await expect(page.getByRole('alert').filter({ hasText: 'Your draft is retained' })).toBeVisible();
   await expect(page.getByPlaceholder('What prompted this revision?')).toHaveValue(reason);
   await expect(event).toHaveAttribute('data-unsaved', 'true');
-  const failed = await (await request.get(`${api}/plan/today`)).json();
+  const failed = await (await request.get(`${api}/plan/${date}`)).json();
   expect(failed.revisions).toEqual(before.revisions);
   await page.unroute('**/plan/replan*');
   await page.getByTestId('planner-commit-replan').click();
   await expect(page.getByRole('status').filter({ hasText: 'All changes saved' })).toBeVisible();
   await expect(event).toHaveAttribute('data-unsaved', 'false');
-  const saved = await (await request.get(`${api}/plan/today`)).json();
+  const saved = await (await request.get(`${api}/plan/${date}`)).json();
   expect(saved.revisions).toHaveLength(before.revisions.length + 1);
   expect(saved.revisions.at(-1).reason).toBe(reason);
 });

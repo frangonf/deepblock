@@ -334,6 +334,7 @@ export function plannerBlockAnchor(
 }
 
 function PlannerInlineEditor({
+  config,
   block,
   initial,
   getAnchor,
@@ -343,6 +344,7 @@ function PlannerInlineEditor({
   onCancel,
 }: {
   block: Block | null;
+  config?: ClientConfig;
   initial?: DraftBlockInput;
   getAnchor: () => InlineEditorAnchor | null;
   showHistory: boolean;
@@ -455,7 +457,7 @@ function PlannerInlineEditor({
         }}
       >
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <BlockFields form={form} compact />
+        <BlockFields config={config} form={form} compact />
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div>{block && <Button variant="ghost" type="button" size="sm" onClick={onDelete}>{t('planner.deleteBlock')}</Button>}</div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1106,6 +1108,7 @@ function RevisionCalendarRuntime({
       </div>}
       {editorState && (editingBlock || editingInitial) && isEditable ? (
         <PlannerInlineEditor
+          config={config}
           key={editingBlock?.id ?? 'new-block'}
           block={editingBlock}
           initial={editingInitial}
