@@ -1,4 +1,21 @@
 {
+  "selective": {
+    "choose": "Choose blocks to restore",
+    "hint": "Compare the saved day with the earlier revision. Check only the changes you want, then preview the resulting day.",
+    "before": "Saved now",
+    "after": "Earlier version",
+    "preview": "Preview selection ({{total}})",
+    "restore": "Use earlier version of {{label}}",
+    "add": "Bring back {{label}}",
+    "remove": "Remove {{label}} from this day",
+    "description": "Blocks left unchecked keep their current times. Shared blocks keep their current reports and attachments. A change to the time or type clears the activity audit for that interval.",
+    "compare": "Compare time allocation",
+    "planned_one": "{{count}} block · {{minutes}} scheduled",
+    "planned_other": "{{count}} blocks · {{minutes}} scheduled",
+    "timing": "The upper bar shows the first interval. The lower bar shows the second. Both use a 24-hour scale.",
+    "edit": "Edit selection",
+    "none": "Only protected feedback differs."
+  },
   "multiDay": {
     "title": "Move or repeat a block",
     "hint": "Preview each day before saving. Existing blocks keep their times.",

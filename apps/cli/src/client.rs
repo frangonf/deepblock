@@ -132,6 +132,7 @@ impl DeepBlockClient {
         &self,
         plan: &DayPlan,
         source: &str,
+        blocks: &[String],
         apply: bool,
     ) -> Result<deepblock_server::models::Revision> {
         let revision = plan
@@ -139,8 +140,16 @@ impl DeepBlockClient {
             .iter()
             .find(|r| r.id == source)
             .ok_or_else(|| anyhow!(text("Unknown revision", "Revisión desconocida")))?;
-        let payload = serde_json::json!({"source_revision": revision,"base_revision":plan.active_revision(),
+        let mut payload = serde_json::json!({"source_revision": revision,"base_revision":plan.active_revision(),
             "mode":if apply{"commit"}else{"preview"}});
+        if !blocks.is_empty() {
+            payload["mode"] = serde_json::json!(if apply {
+                "commit_selected"
+            } else {
+                "preview_selected"
+            });
+            payload["block_ids"] = serde_json::json!(blocks);
+        }
         self.send_json(
             self.client
                 .post(format!("{}/plan/restore-revision", self.base_url))

@@ -60,7 +60,12 @@ test('Spanish mobile timeline and restore preview meet automated accessibility c
   await expect(pane).toContainText('Versión A → Versión B');
   await audit(page, 'Timeline');
   await pane.getByRole('slider').press('Home');
-  await pane.getByRole('button', { name: 'Previsualizar restauración' }).press('Enter');
+  await pane.getByRole('button', { name: 'Elegir bloques para restaurar' }).press('Enter');
+  const work = pane.getByRole('checkbox', { name: 'Usar versión anterior de Deep work' });
+  await work.press('Space');
+  await expect(work).toBeChecked();
+  await audit(page, 'Select blocks');
+  await pane.getByRole('button', { name: 'Ver selección (1)' }).press('Enter');
   await expect(pane.getByRole('button', { name: 'Guardar como nueva versión' })).toBeEnabled();
   await audit(page, 'Restore preview');
   await page.keyboard.press('Escape');

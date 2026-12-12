@@ -664,3 +664,19 @@ message!(
     "Repeated from {date}",
     "Repetido desde el {date}"
 );
+
+message!(
+    restore_selection(),
+    "Select distinct blocks in either revision.",
+    "Elige bloques distintos de cualquiera de las versiones."
+);
+message!(
+    restore_overlap(label),
+    "The selected changes overlap at “{label}”. Include the related change or leave its current time.",
+    "Los cambios elegidos se solapan en «{label}». Incluye el cambio relacionado o mantén su hora actual."
+);
+message!(
+    restore_selected(id),
+    "Restored selected changes from revision {id}",
+    "Cambios seleccionados restaurados desde la versión {id}"
+);

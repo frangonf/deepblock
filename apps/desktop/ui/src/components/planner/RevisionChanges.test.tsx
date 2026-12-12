@@ -79,3 +79,14 @@ it('renders each changed annotation once, including a cleared value', () => {
     expect.stringContaining('Reality: not recorded → focus score: 50'),
   ]);
 });
+
+it('labels additions and removals explicitly and protects feedback-only differences', () => {
+  const prior = { ...original, label: 'New work', id: 'later' };
+  const returning = { ...original, label: 'Old work', id: 'earlier' };
+  render(<RevisionChanges before={[prior, original]} after={[returning, { ...original, actual_duration: 0 }]}
+    selection={{ ids: ['earlier'], toggle: () => {}, disabled: false }} timeFormat="24h" />);
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  expect(screen.getByRole('checkbox', { name: 'Remove New work from this day' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Bring back Old work' })).toBeChecked();
+  expect(screen.getByText('Only protected feedback differs.')).toBeVisible();
+});

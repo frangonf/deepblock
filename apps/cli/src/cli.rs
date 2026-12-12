@@ -166,6 +166,9 @@ pub enum Command {
     /// Preview an earlier schedule. Use --apply to append it as a new revision.
     RestoreRevision {
         source: String,
+        /// Limit the restore to this block ID. Repeat to select more blocks.
+        #[arg(long = "block", value_name = "ID")]
+        blocks: Vec<String>,
         #[arg(long)]
         date: Option<String>,
         #[arg(long)]
@@ -344,6 +347,10 @@ fn spanish_help(help: &str) -> String {
         (
             "Print help (see a summary with '-h')",
             "Muestra la ayuda (resumen con '-h')",
+        ),
+        (
+            "Limit the restore to this block ID. Repeat to select more blocks",
+            "Limita la restauración a este ID de bloque. Repite la opción para elegir más bloques",
         ),
         ("Print help", "Muestra la ayuda"),
         ("Print version", "Muestra la versión"),

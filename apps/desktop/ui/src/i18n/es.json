@@ -1,4 +1,21 @@
 {
+  "selective": {
+    "choose": "Elegir bloques para restaurar",
+    "hint": "Compara el día guardado con la versión anterior. Marca solo los cambios que quieras y revisa cómo quedaría el día.",
+    "before": "Guardado ahora",
+    "after": "Versión anterior",
+    "preview": "Ver selección ({{total}})",
+    "restore": "Usar versión anterior de {{label}}",
+    "add": "Recuperar {{label}}",
+    "remove": "Quitar {{label}} de este día",
+    "description": "Los bloques sin marcar conservan sus horas. Los bloques compartidos mantienen los informes y adjuntos actuales. Un cambio de horario o tipo borra la auditoría de actividad del intervalo.",
+    "compare": "Comparar la distribución del tiempo",
+    "planned_one": "{{count}} bloque · {{minutes}} programados",
+    "planned_other": "{{count}} bloques · {{minutes}} programados",
+    "timing": "La barra superior muestra el primer intervalo y la inferior el segundo. Ambas usan una escala de 24 horas.",
+    "edit": "Editar selección",
+    "none": "Solo cambian datos de seguimiento protegidos."
+  },
   "multiDay": {
     "title": "Mover o repetir un bloque",
     "hint": "Revisa cada día antes de guardar. Los bloques existentes mantienen sus horas.",

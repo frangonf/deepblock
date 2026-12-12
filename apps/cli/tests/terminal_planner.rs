@@ -117,6 +117,16 @@ async fn real_cli_previews_a_dated_batch_and_applies_once() {
         next["id"]
     );
     assert_eq!(run(&["review", "--date", DATE])["date"], DATE);
+    let partial = run(&[
+        "restore-revision",
+        source,
+        "--date",
+        DATE,
+        "--block",
+        head["blocks"][0]["id"].as_str().unwrap(),
+    ]);
+    assert_eq!(partial["blocks"][0]["duration"], 30);
+    assert_eq!(partial["blocks"][1], next["blocks"][1]);
     let restored = run(&["restore-revision", source, "--date", DATE]);
     assert_eq!(run(&["list", "--date", DATE]), saved);
     let committed = run(&["restore-revision", source, "--date", DATE, "--apply"]);

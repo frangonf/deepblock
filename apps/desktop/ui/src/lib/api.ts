@@ -422,6 +422,7 @@ export function scheduleBlock(proposal: ScheduleProposal, fingerprint?: string) 
 }
 
 export type RestoreRequest = {
+  block_ids?: string[];
   base_revision: Revision;
   source_revision: Revision;
   mode: 'preview' | 'commit';
@@ -430,7 +431,11 @@ export type RestoreRequest = {
 export async function restoreRevision(payload: RestoreRequest, date: string): Promise<Revision> {
   return apiFetch<Revision>(withDate('/plan/restore-revision', date), {
     method: 'POST',
-    body: JSON.stringify(payload),
+    // Older servers ignore unknown fields. Use an explicit selective mode
+    // so they reject the request before performing a whole-day restore.
+    body: JSON.stringify(payload.block_ids
+      ? { ...payload, mode: payload.mode + '_selected' }
+      : payload),
   });
 }
 

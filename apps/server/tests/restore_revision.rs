@@ -264,3 +264,71 @@ async fn concurrent_restore_and_replan_share_a_single_winner() {
     );
     assert_eq!(state.load_today_plan().unwrap(), current);
 }
+
+#[tokio::test]
+async fn selected_restore_keeps_unselected_blocks_and_rechecks_the_exact_base() {
+    let dir = tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let app = app(state.clone());
+    let mut p = seed(&app, false).await;
+    let before = state.load_today_plan().unwrap();
+    let id = p["source_revision"]["blocks"][0]["id"].clone();
+    for invalid in [json!({"block_ids":null}), json!({"block_id":id})] {
+        let mut malformed = p.clone();
+        malformed
+            .as_object_mut()
+            .unwrap()
+            .extend(invalid.as_object().unwrap().clone());
+        assert_eq!(request(&app, "POST", RESTORE, Some(malformed)).await.0, 422);
+    }
+    p["mode"] = json!("commit_selected");
+    assert_eq!(request(&app, "POST", RESTORE, Some(p.clone())).await.0, 400);
+    for invalid in [json!([]), json!(["absent"]), json!([id, id])] {
+        p["block_ids"] = invalid;
+        assert_eq!(request(&app, "POST", RESTORE, Some(p.clone())).await.0, 400);
+    }
+    p["block_ids"] = json!([id]);
+    p["mode"] = json!("commit");
+    assert_eq!(request(&app, "POST", RESTORE, Some(p.clone())).await.0, 400);
+    p["mode"] = json!("preview_selected");
+    let (status, result) = request(&app, "POST", RESTORE, Some(p.clone())).await;
+    assert_eq!(status, 200, "{result}");
+    assert_eq!(state.load_today_plan().unwrap(), before);
+    assert_eq!(result["blocks"][0]["start"], "09:00");
+    assert_eq!(result["blocks"][1], p["base_revision"]["blocks"][1]);
+    assert_eq!(result["blocks"].as_array().unwrap().len(), 2);
+    p["mode"] = json!("commit_selected");
+    let (status, saved) = request(&app, "POST", RESTORE, Some(p.clone())).await;
+    assert_eq!(status, 200);
+    assert_eq!(saved["blocks"], result["blocks"]);
+    assert_eq!(saved["reason"], "Restored selected changes from revision A");
+    assert_eq!(request(&app, "POST", RESTORE, Some(p)).await.0, 409);
+    assert_eq!(state.load_today_plan().unwrap().revisions.len(), 3);
+    assert_eq!(request(&app, "POST", "/plan/undo", None).await.0, 200);
+    assert_eq!(state.load_today_plan().unwrap(), before);
+}
+
+#[tokio::test]
+async fn partial_restore_cannot_displace_unselected_work_or_remove_a_protected_block() {
+    let dir = tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let app = app(state.clone());
+    let mut p = seed(&app, false).await;
+    p["mode"] = json!("commit_selected");
+    let mut plan = state.load_today_plan().unwrap();
+    let active = plan.active_revision_mut().unwrap();
+    active.blocks[1].start = "09:15".into();
+    p["block_ids"] = json!([active.blocks[0].id]);
+    p["base_revision"] = json!(active);
+    state.save_plan(&plan).unwrap();
+    assert_eq!(request(&app, "POST", RESTORE, Some(p.clone())).await.0, 409);
+    let active = plan.active_revision_mut().unwrap();
+    p["block_ids"] = json!([active.blocks[1].id]);
+    active.blocks[1]
+        .metadata
+        .insert("fixed_time".into(), json!(true));
+    p["base_revision"] = json!(active);
+    state.save_plan(&plan).unwrap();
+    assert_eq!(request(&app, "POST", RESTORE, Some(p)).await.0, 409);
+    assert_eq!(state.load_today_plan().unwrap(), plan);
+}

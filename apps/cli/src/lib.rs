@@ -486,6 +486,7 @@ async fn execute(cli: Cli) -> Result<()> {
         }
         Command::RestoreRevision {
             source,
+            blocks,
             date,
             apply,
         } => {
@@ -493,7 +494,9 @@ async fn execute(cli: Cli) -> Result<()> {
             deepblock_server::models::validate_date_param(&date)?;
             let client = DeepBlockClient::new(client_base_url().await?);
             let mut plan = client.get_plan(Some(&date)).await?;
-            let result = client.restore_revision(&plan, &source, apply).await?;
+            let result = client
+                .restore_revision(&plan, &source, &blocks, apply)
+                .await?;
             if cli.json {
                 print_json(&result)?;
             } else {
