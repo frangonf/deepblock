@@ -45,7 +45,7 @@ it('allows a future draft and saves to the selected date', async () => {
   const add = await screen.findByRole('button', { name: 'Add block' }); await waitFor(() => expect(add).toBeEnabled()); fireEvent.click(add);
   fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Future work' } }); fireEvent.click(screen.getByRole('button', { name: 'Apply to draft' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument()); fireEvent.click(screen.getByRole('button', { name: 'Save revised plan' }));
-  await waitFor(() => expect(api.replanBatch).toHaveBeenCalledWith(expect.objectContaining({ operations: expect.arrayContaining([expect.objectContaining({ label: 'Future work' })]) }), '2099-01-02'));
+  await waitFor(() => expect(api.replanBatch).toHaveBeenCalledWith(expect.objectContaining({ operations: expect.arrayContaining([expect.objectContaining({ label: 'Future work' })]) }), '2099-01-02', true));
 });
 it('labels past plans read-only', async () => { page(<PlannerPage />, '/?date=2000-01-02'); expect(await screen.findByText(/Past plans are read-only/)).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Add block' })).toBeDisabled(); });
 it('shows unassessed metrics without evidence', async () => { vi.mocked(api.getPlanReview).mockResolvedValue({ date: plan.date, revision_id: 'A', summary: { reviewed_blocks: 4, observed_blocks: 0, total_reports: 0, high: 0, medium: 0, low: 0 }, reports: [] }); page(<ReviewPage />); expect(await screen.findAllByText('Not assessed')).toHaveLength(3); });

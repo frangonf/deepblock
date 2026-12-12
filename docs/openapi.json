@@ -1151,6 +1151,16 @@
             }
           },
           {
+            "description": "Return only the active revision. Older revisions remain available on a full read.",
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "x-deepblock-dataset-generation",
             "required": true,
@@ -1381,6 +1391,16 @@
             "schema": {
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Return only the active revision. Older revisions remain available on a full read.",
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],

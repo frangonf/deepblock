@@ -17,16 +17,29 @@ struct Header<'a> {
 }
 
 pub(super) fn header(day: &DayPlan) -> AppResult<String> {
+    counted_header(day, day.revisions.len())
+}
+
+pub(super) fn counted_header(day: &DayPlan, revision_count: usize) -> AppResult<String> {
     Ok(serde_json::to_string(&Header {
         schema_version: day.schema_version,
         date: day.date.as_str().into(),
-        revision_count: day.revisions.len(),
+        revision_count,
         note_path: day.note_path.clone(),
         change_log: day.change_log.as_slice().into(),
     })?)
 }
 
 pub(super) fn link(tx: &Transaction<'_>, plan: &DayPlan, snapshot: i64) -> AppResult<()> {
+    link_from(tx, plan, snapshot, 0)
+}
+
+pub(super) fn link_from(
+    tx: &Transaction<'_>,
+    plan: &DayPlan,
+    snapshot: i64,
+    offset: usize,
+) -> AppResult<()> {
     let date = &plan.date;
     let mut store = tx.prepare_cached(
         "INSERT INTO revision_content(date,digest,document)
@@ -39,11 +52,11 @@ pub(super) fn link(tx: &Transaction<'_>, plan: &DayPlan, snapshot: i64) -> AppRe
         let text = serde_json::to_string(rev)?;
         let key: [u8; 32] = Sha256::digest(text.as_bytes()).into();
         store.execute(params![date, key, text])?;
-        link.execute(params![date, snapshot, pos as i64, key])?;
+        link.execute(params![date, snapshot, (offset + pos) as i64, key])?;
     }
     tx.execute(
         "DELETE FROM revision_links WHERE date=?1 AND snapshot=?2 AND position>=?3",
-        params![date, snapshot, plan.revisions.len() as i64],
+        params![date, snapshot, (offset + plan.revisions.len()) as i64],
     )?;
     Ok(())
 }
@@ -58,28 +71,46 @@ pub(super) fn collect(tx: &Transaction<'_>, date: &str) -> AppResult<()> {
 }
 
 pub(super) fn read(db: &Connection, document: &str, snapshot: i64) -> AppResult<DayPlan> {
+    read_view(db, document, snapshot, false).map(|(day, _)| day)
+}
+
+// Offset counts the immutable prefix omitted from a compact view.
+pub(super) fn read_view(
+    db: &Connection,
+    document: &str,
+    snapshot: i64,
+    active: bool,
+) -> AppResult<(DayPlan, usize)> {
     let header: Header<'_> = serde_json::from_str(document)?;
+    let offset = if active {
+        header.revision_count.saturating_sub(1)
+    } else {
+        0
+    };
     let mut query = db.prepare_cached(
         "SELECT l.position,c.document FROM revision_links l
         JOIN revision_content c USING(date,digest)
-        WHERE l.date=?1 AND l.snapshot=?2 ORDER BY l.position",
+        WHERE l.date=?1 AND l.snapshot=?2 AND l.position>=?3 ORDER BY l.position",
     )?;
-    let mut rows = query.query(params![header.date.as_ref(), snapshot])?;
+    let mut rows = query.query(params![header.date.as_ref(), snapshot, offset as i64])?;
     let mut revisions = Vec::new();
     while let Some(row) = rows.next()? {
-        if row.get::<_, i64>(0)? != revisions.len() as i64 {
+        if row.get::<_, i64>(0)? != (offset + revisions.len()) as i64 {
             return Err(AppError::BadRequest(messages::database_integrity()));
         }
         revisions.push(serde_json::from_str(&row.get::<_, String>(1)?)?);
     }
-    if revisions.is_empty() || header.revision_count != revisions.len() {
+    if revisions.is_empty() || header.revision_count != offset + revisions.len() {
         return Err(AppError::BadRequest(messages::database_integrity()));
     }
-    Ok(DayPlan {
-        schema_version: header.schema_version,
-        date: header.date.into_owned(),
-        revisions,
-        note_path: header.note_path,
-        change_log: header.change_log.into_owned(),
-    })
+    Ok((
+        DayPlan {
+            schema_version: header.schema_version,
+            date: header.date.into_owned(),
+            revisions,
+            note_path: header.note_path,
+            change_log: header.change_log.into_owned(),
+        },
+        offset,
+    ))
 }

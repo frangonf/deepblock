@@ -20,8 +20,11 @@ test('offline signals never queue local revisions or Markdown saves for reconnec
   await page.keyboard.press('Alt+ArrowDown');
   const saved = page.waitForResponse(r => r.url().includes('/plan/replan') && r.ok());
   await page.keyboard.press('Control+s');
-  const plan = await (await saved).json();
+  const ack = await (await saved).json();
+  expect(ack.revisions).toHaveLength(1);
+  const plan = await (await request.get(base + '/plan/' + date)).json();
   expect(plan.revisions).toHaveLength(2);
+  expect(plan.revisions[1]).toEqual(ack.revisions[0]);
   expect(plan.revisions[1].blocks[0].start).toBe('09:15');
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.goto('/notes?date=' + date);

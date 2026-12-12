@@ -309,6 +309,31 @@ impl PlanningStore {
             .transpose()
     }
 
+    pub(crate) fn load_active(&self, date: &str) -> AppResult<(DayPlan, usize)> {
+        validate_date_param(date)?;
+        let db = self.lock()?;
+        let document: Option<String> = db
+            .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        let Some(document) = document else {
+            return Ok((DayPlan::bootstrap(date), 0));
+        };
+        let (plan, offset) = revisions::read_view(&db, &document, 0, true)?;
+        validate_plan(date, &plan)?;
+        Ok((plan, offset))
+    }
+
+    pub(crate) fn append_head(&self, plan: DayPlan, position: usize) -> AppResult<DayPlan> {
+        validate_date_param(&plan.date)?;
+        validate_plan(&plan.date, &plan)?;
+        self.transact_plan(|tx| {
+            snapshots::append_head(tx, &plan, position)?;
+            Ok(plan)
+        })
+    }
+
     pub fn generation(&self) -> AppResult<String> {
         Ok(self.lock()?.query_row(
             "SELECT generation FROM dataset WHERE singleton=1",

@@ -42,13 +42,21 @@ pub fn append_revision(
     reason: Option<String>,
     copy_mode: RevisionCopyMode,
 ) -> AppResult<()> {
+    append_revision_at(plan, plan.revisions.len(), reason, copy_mode)
+}
+
+pub(crate) fn append_revision_at(
+    plan: &mut DayPlan,
+    count: usize,
+    reason: Option<String>,
+    copy_mode: RevisionCopyMode,
+) -> AppResult<()> {
     let active_revision = plan
         .active_revision()
-        .cloned()
         .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
 
     plan.revisions.push(Revision {
-        id: next_revision_id(plan.revisions.len()),
+        id: next_revision_id(count),
         created_at: now_timestamp(),
         reason,
         blocks: copy_blocks_for_mode(&active_revision.blocks, copy_mode),
