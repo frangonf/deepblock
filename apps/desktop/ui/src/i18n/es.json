@@ -738,5 +738,20 @@
     "rulesHint": "Elige un proyecto para cada aplicación y espacio de trabajo observados en la fecha seleccionada. Las reglas se aplican a las observaciones coincidentes de todo el conjunto de datos y se conservan hasta que las borres. Sin espacio de trabajo, la regla solo afecta a muestras sin ese dato.",
     "workspace": "Espacio {{number}}",
     "appOnly": "Solo aplicación"
+  },
+  "evidence": {
+    "title": "Proyectos e intenciones",
+    "unavailable": "La comparación local de proyectos no está disponible.",
+    "basis": "Reglas actuales de aplicaciones comparadas con el plan vigente en cada muestra. Las ventanas activas no demuestran atención ni finalización. Solo se muestra el tiempo entre muestras.",
+    "same": "Mismo proyecto",
+    "different": "Otro proyecto",
+    "unresolved": "Intervalos sin datos o contexto insuficiente",
+    "detail": "Examinar fuentes y versiones",
+    "comparison": "Previsto {{intended}} · {{app}} asociado a {{observed}}",
+    "source": "Muestras {{first}}–{{last}} · Intención {{version}}",
+    "shift": "¿Otro proyecto requería tu atención o conviene cambiar alguna regla?",
+    "support": "¿Qué te ayudó a reservar tiempo para el proyecto?",
+    "limits": "Falta contexto para comparar los proyectos.",
+    "correct": "Revisar reglas de proyectos"
   }
 }

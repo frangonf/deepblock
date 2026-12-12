@@ -1,5 +1,7 @@
 import { suggestionText } from '@/i18n';
 import { useTranslation } from 'react-i18next';
+import { EvidenceReflection } from '@/components/review/EvidenceReflection';
+import { isTauriRuntime } from '@/lib/runtime';
 import { IntentHistory } from '@/components/review/IntentHistory';
 import { ReviewOutcomes } from '@/components/review/ReviewOutcomes';
 import { MultiDayReview } from '@/components/review/MultiDayReview';
@@ -115,6 +117,7 @@ export function ReviewPage() {
         </CardContent>
       </Card>
 
+      {isTauriRuntime() && <EvidenceReflection date={date} />}
       <IntentHistory key={`intent-${date}`} date={date} />
       <ReviewOutcomes key={date} date={date} />
       <MultiDayReview key={`range-${date}`} date={date} />
