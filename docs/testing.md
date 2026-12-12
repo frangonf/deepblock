@@ -20,17 +20,17 @@ Run `mise run bench:planner` alone with the usual Playwright ports free. The sep
 
 The command prints the individual samples and medians in milliseconds and writes `planner-timings.json` under `apps/desktop/ui/test-results/`. Copy it before the next browser run. Compare two commits with the same machine, build profile, browser and background load.
 
-| Metric                      | Measurement                                                                                   |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `earlyWrites`, `lateWrites` | First and last five single-label saves during setup, including the response and JSON decoding |
-| `readPlan`                  | 11 reads of the full saved day over loopback including JSON decoding                          |
-| `calendar`                  | Five navigations to the planner until all 96 active cards are present                         |
-| `history`                   | Three openings of the history strip until 3,072 cards are present, excluding closing time     |
-| `timeline`                  | Seven keyboard round trips between the first and last revision in the inspector               |
+| Metric                      | Measurement                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `earlyWrites`, `lateWrites` | First and last five single-label saves during setup, including the response and JSON decoding              |
+| `readPlan`                  | 11 reads of the full saved day over loopback including JSON decoding                                       |
+| `calendar`                  | Five navigations to the planner until all 96 active cards are present                                      |
+| `history`                   | Three openings until all 32 headings and 96 cards in each visible column are ready, excluding closing time |
+| `timeline`                  | Seven keyboard round trips between the first and last revision in the inspector                            |
 
 Reads and UI measurements discard one warm-up each. Calendar and history also wait two animation frames. These end-to-end measurements include Playwright overhead and use a development server. They help identify regressions locally. They have no machine-specific pass threshold and stay outside normal PR checks.
 
-For a reference run on a busy Linux x64 Ryzen 5 3600 with Chromium 159, Vite and the debug server, median saves grew from 129 ms early to 2,631 ms late. Reading the plan took 680 ms, the active calendar took 1,559 ms, opening history took 6,332 ms and the timeline round trip took 408 ms. Reproduce on an idle machine before setting a performance budget or attributing time to storage or rendering.
+The report also records `mountedColumns`. The original history benchmark waited for all 3,072 cards, including offscreen cards. Use the same visible-column measurement on both commits when comparing versions. On a shared Linux x64 Ryzen 5 3600 with Chromium 159, Vite and the debug server, windowing reduced the initial mounted calendars from 32 to 5 and median opening time from 6,418 ms to 987 ms. Run on an idle machine before setting a performance budget.
 
 ## Planner usability checks
 
