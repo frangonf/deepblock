@@ -107,8 +107,13 @@ clears the unsaved state without creating an unnecessary revision.
 
 ## Capture and completion loop
 
-Open **Schedule today** on a non-completed backlog item to open a prefilled
-planner block dialog. Applying it stages the block in the selected plan draft;
+Choose today or a future date in Backlog to schedule an open task. The draft
+uses the task ID as a reference and its label as the initial block name. Backlog
+shows saved, non-cancelled blocks for the selected date. Follow the link to
+the block in List and back to the task. After marking a block done and saving,
+choose **Complete linked task** for a pending task or **Complete task** for
+one already in progress. Task completion remains explicit. Deleting a task
+leaves the block and its historical reference intact. Applying it stages the block in the selected plan draft;
 no plan revision is written until the user selects **Save revised plan**. The
 planner list can mark an active block done or reopen it with one action; both
 changes use the same explicit draft and revision save flow. A done status by

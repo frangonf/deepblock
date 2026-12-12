@@ -427,6 +427,7 @@ export type ReplanBatchOperation =
   | {
       op: 'create';
       block_id?: string;
+      metadata?: Block['metadata'];
       label: string;
       start: string;
       duration: number;

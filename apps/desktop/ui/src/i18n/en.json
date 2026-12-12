@@ -399,7 +399,12 @@
     "scheduleToday": "Schedule today",
     "startTask": "Start task",
     "completeTask": "Complete task",
-    "noTasksHereYet": "No tasks here yet."
+    "noTasksHereYet": "No tasks here yet.",
+    "taskUnavailable": "The linked task is unavailable.",
+    "sourceTask": "Open backlog task",
+    "scheduled": "Scheduled at {{time}} · {{label}}",
+    "scheduleDay": "Schedule for this day",
+    "completeLinked": "Complete linked task"
   },
   "compare": {
     "nothingToCompareYet": "Nothing to compare yet",
@@ -430,7 +435,7 @@
     "recordWhatHappened": "Record what happened",
     "recordHint": "Edit a block to record a focus rating or attach output. Reality runs today’s local ActivityWatch audit; Review shows findings and how much evidence is available. Activity and category data describe time at the computer; they do not measure attention or task duration.",
     "captureAndReflect": "Capture and reflect",
-    "captureHint": "Backlog holds unscheduled tasks. Schedule today opens a prefilled block. Notes saves Markdown for the selected day.",
+    "captureHint": "Choose a date in Backlog to schedule a task. Open a saved block from its task or go back to the task from List. Notes saves Markdown for the selected day.",
     "gettingStarted": "Getting started",
     "description": "A daily plan you can revise as the day changes.",
     "openPlanner": "Open planner",

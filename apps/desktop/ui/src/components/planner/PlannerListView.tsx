@@ -1,5 +1,6 @@
 import { revisionReason, displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import {
   Check,
@@ -29,12 +30,18 @@ import {
   startTimeForDrop,
 } from "@/components/planner/shared";
 
+function revealLink(element: HTMLDivElement | null) {
+  element?.scrollIntoView({ block: 'center' });
+}
+
 type DragState = {
   blockId: string;
   revisionId: string;
 } | null;
 
 export function PlannerListView({
+  date,
+  linkedBlock,
   revisions,
   activeRevisionId,
   canEdit,
@@ -47,6 +54,8 @@ export function PlannerListView({
   onMoveBlock,
   onRepositionBlock,
 }: {
+  date: string;
+  linkedBlock: string | null;
   revisions: Revision[];
   activeRevisionId: string | null;
   canEdit: boolean;
@@ -168,12 +177,14 @@ export function PlannerListView({
                       }}
                     />
                     <div
-                      className={`border-t border-line py-3 transition ${
+                      className={`border-t border-line py-3 transition data-[linked=true]:bg-accent/10 ${
                         isDragging
                           ? "border-dashed border-accent/70 bg-accent/10 opacity-60"
                           : ""
                       }`}
                       data-testid="planner-block"
+                      ref={isActiveRevision && block.id === linkedBlock ? revealLink : undefined}
+                      data-linked={isActiveRevision && block.id === linkedBlock}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-2">
@@ -194,6 +205,11 @@ export function PlannerListView({
                               ? t('planner.focusRatingSummary', { rating: block.focus_rating })
                               : ""}
                           </div>
+                          {typeof block.metadata.backlog_task_id === 'string' && (
+                            <Link className="text-sm text-accent underline" to={`/backlog?date=${date}&task=${encodeURIComponent(block.metadata.backlog_task_id)}`}>
+                              {t('backlog.sourceTask')}
+                            </Link>
+                          )}
                           {block.next_action ? (
                             <p className="text-sm text-muted">
                               {t('planner.next')} {block.next_action}
