@@ -106,6 +106,9 @@ async fn execute(cli: Cli) -> Result<()> {
             use deepblock_server::{config::DeepBlockPaths, storage};
             let paths = DeepBlockPaths::resolve()?;
             tokio::task::spawn_blocking(move || match command {
+                StorageCommand::ExportText { destination } => {
+                    storage::export_text_offline(&paths, &destination)
+                }
                 StorageCommand::Export { destination } => {
                     storage::export_offline(&paths, &destination)
                 }

@@ -10,7 +10,10 @@ features available through the backend.
 A bundle contains `manifest.json`, `planning.json`, managed daily Markdown files
 under `notes/YYYY-MM-DD.md`, and existing TOML under
 `configuration/config.toml`. The manifest lists entry sizes and SHA-256 hashes.
-Archive schema version 1 is separate from portable planning format version 1
+New ZIPs use archive version 2. Daily plans and undo history are in
+`plans/YYYY-MM-DD.json`. Ordered intent pages are in `intents/00000000.json`
+and subsequent files. The header and resources stay in `planning.json`.
+Version 1 ZIPs still import. The archive version is separate from portable planning format version 1
 and planning database schema version 4.
 
 Planning JSON preserves all days, revisions, change logs, feedback, arbitrary
@@ -40,7 +43,7 @@ archives only to a loopback backend, without using proxies or following redirect
 ZIP validation rejects unexpected or missing entries, duplicates, unsafe paths,
 symlinks, unsupported versions,
 checksum mismatches and excessive expansion. Staging never extracts arbitrary
-archive paths. Structured JSON is limited to 64 MiB; uploaded and expanded ZIP
+archive paths. Each structured JSON entry is limited to 64 MiB, uploaded and expanded ZIP
 contents are limited to 1 GiB. Export fails rather than silently truncating data.
 
 Confirmation replaces the complete planning dataset and managed daily notes.

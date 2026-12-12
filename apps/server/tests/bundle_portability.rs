@@ -80,7 +80,7 @@ fn bundle_and_actual_legacy_json_files_restore_all_logical_data() {
     assert!(zip.by_name("notes/2026-01-07.md").is_ok());
     let mut planning = String::new();
     use std::io::Read;
-    zip.by_name("planning.json")
+    zip.by_name("plans/2026-01-05.json")
         .unwrap()
         .read_to_string(&mut planning)
         .unwrap();
@@ -374,7 +374,7 @@ fn checksum_future_version_missing_entry_and_symlink_are_rejected() {
     use std::io::Write;
     for (version, name, symlink, declared_size) in [
         (1, "planning.json", false, 2),
-        (2, "planning.json", false, 2),
+        (3, "planning.json", false, 2),
         (1, "notes/2026-01-05.md", true, 2),
         (1, "planning.json", false, bundle::MAX_JSON + 1),
     ] {
@@ -400,4 +400,72 @@ fn checksum_future_version_missing_entry_and_symlink_are_rejected() {
         zip.finish().unwrap();
         assert!(bundle::read(&path).is_err());
     }
+}
+
+#[test]
+fn text_directory_preserves_history_and_rejects_tampering() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    seed(&state);
+    let mut portable = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    for _ in 0..130 {
+        let mut intent = portable.intents[0].clone();
+        intent.version = uuid::Uuid::new_v4().to_string();
+        portable.intents.push(intent);
+    }
+    let root = dir.path().join("text");
+    bundle::write_directory(&root, &portable).unwrap();
+    assert!(root.join("intents/00000001.json").exists());
+    assert_eq!(bundle::read_directory(&root).unwrap(), portable);
+    assert!(bundle::write_directory(&root, &portable).is_err());
+    let unexpected = root.join("extra.txt");
+    std::fs::write(&unexpected, b"extra").unwrap();
+    assert!(bundle::read_directory(&root).is_err());
+    std::fs::remove_file(unexpected).unwrap();
+    let day = root.join("plans/2026-01-05.json");
+    std::fs::write(&day, b"{}").unwrap();
+    assert!(bundle::read_directory(&root).is_err());
+    #[cfg(unix)]
+    {
+        let real = dir.path().join("copy");
+        std::fs::write(
+            &real,
+            serde_json::to_vec_pretty(&portable.days["2026-01-05"]).unwrap(),
+        )
+        .unwrap();
+        std::fs::remove_file(&day).unwrap();
+        std::os::unix::fs::symlink(real, day).unwrap();
+        assert!(bundle::read_directory(&root).is_err());
+    }
+}
+
+#[test]
+fn reads_a_version_one_zip_with_inline_history() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    seed(&state);
+    let mut portable = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    portable.configuration = None;
+    portable.notes.clear();
+    let dest = dir.path().join("old.zip");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&dest).unwrap());
+    let bytes = serde_json::to_vec(&portable).unwrap();
+    let manifest = json!({"bundle_version":1,"files":{"planning.json":{"size":bytes.len(),"sha256":bundle::digest(&bytes)}}});
+    zip.start_file("planning.json", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(&bytes).unwrap();
+    zip.start_file("manifest.json", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(manifest.to_string().as_bytes()).unwrap();
+    zip.finish().unwrap();
+    assert_eq!(bundle::read(&dest).unwrap(), portable);
 }

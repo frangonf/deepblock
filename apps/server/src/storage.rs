@@ -772,8 +772,18 @@ pub fn export_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<(
     {
         crate::bundle::write(destination, &store.export(paths)?)
     } else {
-        persist::write_json_pretty(destination, &store.export(paths)?)
+        let text = serde_json::to_string_pretty(&store.export(paths)?)?;
+        if text.len() as u64 > crate::bundle::MAX_JSON {
+            return Err(AppError::BadRequest(crate::messages::legacy_size()));
+        }
+        persist::write_text_file(destination, &text)
     }
+}
+
+pub fn export_text_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
+    let _owner = offline_lock(paths)?;
+    let data = PlanningStore::open(paths)?.export(paths)?;
+    crate::bundle::write_directory(destination, &data)
 }
 
 pub fn backup_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
@@ -797,7 +807,12 @@ pub fn backup_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<(
 }
 
 pub fn import_new(source: &Path, destination: &Path) -> AppResult<()> {
-    restore_new(destination, crate::bundle::read(source)?)
+    let portable = if source.is_dir() {
+        crate::bundle::read_directory(source)?
+    } else {
+        crate::bundle::read(source)?
+    };
+    restore_new(destination, portable)
 }
 
 pub fn restore_backup(source: &Path, destination: &Path) -> AppResult<()> {
@@ -848,7 +863,7 @@ where
 
 /// Only called on private staging trees. Make note/config/manifest files durable
 /// before publishing the root beside the already-synchronized database.
-fn sync_staged_tree(root: &Path) -> AppResult<()> {
+pub(crate) fn sync_staged_tree(root: &Path) -> AppResult<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         if entry.file_type()?.is_dir() {

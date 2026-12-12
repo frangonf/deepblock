@@ -136,6 +136,10 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum StorageCommand {
+    /// Write a portable folder of plain JSON, Markdown and TOML.
+    ExportText {
+        destination: std::path::PathBuf,
+    },
     Export {
         destination: std::path::PathBuf,
     },
