@@ -64,6 +64,7 @@ test('Spanish mobile timeline and restore preview meet automated accessibility c
   const work = pane.getByRole('checkbox', { name: 'Usar versión anterior de Deep work' });
   await work.press('Space');
   await expect(work).toBeChecked();
+  await expect(pane).toContainText('El plan actual está arriba y la versión anterior abajo.');
   await audit(page, 'Select blocks');
   await pane.getByRole('button', { name: 'Ver selección (1)' }).press('Enter');
   await expect(pane.getByRole('button', { name: 'Guardar como nueva versión' })).toBeEnabled();

@@ -1,5 +1,6 @@
 {
   "selective": {
+    "flow": "El plan actual está arriba y la versión anterior abajo. Selecciona un nombre para seguir el bloque.",
     "choose": "Elegir bloques para restaurar",
     "hint": "Compara el día guardado con la versión anterior. Marca solo los cambios que quieras y revisa cómo quedaría el día.",
     "before": "Guardado ahora",

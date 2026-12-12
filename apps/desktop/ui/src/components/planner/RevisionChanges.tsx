@@ -109,7 +109,7 @@ export function RevisionChanges({
       ) : (
         <>
           <RevisionFlow before={before} after={after} timeFormat={timeFormat} focus={focus} />
-          <p className="mb-2 text-xs text-muted">{t('inspect.flow')}</p>
+          <p className="mb-2 text-xs text-muted">{selection ? t('selective.flow') : t('inspect.flow')}</p>
         </>
       )}
       <ol className="grid grid-cols-1 gap-2">
@@ -118,7 +118,7 @@ export function RevisionChanges({
             className="min-w-0 break-words rounded border border-line p-3 text-sm data-[selected=true]:border-accent data-[selected=true]:bg-raised">
             {selection && (restorable(from, to) ? (
               <label className="mb-2 flex min-h-9 cursor-pointer items-center gap-2 font-medium">
-                <input type="checkbox" checked={selection.ids.includes(block.id)} disabled={selection.disabled}
+                <input className="scroll-mb-28" type="checkbox" checked={selection.ids.includes(block.id)} disabled={selection.disabled}
                   onChange={() => selection.toggle(block.id)} />
                 {!to ? t('selective.remove', { label: block.label }) :
                   !from ? t('selective.add', { label: block.label }) : t('selective.restore', { label: block.label })}

@@ -1,5 +1,6 @@
 {
   "selective": {
+    "flow": "Current plan above, earlier revision below. Select a block name to trace it.",
     "choose": "Choose blocks to restore",
     "hint": "Compare the saved day with the earlier revision. Check only the changes you want, then preview the resulting day.",
     "before": "Saved now",

@@ -85,6 +85,7 @@ it('labels additions and removals explicitly and protects feedback-only differen
   const returning = { ...original, label: 'Old work', id: 'earlier' };
   render(<RevisionChanges before={[prior, original]} after={[returning, { ...original, actual_duration: 0 }]}
     selection={{ ids: ['earlier'], toggle: () => {}, disabled: false }} timeFormat="24h" />);
+  expect(screen.getByText(/^Current plan above, earlier revision below/)).toBeVisible();
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   expect(screen.getByRole('checkbox', { name: 'Remove New work from this day' })).not.toBeChecked();
   expect(screen.getByRole('checkbox', { name: 'Bring back Old work' })).toBeChecked();
