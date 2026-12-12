@@ -6,6 +6,13 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import * as api from '@/lib/api';
 import { ReviewPage } from './ReviewPage';
 
+// Keep browser discovery from issuing a background health probe during the PATCH assertion.
+vi.mock('@/lib/runtime', () => ({
+  isTauriRuntime: () => false,
+  resolveBrowserApiBaseUrl: async () => '/api',
+  invokeTauriCommand: vi.fn(),
+}));
+
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof api>();
   return {
