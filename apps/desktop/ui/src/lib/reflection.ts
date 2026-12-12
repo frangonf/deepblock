@@ -52,3 +52,32 @@ export function assess(rows: Sample[], history: IntentSnapshot[], catalog: Proje
   }
   return { totals, episodes };
 }
+
+type Episode = ReturnType<typeof assess>['episodes'][number];
+export type Interpretation = 'project' | 'research' | 'unrelated' | 'unsure';
+
+// A surface change may separate two pieces of the same activity. Preserve the
+// gap and all underlying evidence, even where we group the pieces for display.
+export function groupSessions(episodes: Episode[]) {
+  const groups: { first: Episode; last: Episode; evidence: Episode[]; measured: number; gap:number }[] = [];
+  let switches = 0;
+  for (const piece of episodes) {
+    const previous = groups.at(-1);
+    const measured = piece.last.at - piece.first.at;
+    const gap = previous && piece.first.at - previous.last.last.at;
+    if (previous && gap !== undefined && gap >= 0 && gap <= 20000 &&
+        previous.last.last.session === piece.first.session && previous.last.last.sequence + 1 === piece.first.sequence &&
+        previous.last.version === piece.version && previous.last.block === piece.block) {
+      if (previous.last.project.id === piece.project.id) {
+        previous.last = piece;
+        previous.measured += measured;
+        previous.gap += gap;
+        previous.evidence.push(piece);
+        continue;
+      }
+      switches++;
+    }
+    groups.push({ first:piece, last:piece, evidence:[piece], measured, gap:0 });
+  }
+  return { groups, switches };
+}

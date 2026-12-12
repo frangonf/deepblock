@@ -821,5 +821,16 @@
     "follow": "Follow up",
     "project": "Find notes for {{name}}",
     "block": "Note on {{label}}"
+  },
+  "sessions": {
+    "summary": "{{groups}} observed sessions · {{switches}} project changes inside commitments",
+    "hint": "Groupings only join adjacent evidence for the same project and intention. Your interpretation stays in this view. Gaps remain unmeasured.",
+    "timing": "{{observed}} s observed · {{gap}} s between sources",
+    "interpret": "Interpret {{name}}",
+    "project": "Project work",
+    "research": "Supporting research",
+    "unrelated": "Other activity",
+    "unsure": "Unclassified",
+    "total": "You identified {{time}} s as supporting research."
   }
 }

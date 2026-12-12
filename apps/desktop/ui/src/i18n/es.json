@@ -821,5 +821,16 @@
     "follow": "Seguimiento",
     "project": "Buscar notas de {{name}}",
     "block": "Anotar sobre {{label}}"
+  },
+  "sessions": {
+    "summary": "{{groups}} sesiones observadas · {{switches}} cambios de proyecto dentro de compromisos",
+    "hint": "Solo se agrupan datos consecutivos del mismo proyecto e intención. Tu interpretación se mantiene en esta vista. Los huecos quedan sin medir.",
+    "timing": "{{observed}} s observados · {{gap}} s entre fuentes",
+    "interpret": "Interpretar {{name}}",
+    "project": "Trabajo del proyecto",
+    "research": "Investigación de apoyo",
+    "unrelated": "Otra actividad",
+    "unsure": "Sin clasificar",
+    "total": "Has identificado {{time}} s como investigación de apoyo."
   }
 }
