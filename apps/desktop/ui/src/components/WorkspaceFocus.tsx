@@ -35,7 +35,7 @@ export function WorkspaceFocus({ block, disabled }: { block:Block; disabled:bool
 export function WorkspaceHistory() {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const history=useQuery<Receipt[]>({queryKey:key(),enabled:false, gcTime:Infinity});
+  const history=useQuery<Receipt[]>({queryKey:key(),queryFn:()=>client.getQueryData<Receipt[]>(key()) ?? [],enabled:false, gcTime:Infinity});
   const undo=useMutation({
     mutationFn:()=>invokeTauriCommand<number>('workspace_focus',{block:null,target:null,generation:datasetGeneration()}),
     onSuccess:()=>client.setQueryData<Receipt[]>(key(),(old=[])=>old.map((r,i)=>i===0?{...r,at:0}:r)),
