@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { applyDraftUpdate, cloneBlock, createDraftBlock, DRAFT_BLOCK_PREFIX, normalizeDraftBlocks } from './calendarDraft';
+import { applyDraftCreate, applyDraftUpdate, cloneBlock, createDraftBlock, DRAFT_BLOCK_PREFIX, normalizeDraftBlocks } from './calendarDraft';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -58,4 +58,15 @@ it('creates unique draft identifiers when HTTP origins only expose getRandomValu
   expect(first.id.length).toBeGreaterThanOrEqual(DRAFT_BLOCK_PREFIX.length + 32);
   expect(second.id).not.toBe(first.id);
   expect(first).toMatchObject(input);
+});
+
+it('rejects a cascade or new overlap at a fixed time until deliberately released', () => {
+  const call = {...block('Call','11:00'),status:'confirmed' as const};
+  const day = [block('Work','09:00',60),block('Review','10:00',60),call];
+  expect(()=>applyDraftUpdate(day,'Work',{duration:90})).toThrow('Call');
+  expect(()=>applyDraftUpdate(day,'Call',{start:'11:15'})).toThrow('Call');
+  expect(()=>applyDraftCreate(day,block('Conflict','11:00'))).toThrow('Call');
+  const free = applyDraftUpdate(day,'Call',{fixed_time:false});
+  expect(applyDraftUpdate(free,'Work',{duration:90}).at(-1)?.start).toBe('11:30');
+  expect(call.start).toBe('11:00');
 });

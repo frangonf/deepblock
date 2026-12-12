@@ -14,6 +14,7 @@ export type { BlockFormInitialValues as BlockDialogInitialValues } from './Block
 function BlockDialogForm({
   block,
   initialValues,
+  blocks,
   config,
   onOpenChange,
   onSubmit,
@@ -21,6 +22,7 @@ function BlockDialogForm({
 }: {
   block: Block | null;
   initialValues?: BlockDialogInitialValues;
+  blocks?: Block[];
   config?: ClientConfig;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
@@ -57,7 +59,7 @@ function BlockDialogForm({
         }}
       >
         {submitError && <p role="alert" className="text-sm text-danger">{submitError}</p>}
-        <BlockFields config={config} form={form} />
+        <BlockFields blocks={blocks} config={config} form={form} />
         <div className="sticky bottom-0 flex flex-wrap justify-between gap-3 bg-surface py-1">
           <div>
             {block && onDelete ? (
@@ -97,6 +99,7 @@ export function BlockDialog({
   open,
   block,
   initialValues,
+  blocks,
   config,
   onOpenChange,
   onSubmit,
@@ -105,6 +108,7 @@ export function BlockDialog({
   open: boolean;
   block: Block | null;
   initialValues?: BlockDialogInitialValues;
+  blocks?: Block[];
   config?: ClientConfig;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
@@ -119,6 +123,7 @@ export function BlockDialog({
           key={dialogKey}
           block={block}
           initialValues={initialValues}
+          blocks={blocks}
           config={config}
           onOpenChange={onOpenChange}
           onSubmit={onSubmit}

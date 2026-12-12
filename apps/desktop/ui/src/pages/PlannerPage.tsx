@@ -220,10 +220,16 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           }
 
           if (operation.type === "update") {
+            // Fixed time is a planner preference stored with the block. Serialize
+            // from the rebased draft so project, goal and task identities survive.
+            const { fixed_time, ...fields } = operation.payload;
+            const metadata = typeof fixed_time === 'boolean'
+              ? submittedDraft.blocks.find(b => b.id === operation.blockId)?.metadata : undefined;
             return {
               op: "update",
               block_id: operation.blockId,
-              ...operation.payload,
+              ...fields,
+              ...(metadata ? {metadata} : {}),
             };
           }
 
@@ -685,7 +691,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
 
         {activeRevision && canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
         <div className="planner-tools">
-        {canEdit && !draft.conflict && !isCommittingDraft && currentDraftBlocks.length > 0 && <ShiftProposal key={`shift-${selectedDate}`} blocks={currentDraftBlocks} apply={draft.updateMany} />}
+        {canEdit && !draft.conflict && !isCommittingDraft && currentDraftBlocks.length > 0 && <ShiftProposal key={`shift-${selectedDate}`} date={selectedDate} blocks={currentDraftBlocks} apply={draft.updateMany} />}
         {currentDraftBlocks.length>0 && <Briefs key={selectedDate} blocks={currentDraftBlocks}/>}
         <PlannerContext blocks={currentDraftBlocks} onUpdate={stageDraftUpdate} disabled={!canEdit || isCommittingDraft} />
         </div>
@@ -735,6 +741,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       )}
       <BlockDialog
         config={configQuery.data}
+        blocks={currentDraftBlocks}
         open={blockDialogOpen}
         block={editingBlock}
         initialValues={queuedInitialValues ?? blockDialogInitialValues}
@@ -761,6 +768,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         }}
         onSubmit={async (payload) => {
           const nextDraftPayload = {
+            ...(typeof payload.fixed_time === "boolean" ? {fixed_time:payload.fixed_time} : {}),
             label: String(payload.label),
             start: String(payload.start),
             duration: Number(payload.duration),

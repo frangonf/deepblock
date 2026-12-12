@@ -187,3 +187,7 @@ Add block suggests the next gap that fits the default duration, from the current
 ## Inspect a revision
 
 Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Compare still defaults to the first nonempty version and latest saved plan. Both inspections are read-only.
+
+## Fixed time and interruptions
+
+The interactive planner treats confirmed blocks as fixed by default. Check Fixed time on any block or clear it to explicitly allow movement. Overrides are stored as block metadata with the revision. A move, resize or cascading edit that would displace a fixed time is rejected before staging. Creation checks overlaps with fixed commitments. The editor offers the next gap when one fits. Flexible blocks can share time on creation. Their moves still shift overlapping blocks. Replan after an interruption can select the remaining flexible blocks in one step. Review the proposed times and add them to the draft as a single undoable change. Fixed time governs planner interactions. It does not prevent explicit deletion, external API or CLI edits.

@@ -920,5 +920,13 @@
     "draft": "Unsaved draft",
     "hint": "Choose a version to see what changed since an earlier plan.",
     "from": "Based on revision {{id}}"
+  },
+  "guard": {
+    "fixed": "Fixed time",
+    "blocked": "{{label}} is fixed at {{start}}. Choose another time or unlock it first.",
+    "collision": "Fixed time conflicts with {{names}}. Choose another time.",
+    "overlap": "Shares time with {{names}}.",
+    "alternate": "Use next gap at {{start}}",
+    "remaining": "Select remaining flexible blocks"
   }
 }

@@ -3,6 +3,7 @@
 import 'temporal-polyfill/global';
 import { revisionReason, displayValue, calendarLocale } from '@/i18n';
 import { useTranslation } from 'react-i18next';
+import { isFixed } from "./calendarDraft";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
   useCallback,
@@ -24,7 +25,7 @@ import {
 import { createCurrentTimePlugin } from "@schedule-x/current-time";
 import { createEventsServicePlugin } from "@schedule-x/events-service";
 import { ScheduleXCalendar, useCalendarApp } from "@schedule-x/react";
-import { ChevronLeft, ChevronsRight } from "lucide-react";
+import { ChevronLeft, ChevronsRight, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { Temporal } from "temporal-polyfill";
 
@@ -225,7 +226,7 @@ function PlannerTimeGridEvent({
     formatDayBoundary(parseTime(block.start) + block.duration),
     calendarEvent.timeFormat,
   );
-  const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: formatMinutes(block.duration), type: displayValue(block.type), status: displayValue(block.status), suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" });
+  const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: formatMinutes(block.duration), type: displayValue(block.type), status: displayValue(block.status), suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" }) + (isFixed(block) ? " · " + t("guard.fixed") : "");
 
   useEffect(() => {
     const event = cardRef.current?.closest<HTMLElement>(".sx__time-grid-event");
@@ -259,6 +260,7 @@ function PlannerTimeGridEvent({
     >
       <div className="planner-event__content">
         <div className="planner-event__heading">
+          {isFixed(block) && <LockKeyhole className="size-3 shrink-0" aria-hidden="true" />}
           <span className="planner-event__title">{block.label}</span>
           <span className="planner-event__short-time">{start}</span>
         </div>
@@ -338,6 +340,7 @@ export function plannerBlockAnchor(
 }
 
 function PlannerInlineEditor({
+  blocks,
   config,
   block,
   initial,
@@ -349,6 +352,7 @@ function PlannerInlineEditor({
 }: {
   block: Block | null;
   config?: ClientConfig;
+  blocks: Block[];
   initial?: DraftBlockInput;
   getAnchor: () => InlineEditorAnchor | null;
   showHistory: boolean;
@@ -461,7 +465,7 @@ function PlannerInlineEditor({
         }}
       >
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <BlockFields config={config} form={form} compact />
+        <BlockFields blocks={blocks} config={config} form={form} compact />
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div>{block && <Button variant="ghost" type="button" size="sm" onClick={onDelete}>{t('planner.deleteBlock')}</Button>}</div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1112,6 +1116,7 @@ function RevisionCalendarRuntime({
       </div>}
       {editorState && (editingBlock || editingInitial) && isEditable ? (
         <PlannerInlineEditor
+          blocks={revision.blocks}
           config={config}
           key={editingBlock?.id ?? 'new-block'}
           block={editingBlock}

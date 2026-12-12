@@ -1,4 +1,6 @@
-import { readRange } from '@/lib/quick-block';
+import { applyDraftUpdate, collisions, isFixed } from './calendarDraft';
+import { parseTime } from '@/lib/utils';
+import { readRange, suggestStart } from '@/lib/quick-block';
 import { Button } from '@/components/ui/button';
 import { displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +17,7 @@ type BlockFormValues = {
   duration: string;
   type: BlockType;
   status: BlockStatus;
+  fixed?: boolean;
   focusRating: string;
   nextAction: string;
   contentPath: string;
@@ -31,6 +34,7 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
     start: initialValues?.start ?? block?.start ?? '09:00',
     duration: String(initialValues?.duration ?? block?.duration ?? 60),
     type: initialValues?.type ?? block?.type ?? 'focus',
+    fixed: typeof block?.metadata.fixed_time === 'boolean' ? block.metadata.fixed_time : undefined,
     status: initialValues?.status ?? block?.status ?? 'proposed',
     focusRating: String(initialValues?.focusRating ?? block?.focus_rating ?? ''),
     nextAction: initialValues?.nextAction ?? block?.next_action ?? '',
@@ -40,6 +44,7 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
     setValues((current) => ({ ...current, [key]: value }));
   };
   const payload = {
+    ...(values.fixed === undefined ? {} : {fixed_time: values.fixed}),
     label: values.label,
     start: values.start,
     duration: Number(values.duration),
@@ -49,7 +54,7 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
     next_action: values.nextAction || null,
     content_path: values.contentPath || null,
   };
-  return { values, update, payload };
+  return { block, values, update, payload };
 }
 
 export function SelectField({ value, onChange, options, label, labels }: {
@@ -67,14 +72,26 @@ export function SelectField({ value, onChange, options, label, labels }: {
   </label>;
 }
 
-export function BlockFields({ config, form: { values, update }, compact = false }: {
+export function BlockFields({ blocks = [], config, form: { block, values, update, payload }, compact = false }: {
   form: ReturnType<typeof useBlockForm>;
+  blocks?: Block[];
   config?: ClientConfig;
   compact?: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const range = readRange(values.label, config);
+  const fixed = values.fixed ?? values.status === 'confirmed';
+  const timingChanged = block?.start !== values.start || block.duration !== payload.duration;
+  const conflicts = timingChanged && values.status !== 'cancelled'
+    ? collisions(blocks, parseTime(values.start),payload.duration,block?.id) : [];
+  const alternative = conflicts.length && payload.duration > 0
+    ? suggestStart(blocks.filter(item=>item.id!==block?.id),payload.duration,parseTime(values.start),config) : '';
+  let blocked: string | undefined;
+  if (block && timingChanged && values.start && payload.duration > 0) {
+    try { applyDraftUpdate(blocks,block.id,payload); }
+    catch (error) { if (error instanceof Error) blocked = error.message; }
+  }
   const columns = compact ? 'block-fields__row grid min-w-0 gap-3' : 'block-fields__row grid min-w-0 gap-4';
   const status = <SelectField value={values.status} onChange={(value) => update('status', value as BlockStatus)} options={statusOptions} label={t('planner.status')} />;
   const details = <>
@@ -121,6 +138,16 @@ export function BlockFields({ config, form: { values, update }, compact = false 
     <div className={columns}>
       <SelectField value={values.type} onChange={(value) => update('type', value as BlockType)} options={typeOptions} label={t('planner.type')} />
     </div>
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={fixed} onChange={event=>update('fixed',event.target.checked)} />
+      {t('guard.fixed')}
+    </label>
+    {(blocked || conflicts.length > 0) && <div className="status-warning grid gap-2 rounded border p-2 text-sm" role="status">
+      <span>{blocked || t(conflicts.some(isFixed) || fixed ? 'guard.collision' : 'guard.overlap',{names:conflicts.map(item=>item.label).join(', ')})}</span>
+      {alternative && <Button variant="outline" type="button" size="sm" onClick={()=>update('start',alternative)}>
+        {t('guard.alternate',{start:alternative})}
+      </Button>}
+    </div>}
     <details className="border-t border-line">
       <summary className="cursor-pointer py-2 text-sm text-muted">{t('planner.blockDetails')}</summary>
       <div className="grid gap-3 pt-1">{details}</div>
