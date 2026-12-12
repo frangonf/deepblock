@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { Ellipsis, Undo2 } from 'lucide-react';
+import { Ellipsis, Redo2, Undo2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
-export function PlannerDraftControls({ dirty, saving, conflict, error, changeCount, reason, onReasonChange, onSave, onDiscard, onRebase, onUndo }: {
+export function PlannerDraftControls({ dirty, saving, conflict, error, changeCount, reason, onReasonChange, onSave, onDiscard, onRebase, onUndo, onRedo }: {
   dirty: boolean;
   saving: boolean;
   conflict: boolean;
@@ -15,6 +15,7 @@ export function PlannerDraftControls({ dirty, saving, conflict, error, changeCou
   onDiscard: () => void;
   onRebase: () => void;
   onUndo?: () => void;
+  onRedo?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -34,6 +35,12 @@ export function PlannerDraftControls({ dirty, saving, conflict, error, changeCou
           <Button variant="ghost" size="sm" onClick={onUndo} disabled={saving} aria-label={t('planner.undoEdit')} title={t('planner.undoEdit')} aria-keyshortcuts="Control+Z Meta+Z">
             <Undo2 aria-hidden="true" className="size-4" />
             <span className="planner-save-bar__wide-label">{t('planner.undoEdit')}</span>
+          </Button>
+        )}
+        {onRedo && (
+          <Button variant="ghost" size="sm" onClick={onRedo} disabled={saving} aria-label={t('planner.redoEdit')} title={t('planner.redoEdit')} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
+            <Redo2 aria-hidden="true" className="size-4" />
+            <span className="planner-save-bar__wide-label">{t('planner.redoEdit')}</span>
           </Button>
         )}
         <Button size="sm" aria-label={saving ? t('planner.saving') : t('planner.saveRevisedPlan')} aria-keyshortcuts="Control+S Meta+S" data-testid="planner-commit-replan" onClick={() => { void onSave().catch(() => { /* Mutation errors are shown by the planner. */ }); }} disabled={!dirty || saving || conflict}>

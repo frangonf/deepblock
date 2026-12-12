@@ -11,7 +11,9 @@ first plan into an untouched bootstrap A, then appends one revision per later
 save. **Draft actions** contains the optional reason and **Discard changes**.
 The reason stays with the retained, date-scoped draft.
 **Undo edit** reverses the last draft action, including all blocks displaced by
-one move or resize. **Discard changes** restores the saved plan. Existing history
+one move or resize. **Redo edit** (Ctrl/Cmd+Shift+Z) restores undone draft actions
+while the planner stays open. Editing again or applying a new base clears redo.
+**Discard changes** restores the saved plan. Existing history
 is not renumbered. Compare defaults to the first nonempty revision while leaving
 empty bootstrap revisions explicitly selectable.
 Switching views, dates, or routes preserves each draft in per-tab session storage.
@@ -19,6 +21,13 @@ A conflicting saved plan requires explicitly applying retained edits to the late
 plan, or discarding them. Editing freezes while a save is in flight. Completion
 clears only the submitted day's draft, even if browser history switches to another
 day before the save finishes.
+
+For an empty editable day, open **Plan actions → Use a day as a template**.
+The previous day is selected initially. Choose any other saved day to preview
+its final schedule. Applying the template stages one undoable edit and leaves
+the source unchanged. **More actions → Duplicate block** in List opens a
+prefilled editor. Both operations copy timing, label, type and next action,
+with fresh identifiers and without outcomes, task links or activity data.
 
 The compact header keeps date navigation and Add block together. The active grid
 scrolls within the workspace and opens around the current time for today. Notes,

@@ -224,7 +224,13 @@
     "calendarZoom": "Zoom del calendario",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
-    "shortSave": "Guardar"
+    "shortSave": "Guardar",
+    "redoEdit": "Rehacer edición",
+    "duplicate": "Duplicar bloque",
+    "useTemplate": "Usar un día como plantilla",
+    "sourceDay": "Copiar de",
+    "otherDay": "Elige otro día.",
+    "templateHint": "Revisa un día guardado y copia el horario y las siguientes acciones como bloques nuevos. Se omiten los bloques cancelados, enlaces, resultados y actividad."
   },
   "review": {
     "intentHistory": "Historial de intenciones",
@@ -442,7 +448,7 @@
     "focusAndReflectIntent": "Concentración y reflexión",
     "intentHint": "Concentración muestra los bloques actuales y el siguiente en el plan de hoy. Completar o reprogramar un bloque cambia el borrador hasta que lo guardes. Reflexión oculta el resumen. Ambos modos comparten los recordatorios.",
     "keyboardNavigation": "Navegación con teclado",
-    "keyboardHint": "En el planificador, pulsa C para añadir un bloque, Ctrl o Cmd+Z para deshacer una edición y Ctrl o Cmd+S para guardar. Usa Tab para cambiar de control y Esc para cerrar el editor."
+    "keyboardHint": "En el planificador, pulsa C para añadir un bloque, Ctrl o Cmd+Z para deshacer, Ctrl o Cmd+Mayús+Z para rehacer y Ctrl o Cmd+S para guardar. Usa Tab para cambiar de control y Esc para cerrar el editor."
   },
   "notes": {
     "todaySNoteCreated": "Nota de hoy creada",

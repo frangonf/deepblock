@@ -224,7 +224,13 @@
     "calendarZoom": "Calendar zoom",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "shortSave": "Save"
+    "shortSave": "Save",
+    "redoEdit": "Redo edit",
+    "duplicate": "Duplicate block",
+    "useTemplate": "Use a day as a template",
+    "sourceDay": "Copy from",
+    "otherDay": "Choose a different day.",
+    "templateHint": "Preview a saved day. Copy its schedule and next actions as new blocks. Cancelled blocks, links, outcomes and activity stay behind."
   },
   "review": {
     "intentHistory": "Intent history",
@@ -442,7 +448,7 @@
     "focusAndReflectIntent": "Focus and reflect intent",
     "intentHint": "Focus shows current and upcoming blocks in today’s planner. Marking a block done or rescheduling it changes the draft until you save. Reflect hides the summary. Both modes share the same reminders.",
     "keyboardNavigation": "Keyboard navigation",
-    "keyboardHint": "In Planner, press C to add a block, Ctrl or Cmd+Z to undo a draft edit and Ctrl or Cmd+S to save. Tab between controls and press Escape to close an editor."
+    "keyboardHint": "In Planner, press C to add a block, Ctrl or Cmd+Z to undo, Ctrl or Cmd+Shift+Z to redo and Ctrl or Cmd+S to save. Tab between controls and press Escape to close an editor."
   },
   "notes": {
     "todaySNoteCreated": "Today’s note created",
