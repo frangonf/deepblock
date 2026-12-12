@@ -28,6 +28,7 @@ export default defineConfig({
   },
   build: {
     rolldownOptions: {
+      input: { main:path.resolve(import.meta.dirname,'index.html'),capture:path.resolve(import.meta.dirname,'capture.html') },
       output: {
         // Keep both languages immediately available offline and cache their
         // text separately from the executable application shell.

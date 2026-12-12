@@ -155,6 +155,7 @@ pub fn router(state: AppState) -> Router {
             "/blocks/{block_id}/artifacts",
             post(blocks::add_artifact).delete(blocks::remove_artifact),
         )
+        .route("/capture", post(backlog::capture))
         .route("/search", post(search::search))
         .route("/notes/ensure", post(notes::ensure_note))
         .route("/notes/{date}", get(notes::get_note).put(notes::save_note))

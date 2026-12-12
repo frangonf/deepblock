@@ -862,5 +862,21 @@
     "reserve": "Experimentar con minutos sin asignar",
     "experiment": "Dejar {{minutes}} minutos libres al día la próxima semana. ¿Ha ayudado?",
     "add": "Añadir experimento · {{label}}"
+  },
+  "exchange": {
+    "title": "Transferencia cifrada",
+    "warning": "Experimental. Una copia incluye todos los datos guardados, las notas y la configuración, hasta 10 MiB. La restauración sustituye el destino tras la vista previa. Conserva otra copia de seguridad. Usa una frase aleatoria única y guárdala bien. No se puede recuperar.",
+    "quick": "Captura rápida privada",
+    "offline": "Escribe o dicta con el teclado de tu dispositivo. Guarda un archivo cifrado y ábrelo en Ajustes de DeepBlock. Usa una frase aleatoria única y transfiérela por separado.",
+    "passphrase": "Frase de acceso (16 caracteres o más)",
+    "confirm": "Repetir frase para exportar",
+    "saved": "Comprueba el archivo guardado antes de cerrar.",
+    "failed": "La transferencia falló. Comprueba el archivo, el tamaño, la frase y los datos.",
+    "create": "Guardar tarea cifrada",
+    "unsupported": "Abre la página en un origen seguro con Web Crypto.",
+    "open": "Abrir archivo cifrado",
+    "snapshot": "Guardar copia cifrada",
+    "imported": "La tarea está en la lista.",
+    "add": "Aceptar tarea"
   }
 }
