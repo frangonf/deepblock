@@ -1,3 +1,4 @@
+use crate::messages::text;
 use std::collections::BTreeMap;
 
 use axum::{
@@ -48,24 +49,20 @@ fn parse_hhmm(value: &str) -> AppResult<u16> {
             }
         })
     {
-        return Err(AppError::BadRequest(format!(
-            "Invalid time '{value}', expected HH:MM"
-        )));
+        return Err(AppError::BadRequest(crate::messages::invalid_time(&value)));
     }
     let (hours, minutes) = value
         .split_once(':')
-        .ok_or_else(|| AppError::BadRequest(format!("Invalid time '{value}', expected HH:MM")))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::invalid_time(&value)))?;
     let hours = hours
         .parse::<u16>()
-        .map_err(|_| AppError::BadRequest(format!("Invalid time '{value}', expected HH:MM")))?;
+        .map_err(|_| AppError::BadRequest(crate::messages::invalid_time(&value)))?;
     let minutes = minutes
         .parse::<u16>()
-        .map_err(|_| AppError::BadRequest(format!("Invalid time '{value}', expected HH:MM")))?;
+        .map_err(|_| AppError::BadRequest(crate::messages::invalid_time(&value)))?;
 
     if hours >= 24 || minutes >= 60 {
-        return Err(AppError::BadRequest(format!(
-            "Invalid time '{value}', expected HH:MM"
-        )));
+        return Err(AppError::BadRequest(crate::messages::invalid_time(&value)));
     }
 
     Ok(hours * 60 + minutes)
@@ -77,8 +74,8 @@ fn format_hhmm(total_minutes: u16) -> String {
 
 fn validate_duration(duration: u16) -> AppResult<()> {
     if duration == 0 || duration > MAX_BLOCK_DURATION_MINUTES {
-        return Err(AppError::BadRequest(format!(
-            "Duration must be between 1 and {MAX_BLOCK_DURATION_MINUTES} minutes"
+        return Err(AppError::BadRequest(crate::messages::duration(
+            &MAX_BLOCK_DURATION_MINUTES,
         )));
     }
 
@@ -89,8 +86,8 @@ pub(crate) fn validate_block_request(start: &str, duration: u16) -> AppResult<()
     let start_minutes = parse_hhmm(start)?;
     validate_duration(duration)?;
     if start_minutes.saturating_add(duration) > MINUTES_PER_DAY {
-        return Err(AppError::BadRequest(format!(
-            "Block starting at {start} with duration {duration}m would end after 24:00"
+        return Err(AppError::BadRequest(crate::messages::past_midnight(
+            &start, &duration,
         )));
     }
     Ok(())
@@ -105,7 +102,7 @@ pub(crate) fn displace_overlapping_blocks(
     let moved_index = blocks
         .iter()
         .position(|block| block.id == moved_block_id)
-        .ok_or_else(|| AppError::NotFound(format!("Block '{moved_block_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&moved_block_id)))?;
 
     if blocks[moved_index].status == BlockStatus::Cancelled {
         return Ok(());
@@ -114,9 +111,8 @@ pub(crate) fn displace_overlapping_blocks(
     let moved_duration = blocks[moved_index].duration;
     let moved_end = moved_start.saturating_add(moved_duration);
     if moved_end > MINUTES_PER_DAY {
-        return Err(AppError::BadRequest(format!(
-            "Block '{}' would end after 24:00",
-            blocks[moved_index].label
+        return Err(AppError::BadRequest(crate::messages::block_overflow(
+            &blocks[moved_index].label,
         )));
     }
 
@@ -135,10 +131,9 @@ pub(crate) fn displace_overlapping_blocks(
         if block_start < current_end && block_end > moved_start {
             let new_end = current_end.saturating_add(block.duration);
             if new_end > MINUTES_PER_DAY {
-                return Err(AppError::BadRequest(format!(
-                    "Displacing '{}' to {} would push it past 24:00",
-                    block.label,
-                    format_hhmm(current_end)
+                return Err(AppError::BadRequest(crate::messages::displacement(
+                    &block.label,
+                    &format_hhmm(current_end),
                 )));
             }
             displacements.push((index, current_end));
@@ -167,9 +162,8 @@ fn recalculate_start_times_from(blocks: &mut [Block], from_index: usize) -> AppR
     let mut previous_start = parse_hhmm(&blocks[from_index].start)?;
     let mut previous_end = previous_start.saturating_add(blocks[from_index].duration);
     if previous_end > MINUTES_PER_DAY {
-        return Err(AppError::BadRequest(format!(
-            "Block '{}' would end after 24:00",
-            blocks[from_index].label
+        return Err(AppError::BadRequest(crate::messages::block_overflow(
+            &blocks[from_index].label,
         )));
     }
 
@@ -181,9 +175,8 @@ fn recalculate_start_times_from(blocks: &mut [Block], from_index: usize) -> AppR
         previous_start = previous_end;
         previous_end = previous_start.saturating_add(block.duration);
         if previous_end > MINUTES_PER_DAY {
-            return Err(AppError::BadRequest(format!(
-                "Block '{}' would end after 24:00",
-                block.label
+            return Err(AppError::BadRequest(crate::messages::block_overflow(
+                &block.label,
             )));
         }
         new_starts.push((index, previous_start));
@@ -246,81 +239,101 @@ pub(crate) fn block_update_details(before: &Block, after: &Block) -> BTreeMap<St
 
 fn block_type_name(block_type: BlockType) -> &'static str {
     match block_type {
-        BlockType::Focus => "focus",
-        BlockType::Shallow => "shallow",
-        BlockType::Urgent => "urgent",
-        BlockType::Break => "break",
+        BlockType::Focus => text("focus", "concentración"),
+        BlockType::Shallow => text("shallow", "superficial"),
+        BlockType::Urgent => text("urgent", "urgente"),
+        BlockType::Break => text("break", "descanso"),
     }
 }
 
 fn block_status_name(status: BlockStatus) -> &'static str {
     match status {
-        BlockStatus::Proposed => "proposed",
-        BlockStatus::Confirmed => "confirmed",
-        BlockStatus::Cancelled => "cancelled",
-        BlockStatus::Done => "done",
+        BlockStatus::Proposed => text("proposed", "propuesto"),
+        BlockStatus::Confirmed => text("confirmed", "confirmado"),
+        BlockStatus::Cancelled => text("cancelled", "cancelado"),
+        BlockStatus::Done => text("done", "hecho"),
     }
 }
 
 pub(crate) fn active_block_index(plan: &DayPlan, block_id: &str) -> AppResult<usize> {
     let active_revision = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
 
     active_revision
         .blocks
         .iter()
         .position(|block| block.id == block_id)
-        .ok_or_else(|| AppError::NotFound(format!("Block '{block_id}' was not found")))
+        .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))
 }
 
 fn auto_update_reason(before: &Block, after: &Block) -> String {
     let mut changes = Vec::new();
 
     if before.start != after.start {
-        changes.push(format!("time {} -> {}", before.start, after.start));
+        changes.push(format!(
+            "{} {} -> {}",
+            text("time", "hora"),
+            before.start,
+            after.start
+        ));
     }
     if before.duration != after.duration {
         changes.push(format!(
-            "duration {}m -> {}m",
-            before.duration, after.duration
+            "{} {}m -> {}m",
+            text("duration", "duración"),
+            before.duration,
+            after.duration
         ));
     }
     if before.label != after.label {
-        changes.push(format!("label '{}' -> '{}'", before.label, after.label));
+        changes.push(format!(
+            "{} '{}' -> '{}'",
+            text("label", "nombre"),
+            before.label,
+            after.label
+        ));
     }
     if before.block_type != after.block_type {
         changes.push(format!(
-            "type {} -> {}",
+            "{} {} -> {}",
+            text("type", "tipo"),
             block_type_name(before.block_type),
             block_type_name(after.block_type)
         ));
     }
     if before.status != after.status {
         changes.push(format!(
-            "status {} -> {}",
+            "{} {} -> {}",
+            text("status", "estado"),
             block_status_name(before.status),
             block_status_name(after.status)
         ));
     }
     if before.focus_rating != after.focus_rating {
         changes.push(format!(
-            "focus rating {} -> {}",
+            "{} {} -> {}",
+            text("focus rating", "concentración"),
             before
                 .focus_rating
                 .map(|value| value.to_string())
-                .unwrap_or_else(|| "none".to_string()),
+                .unwrap_or_else(|| text("none", "ninguna").to_string()),
             after
                 .focus_rating
                 .map(|value| value.to_string())
-                .unwrap_or_else(|| "none".to_string())
+                .unwrap_or_else(|| text("none", "ninguna").to_string())
         ));
     }
 
+    let reason = format!(
+        "{} '{}'",
+        text("Auto: updated", "Automático: se actualizó"),
+        before.label
+    );
     if changes.is_empty() {
-        format!("Auto: updated '{}'", before.label)
+        reason
     } else {
-        format!("Auto: updated '{}' ({})", before.label, changes.join(", "))
+        format!("{reason} ({})", changes.join(", "))
     }
 }
 
@@ -384,7 +397,7 @@ pub async fn add_block(
     {
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         active_revision.blocks.push(block.clone());
         normalize_blocks(&mut active_revision.blocks);
     }
@@ -415,7 +428,7 @@ pub async fn delete_block(
     let block_index = active_block_index(&plan, &block_id)?;
     let removed_block = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?
         .blocks[block_index]
         .clone();
     let mut history = state.load_history_async(&date).await?;
@@ -424,7 +437,11 @@ pub async fn delete_block(
         &state,
         &mut plan,
         &removed_block,
-        format!("Auto: deleted '{}'", removed_block.label),
+        format!(
+            "{} '{}'",
+            text("Auto: deleted", "Automático: se eliminó"),
+            removed_block.label
+        ),
     )
     .await?;
 
@@ -433,7 +450,7 @@ pub async fn delete_block(
         let block_index = active_block_index(&plan, &block_id)?;
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         active_revision.blocks.remove(block_index)
     };
 
@@ -470,7 +487,7 @@ pub async fn patch_block(
     let block_index = active_block_index(&plan, &block_id)?;
     let before = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?
         .blocks[block_index]
         .clone();
     let mut after_candidate = before.clone();
@@ -499,7 +516,7 @@ pub async fn patch_block(
         let block_index = active_block_index(&plan, &block_id)?;
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         active_revision.blocks[block_index].apply_update(request);
         if affects_schedule {
             displace_overlapping_blocks(&mut active_revision.blocks, &block_id)?;
@@ -510,12 +527,12 @@ pub async fn patch_block(
 
     let after = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?
         .blocks
         .iter()
         .find(|block| block.id == block_id)
         .cloned()
-        .ok_or_else(|| AppError::NotFound(format!("Block '{block_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))?;
     let details = block_update_details(&before, &after);
 
     plan.change_log.push(ChangeLogEntry {
@@ -539,9 +556,7 @@ pub async fn move_block(
     Json(request): Json<MoveBlockRequest>,
 ) -> AppResult<Json<DayPlan>> {
     if !matches!(request.direction, -1 | 1) {
-        return Err(AppError::BadRequest(
-            "direction must be -1 or 1".to_string(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::direction()));
     }
 
     let date = resolve_plan_date(date_query.date)?;
@@ -552,23 +567,23 @@ pub async fn move_block(
     {
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         normalize_blocks(&mut active_revision.blocks);
     }
 
     let active_revision = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
     let block_index = active_block_index(&plan, &block_id)?;
     let block = active_revision.blocks[block_index].clone();
     let target_index = if request.direction < 0 {
         block_index
             .checked_sub(1)
-            .ok_or_else(|| AppError::BadRequest("Block is already first".to_string()))?
+            .ok_or_else(|| AppError::BadRequest(crate::messages::first_block()))?
     } else {
         let next_index = block_index + 1;
         if next_index >= active_revision.blocks.len() {
-            return Err(AppError::BadRequest("Block is already last".to_string()));
+            return Err(AppError::BadRequest(crate::messages::last_block()));
         }
         next_index
     };
@@ -580,9 +595,14 @@ pub async fn move_block(
         &mut plan,
         &block,
         format!(
-            "Auto: moved '{}' {}",
+            "{} '{}' {}",
+            text("Auto: moved", "Automático: se movió"),
             block.label,
-            if request.direction < 0 { "up" } else { "down" }
+            if request.direction < 0 {
+                text("up", "hacia arriba")
+            } else {
+                text("down", "hacia abajo")
+            }
         ),
     )
     .await?;
@@ -593,7 +613,7 @@ pub async fn move_block(
         let block_index = active_block_index(&plan, &block_id)?;
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         let anchor_start = active_revision.blocks[from_index].start.clone();
         active_revision.blocks.swap(block_index, target_index);
         active_revision.blocks[from_index].set_start(anchor_start);
@@ -633,7 +653,7 @@ pub async fn reposition_block(
     let block_index = active_block_index(&plan, &block_id)?;
     let before = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?
         .blocks[block_index]
         .clone();
 
@@ -648,8 +668,11 @@ pub async fn reposition_block(
         &mut plan,
         &before,
         format!(
-            "Auto: repositioned '{}' {} -> {}",
-            before.label, before.start, request.start
+            "{} '{}' {} -> {}",
+            text("Auto: repositioned", "Automático: se reprogramó"),
+            before.label,
+            before.start,
+            request.start
         ),
     )
     .await?;
@@ -659,19 +682,19 @@ pub async fn reposition_block(
         let block_index = active_block_index(&plan, &block_id)?;
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         active_revision.blocks[block_index].set_start(request.start);
         displace_overlapping_blocks(&mut active_revision.blocks, &block_id)?;
     }
 
     let after = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?
         .blocks
         .iter()
         .find(|block| block.id == block_id)
         .cloned()
-        .ok_or_else(|| AppError::NotFound(format!("Block '{block_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))?;
 
     plan.change_log.push(ChangeLogEntry {
         timestamp: now_timestamp(),
@@ -695,7 +718,7 @@ pub async fn add_artifact(
 ) -> AppResult<Json<DayPlan>> {
     let artifact = request.artifact.trim().to_string();
     if artifact.is_empty() {
-        return Err(AppError::BadRequest("Artifact cannot be empty".to_string()));
+        return Err(AppError::BadRequest(crate::messages::empty_artifact()));
     }
 
     let date = resolve_plan_date(date_query.date)?;
@@ -704,18 +727,16 @@ pub async fn add_artifact(
     let mut plan = state.load_plan_async(&date).await?;
     let active_revision = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
     let block_index = active_revision
         .blocks
         .iter()
         .position(|block| block.id == block_id)
-        .ok_or_else(|| AppError::NotFound(format!("Block '{block_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))?;
     let block = &active_revision.blocks[block_index];
 
     if block.artifacts.iter().any(|item| item == &artifact) {
-        return Err(AppError::BadRequest(
-            "Artifact is already attached to this block".to_string(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::duplicate_artifact()));
     }
 
     let mut history = state.load_history_async(&date).await?;
@@ -724,7 +745,7 @@ pub async fn add_artifact(
     let updated_block = {
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         let block = &mut active_revision.blocks[block_index];
         block.artifacts.push(artifact.clone());
         block.clone()
@@ -765,12 +786,12 @@ pub async fn remove_artifact(
     let mut plan = state.load_plan_async(&date).await?;
     let active_revision = plan
         .active_revision()
-        .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
     let block_index = active_revision
         .blocks
         .iter()
         .position(|block| block.id == block_id)
-        .ok_or_else(|| AppError::NotFound(format!("Block '{block_id}' was not found")))?;
+        .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))?;
     let block = &active_revision.blocks[block_index];
 
     let artifact_index = block
@@ -778,9 +799,9 @@ pub async fn remove_artifact(
         .iter()
         .position(|artifact| artifact == &query.artifact)
         .ok_or_else(|| {
-            AppError::NotFound(format!(
-                "Artifact '{}' was not found on block '{}'",
-                query.artifact, block_id
+            AppError::NotFound(crate::messages::missing_artifact(
+                &query.artifact,
+                &block_id,
             ))
         })?;
 
@@ -790,7 +811,7 @@ pub async fn remove_artifact(
     let (updated_block, removed_artifact) = {
         let active_revision = plan
             .active_revision_mut()
-            .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
         let block = &mut active_revision.blocks[block_index];
         let removed_artifact = block.artifacts.remove(artifact_index);
         (block.clone(), removed_artifact)

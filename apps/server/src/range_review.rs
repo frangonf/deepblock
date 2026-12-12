@@ -38,13 +38,11 @@ pub fn validate_range(start: &str, end: &str) -> AppResult<(chrono::NaiveDate, c
     validate_date_param(start)?;
     validate_date_param(end)?;
     let start = chrono::NaiveDate::parse_from_str(start, "%Y-%m-%d")
-        .map_err(|_| AppError::BadRequest("Invalid review start".into()))?;
+        .map_err(|_| AppError::BadRequest(crate::messages::review_start()))?;
     let end = chrono::NaiveDate::parse_from_str(end, "%Y-%m-%d")
-        .map_err(|_| AppError::BadRequest("Invalid review end".into()))?;
+        .map_err(|_| AppError::BadRequest(crate::messages::review_end()))?;
     if (end - start).num_days() < 0 || (end - start).num_days() >= 31 {
-        return Err(AppError::BadRequest(
-            "Review range must contain 1–31 days".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::review_range()));
     }
     Ok((start, end))
 }

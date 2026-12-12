@@ -11,12 +11,17 @@ async fn choose(
     app: &tauri::AppHandle,
     save: bool,
     name: &str,
+    spanish: bool,
 ) -> Result<Option<std::path::PathBuf>, String> {
     let (send, receive) = tokio::sync::oneshot::channel();
-    let dialog = app
-        .dialog()
-        .file()
-        .add_filter("DeepBlock bundle", &["zip", "json"]);
+    let dialog = app.dialog().file().add_filter(
+        if spanish {
+            "Archivo de DeepBlock"
+        } else {
+            "DeepBlock bundle"
+        },
+        &["zip", "json"],
+    );
     if save {
         dialog.set_file_name(name).save_file(move |file| {
             let _ = send.send(file);
@@ -28,23 +33,29 @@ async fn choose(
     }
     receive
         .await
-        .map_err(|_| "File dialog closed unexpectedly".to_string())?
+        .map_err(|_| "dialogClosed".to_string())?
         .map(|file| file.into_path().map_err(|e| e.to_string()))
         .transpose()
 }
 #[tauri::command]
 pub async fn desktop_import_preview(
     app: tauri::AppHandle,
+    language: Option<String>,
 ) -> Result<Option<serde_json::Value>, String> {
-    let Some(path) = choose(&app, false, "").await? else {
+    let spanish = language.as_deref() == Some("es");
+    let Some(path) = choose(&app, false, "", spanish).await? else {
         return Ok(None);
     };
     let base = app.state::<DesktopRuntimeState>().api_base_url.clone();
-    import_preview(&base, &path).await.map(Some)
+    import_preview(&base, &path, spanish).await.map(Some)
 }
 
-async fn import_preview(base: &str, path: &std::path::Path) -> Result<serde_json::Value, String> {
-    let invalid_endpoint = "Import preview requires a loopback HTTP(S) endpoint";
+async fn import_preview(
+    base: &str,
+    path: &std::path::Path,
+    spanish: bool,
+) -> Result<serde_json::Value, String> {
+    let invalid_endpoint = "invalidEndpoint";
     let mut url = reqwest::Url::parse(base).map_err(|_| invalid_endpoint)?;
     if !matches!(url.scheme(), "http" | "https")
         || !url.host_str().is_some_and(|host| {
@@ -68,7 +79,7 @@ async fn import_preview(base: &str, path: &std::path::Path) -> Result<serde_json
     if file.metadata().await.map_err(|e| e.to_string())?.len()
         > deepblock_server::bundle::MAX_BUNDLE
     {
-        return Err("Import exceeds 1 GiB".into());
+        return Err("importSize".into());
     }
     let response = reqwest::Client::builder()
         .no_proxy()
@@ -87,6 +98,7 @@ async fn import_preview(base: &str, path: &std::path::Path) -> Result<serde_json
         .body(reqwest::Body::wrap_stream(
             tokio_util::io::ReaderStream::new(file),
         ))
+        .header("Accept-Language", if spanish { "es" } else { "en" })
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -94,18 +106,23 @@ async fn import_preview(base: &str, path: &std::path::Path) -> Result<serde_json
         return Err(response
             .text()
             .await
-            .unwrap_or_else(|_| "Import preview failed".into()));
+            .unwrap_or_else(|_| "previewFailed".into()));
     }
     response.json().await.map_err(|e| e.to_string())
 }
 #[tauri::command]
-pub async fn desktop_export_bundle(app: tauri::AppHandle, recovery: bool) -> Result<bool, String> {
+pub async fn desktop_export_bundle(
+    app: tauri::AppHandle,
+    recovery: bool,
+    language: Option<String>,
+) -> Result<bool, String> {
     let name = if recovery {
         "deepblock-recovery.zip"
     } else {
         "deepblock-export.zip"
     };
-    let Some(path) = choose(&app, true, name).await? else {
+    let spanish = language.as_deref() == Some("es");
+    let Some(path) = choose(&app, true, name, spanish).await? else {
         return Ok(false);
     };
     let base = app.state::<DesktopRuntimeState>().api_base_url.clone();
@@ -114,6 +131,7 @@ pub async fn desktop_export_bundle(app: tauri::AppHandle, recovery: bool) -> Res
             "{base}/storage/{}",
             if recovery { "recovery" } else { "export" }
         ))
+        .header("Accept-Language", if spanish { "es" } else { "en" })
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -121,9 +139,9 @@ pub async fn desktop_export_bundle(app: tauri::AppHandle, recovery: bool) -> Res
         return Err(response
             .text()
             .await
-            .unwrap_or_else(|_| "Export failed".into()));
+            .unwrap_or_else(|_| "exportFailed".into()));
     }
-    let parent = path.parent().ok_or("Invalid destination")?;
+    let parent = path.parent().ok_or("destination")?;
     let staged = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
     let mut file = tokio::fs::File::from_std(staged.reopen().map_err(|e| e.to_string())?);
     use tokio::io::AsyncWriteExt;
@@ -140,17 +158,22 @@ pub async fn desktop_export_bundle(app: tauri::AppHandle, recovery: bool) -> Res
     Ok(true)
 }
 #[tauri::command]
-pub async fn desktop_export_drafts(app: tauri::AppHandle, content: String) -> Result<bool, String> {
+pub async fn desktop_export_drafts(
+    app: tauri::AppHandle,
+    content: String,
+    language: Option<String>,
+) -> Result<bool, String> {
     if content.len() > 16 * 1024 * 1024 {
-        return Err("Draft recovery exceeds 16 MiB".into());
+        return Err("draftSize".into());
     }
-    let Some(path) = choose(&app, true, "deepblock-unsaved-drafts.json").await? else {
+    let spanish = language.as_deref() == Some("es");
+    let Some(path) = choose(&app, true, "deepblock-unsaved-drafts.json", spanish).await? else {
         return Ok(false);
     };
     tokio::task::spawn_blocking(move || {
         let parent = path
             .parent()
-            .ok_or_else(|| std::io::Error::other("Invalid destination"))?;
+            .ok_or_else(|| std::io::Error::other("destination"))?;
         let mut staged = tempfile::NamedTempFile::new_in(parent)?;
         staged.write_all(content.as_bytes())?;
         staged.as_file().sync_all()?;
@@ -185,11 +208,10 @@ mod tests {
             "ftp://127.0.0.1:5605",
             "not a URL",
         ] {
-            let error = import_preview(base, &missing_archive).await.unwrap_err();
-            assert_eq!(
-                error, "Import preview requires a loopback HTTP(S) endpoint",
-                "{base}"
-            );
+            let error = import_preview(base, &missing_archive, false)
+                .await
+                .unwrap_err();
+            assert_eq!(error, "invalidEndpoint", "{base}");
         }
     }
 
@@ -205,7 +227,9 @@ mod tests {
             "http://127.0.0.2:5605",
             "https://[::1]:8443",
         ] {
-            let error = import_preview(base, &missing_archive).await.unwrap_err();
+            let error = import_preview(base, &missing_archive, false)
+                .await
+                .unwrap_err();
             assert_eq!(error, missing_error, "{base}");
         }
     }
@@ -234,7 +258,7 @@ mod tests {
             stream
         };
         let (result, _connection) = tokio::time::timeout(Duration::from_secs(5), async {
-            tokio::join!(import_preview(&base, archive.path()), redirect)
+            tokio::join!(import_preview(&base, archive.path(), false), redirect)
         })
         .await
         .unwrap();

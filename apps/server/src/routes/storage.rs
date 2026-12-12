@@ -95,17 +95,13 @@ pub async fn status(State(state): State<AppState>) -> AppResult<Json<StorageStat
 }
 fn available(state: &AppState) -> AppResult<()> {
     if state.storage_unavailable.load(Ordering::SeqCst) {
-        return Err(AppError::Conflict(
-            "Storage recovery is required; restart the backend before editing".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::recovery_required()));
     }
     Ok(())
 }
 fn generation_matches(headers: &HeaderMap, generation: &str) -> AppResult<()> {
     if headers.get(GENERATION_HEADER).and_then(|v| v.to_str().ok()) != Some(generation) {
-        return Err(AppError::Conflict(
-            "Dataset changed; reload before continuing".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::dataset_changed()));
     }
     Ok(())
 }
@@ -177,13 +173,12 @@ pub async fn preview(State(state): State<AppState>, request: Request) -> AppResu
     let mut stream = request.into_body().into_data_stream();
     let mut size = 0_u64;
     while let Some(chunk) = stream.next().await {
-        let chunk =
-            chunk.map_err(|_| AppError::BadRequest("Could not read uploaded file".into()))?;
+        let chunk = chunk.map_err(|_| AppError::BadRequest(crate::messages::upload()))?;
         size = size
             .checked_add(chunk.len() as u64)
-            .ok_or_else(|| AppError::BadRequest("Import too large".into()))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::import_large()))?;
         if size > bundle::MAX_BUNDLE {
-            return Err(AppError::BadRequest("Import exceeds 1 GiB".into()));
+            return Err(AppError::BadRequest(crate::messages::import_size()));
         }
         output.write_all(&chunk).await?;
     }
@@ -204,7 +199,7 @@ pub async fn recovery_preview(State(state): State<AppState>) -> AppResult<Json<P
             let _guard = guard;
             let source = replacement::recovery_path(&s.paths);
             if !source.exists() {
-                return Err(AppError::NotFound("No recovery copy is available".into()));
+                return Err(AppError::NotFound(crate::messages::no_recovery()));
             }
             let file = NamedTempFile::new()?;
             std::fs::copy(source, file.path())?;
@@ -227,19 +222,15 @@ pub async fn commit(
         let mut preview = state.previews.lock().await;
         let staged = preview
             .as_ref()
-            .ok_or_else(|| AppError::Conflict("Preview expired; select the file again".into()))?;
+            .ok_or_else(|| AppError::Conflict(crate::messages::preview_expired()))?;
         if staged.token != body.preview_id {
-            return Err(AppError::Conflict(
-                "Preview does not match; select the file again".into(),
-            ));
+            return Err(AppError::Conflict(crate::messages::preview_mismatch()));
         }
         let staged = preview
             .take()
-            .ok_or_else(|| AppError::Conflict("Preview expired; select the file again".into()))?;
+            .ok_or_else(|| AppError::Conflict(crate::messages::preview_expired()))?;
         if staged.created.elapsed() > Duration::from_secs(600) {
-            return Err(AppError::Conflict(
-                "Preview expired; select the file again".into(),
-            ));
+            return Err(AppError::Conflict(crate::messages::preview_expired()));
         }
         staged
     };
@@ -253,9 +244,7 @@ pub async fn commit(
             if store.generation()? != prepared.generation
                 || bundle::fingerprint(&store.export(&s.paths)?)? != prepared.fingerprint
             {
-                return Err(AppError::Conflict(
-                    "Data changed since preview; preview the import again".into(),
-                ));
+                return Err(AppError::Conflict(crate::messages::preview_stale()));
             }
             let incoming = bundle::read(prepared.file.path())?;
             let result = replacement::replace(&s.paths, store, incoming);
@@ -284,7 +273,7 @@ async fn download(state: AppState, recovery: bool) -> AppResult<Response> {
             if recovery {
                 let source = replacement::recovery_path(&s.paths);
                 if !source.exists() {
-                    return Err(AppError::NotFound("No recovery copy is available".into()));
+                    return Err(AppError::NotFound(crate::messages::no_recovery()));
                 }
                 std::fs::copy(source, file.path())?;
                 Ok((file, None))

@@ -210,6 +210,100 @@ pub enum AwCommand {
     Doctor,
 }
 
+impl Cli {
+    pub fn parse_localized() -> Self {
+        use clap::error::{ContextKind, ErrorKind};
+        if !deepblock_server::messages::spanish() {
+            return Self::parse();
+        }
+        Self::try_parse().unwrap_or_else(|error| {
+            let code = error.exit_code();
+            match error.kind() {
+                ErrorKind::DisplayVersion => error.exit(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+                    let help = spanish_help(&error.to_string());
+                    if error.use_stderr() {
+                        eprint!("{help}");
+                    } else {
+                        print!("{help}");
+                    }
+                }
+                kind => {
+                    let message = match kind {
+                        ErrorKind::InvalidValue | ErrorKind::ValueValidation => "Valor no válido",
+                        ErrorKind::UnknownArgument => "Argumento desconocido",
+                        ErrorKind::InvalidSubcommand => "Subcomando no válido",
+                        ErrorKind::ArgumentConflict => "Argumentos incompatibles",
+                        ErrorKind::MissingRequiredArgument => "Falta un argumento obligatorio",
+                        ErrorKind::MissingSubcommand => "Falta un subcomando",
+                        ErrorKind::InvalidUtf8 => "Texto UTF-8 no válido",
+                        _ => "Error al leer el comando",
+                    };
+                    eprintln!("Error: {message}.");
+                    for key in [
+                        ContextKind::InvalidSubcommand,
+                        ContextKind::InvalidArg,
+                        ContextKind::InvalidValue,
+                    ] {
+                        if let Some(value) = error.get(key) {
+                            eprintln!("{value}");
+                        }
+                    }
+                    eprintln!("Consulta las opciones con deepb --help.");
+                }
+            }
+            std::process::exit(code)
+        })
+    }
+}
+
+// Clap generates these headings and built-in flag descriptions in English.
+// Keep subcommand names, flags and argument values identical in both languages.
+fn spanish_help(help: &str) -> String {
+    let mut result = help.to_owned();
+    for (english, spanish) in [
+        (
+            "Rust CLI scaffold for DeepBlock",
+            "Interfaz de línea de comandos de DeepBlock",
+        ),
+        (
+            "Annotate voluntary feedback without revising the schedule",
+            "Registra resultados opcionales sin cambiar el horario",
+        ),
+        (
+            "Offline migration, export and recovery (stop the server first)",
+            "Migración, exportación y recuperación sin conexión (detén primero el servidor)",
+        ),
+        (
+            "Print this message or the help of the given subcommand(s)",
+            "Muestra este mensaje o la ayuda del subcomando indicado",
+        ),
+        (
+            "Print help (see more with '--help')",
+            "Muestra la ayuda (más detalles con '--help')",
+        ),
+        (
+            "Print help (see a summary with '-h')",
+            "Muestra la ayuda (resumen con '-h')",
+        ),
+        ("Print help", "Muestra la ayuda"),
+        ("Print version", "Muestra la versión"),
+        ("Usage:", "Uso:"),
+        ("Commands:", "Comandos:"),
+        ("Options:", "Opciones:"),
+        ("Arguments:", "Argumentos:"),
+        ("[OPTIONS]", "[OPCIONES]"),
+        ("[COMMAND]", "[COMANDO]"),
+        ("<COMMAND>", "<COMANDO>"),
+        ("[possible values:", "[valores posibles:"),
+        ("[default:", "[por defecto:"),
+        ("[env:", "[variable:"),
+    ] {
+        result = result.replace(english, spanish);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use clap::Parser;

@@ -35,7 +35,7 @@ test("selected day survives navigation and historical reviews do not claim succe
   await expect(page.getByText("No recorded evidence yet")).toBeVisible();
   await expect(page.getByText("Not assessed", { exact: true })).toHaveCount(3);
   await expect(page.getByTestId("review-coverage")).toContainText(
-    "0 of 1 blocks",
+    "0 of 1 block",
   );
   await page
     .getByRole("navigation")
@@ -210,7 +210,7 @@ test('narrow history opens a modal and returns keyboard focus', async ({ page, r
   await page.goto('/planner');
   const trigger = page.getByRole('button', { name: 'Show history' });
   await trigger.click();
-  const drawer = page.getByRole('dialog', { name: 'Plan revisions' });
+  const drawer = page.getByRole('dialog', { name: 'Plan history' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText(firstIntent)).toBeVisible();
   await page.keyboard.press('Escape');

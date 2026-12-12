@@ -118,5 +118,5 @@ test('historical reflection records outcomes without rewriting the plan or creat
     id: block.id, start: block.start, duration: block.duration, type: block.type, status: block.status,
     actual_duration: 95, focus_rating: 3, metadata: { outcome_completed: true },
   });
-  await expect(page.getByTestId('review-coverage')).toContainText('1 of 1 blocks');
+  await expect(page.getByTestId('review-coverage')).toContainText('1 of 1 block');
 });

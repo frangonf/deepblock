@@ -47,9 +47,7 @@ pub struct PortablePlanning {
 impl PortablePlanning {
     pub fn validate(&self) -> AppResult<()> {
         if self.format_version != STORAGE_VERSION {
-            return Err(AppError::BadRequest(
-                "Unsupported portable format version".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::portable_version()));
         }
         let catalog: ContextCatalog = serde_json::from_value(
             self.resources
@@ -67,7 +65,7 @@ impl PortablePlanning {
                 "global" => {
                     let _: GlobalState = serde_json::from_value(value.clone())?;
                 }
-                _ => return Err(AppError::BadRequest("Unknown portable resource".into())),
+                _ => return Err(AppError::BadRequest(crate::messages::portable_resource())),
             }
         }
         for (date, day) in &self.days {
@@ -95,9 +93,7 @@ impl PortablePlanning {
                 || !self.days.contains_key(&intent.date)
                 || chrono::DateTime::parse_from_rfc3339(&intent.recorded_at).is_err()
             {
-                return Err(AppError::BadRequest(
-                    "Invalid portable intent snapshot".into(),
-                ));
+                return Err(AppError::BadRequest(crate::messages::portable_intent()));
             }
         }
         for date in self.notes.keys() {
@@ -112,23 +108,17 @@ impl PortablePlanning {
 
 fn validate_plan(date: &str, plan: &DayPlan) -> AppResult<()> {
     if plan.date != date || plan.schema_version != 1 || plan.revisions.is_empty() {
-        return Err(AppError::BadRequest(
-            "Invalid daily plan date or schema".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::plan_schema()));
     }
     let mut revisions = BTreeSet::new();
     for revision in &plan.revisions {
         if revision.id.is_empty() || !revisions.insert(&revision.id) {
-            return Err(AppError::BadRequest(
-                "Duplicate or empty revision identity".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::revision_id()));
         }
         let mut blocks = BTreeSet::new();
         for block in &revision.blocks {
             if block.id.is_empty() || !blocks.insert(&block.id) {
-                return Err(AppError::BadRequest(
-                    "Duplicate or empty block identity".into(),
-                ));
+                return Err(AppError::BadRequest(crate::messages::block_id()));
             }
         }
     }
@@ -158,7 +148,7 @@ pub fn validate_associations(
                 continue;
             }
             if !value.as_str().is_some_and(|id| ids.contains(&id)) {
-                return Err(AppError::BadRequest(format!("Unresolved {key}")));
+                return Err(AppError::BadRequest(crate::messages::unresolved(&key)));
             }
         }
     }
@@ -193,15 +183,11 @@ impl PlanningStore {
             )?;
             connection.execute_batch("COMMIT")?;
         } else if version != DATABASE_VERSION {
-            return Err(AppError::BadRequest(
-                "Unsupported planning database version".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::database_version()));
         }
         let check: String = connection.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
         if check != "ok" {
-            return Err(AppError::BadRequest(
-                "Planning database integrity check failed".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::database_integrity()));
         }
         let store = Self {
             connection: Mutex::new(connection),
@@ -251,14 +237,14 @@ impl PlanningStore {
                 || retained.1 != portable.resources
                 || retained.2 != portable.intents
             {
-                return Err(AppError::BadRequest("Migration verification failed".into()));
+                return Err(AppError::BadRequest(
+                    crate::messages::migration_verification(),
+                ));
             }
             let result: String =
                 connection.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
             if result != "ok" {
-                return Err(AppError::BadRequest(
-                    "Migration integrity check failed".into(),
-                ));
+                return Err(AppError::BadRequest(crate::messages::migration_integrity()));
             }
         }
         staged.as_file().sync_all()?;
@@ -326,7 +312,7 @@ impl PlanningStore {
             )
         {
             return Err(AppError::BadRequest(
-                "Replacement verification failed".into(),
+                crate::messages::replacement_verification(),
             ));
         }
         transaction.commit()?;
@@ -407,9 +393,7 @@ impl PlanningStore {
         let transaction = connection.transaction()?;
         let current: ContextCatalog = read_resource(&transaction, "context")?.unwrap_or_default();
         if &current != expected {
-            return Err(AppError::Conflict(
-                "Context changed; reload before saving".into(),
-            ));
+            return Err(AppError::Conflict(crate::messages::context_changed()));
         }
         if current
             .projects
@@ -420,9 +404,7 @@ impl PlanningStore {
                 .iter()
                 .any(|g| !catalog.goals.iter().any(|n| n.id == g.id))
         {
-            return Err(AppError::BadRequest(
-                "Existing context identities must be retained".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::context_ids()));
         }
         transaction.execute("INSERT INTO resources(key,document) VALUES ('context',?1) ON CONFLICT(key) DO UPDATE SET document=excluded.document", [serde_json::to_string(catalog)?])?;
         for day in read_structured(&transaction)?.0.into_values() {
@@ -478,7 +460,7 @@ fn read_resource<T: serde::de::DeserializeOwned>(
 
 fn insert_intent(connection: &Connection, intent: &IntentSnapshot) -> AppResult<()> {
     let timestamp = chrono::DateTime::parse_from_rfc3339(&intent.recorded_at)
-        .map_err(|_| AppError::BadRequest("Invalid intent timestamp".into()))?
+        .map_err(|_| AppError::BadRequest(crate::messages::intent_timestamp()))?
         .with_timezone(&chrono::Utc)
         .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
     connection.execute(
@@ -550,14 +532,12 @@ fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
             let path = entry.path();
             if path.extension().is_some_and(|e| e == "md") {
                 if !entry.file_type()?.is_file() {
-                    return Err(AppError::BadRequest(
-                        "Managed notes must be regular Markdown files".into(),
-                    ));
+                    return Err(AppError::BadRequest(crate::messages::note_files()));
                 }
                 let date = path
                     .file_stem()
                     .and_then(|s| s.to_str())
-                    .ok_or_else(|| AppError::BadRequest("Invalid note name".into()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::note_name()))?;
                 validate_date_param(date)?;
                 notes.insert(date.to_string(), fs::read_to_string(path)?);
             }
@@ -575,7 +555,7 @@ fn read_legacy(paths: &DeepBlockPaths) -> AppResult<PortablePlanning> {
                 let date = path
                     .file_stem()
                     .and_then(|s| s.to_str())
-                    .ok_or_else(|| AppError::BadRequest("Invalid daily filename".into()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::day_filename()))?;
                 validate_date_param(date)?;
                 let mut day: StoredDayPlan = persist::read_json_file(&path)?;
                 if day.history.is_none() && paths.history_file(date).exists() {
@@ -655,9 +635,7 @@ pub fn offline_lock(paths: &DeepBlockPaths) -> AppResult<fs::File> {
 pub fn restore_new(destination: &Path, mut portable: PortablePlanning) -> AppResult<()> {
     portable.validate()?;
     if destination.exists() {
-        return Err(AppError::Conflict(
-            "Restore requires a new destination directory".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::restore_destination()));
     }
     let parent = destination
         .parent()
@@ -699,9 +677,7 @@ pub fn restore_new(destination: &Path, mut portable: PortablePlanning) -> AppRes
 pub fn export_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
     let _owner = offline_lock(paths)?;
     if destination.exists() {
-        return Err(AppError::Conflict(
-            "Export destination already exists".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::export_destination()));
     }
     let store = PlanningStore::open(paths)?;
     if destination
@@ -717,9 +693,7 @@ pub fn export_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<(
 pub fn backup_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
     let _owner = offline_lock(paths)?;
     if destination.exists() {
-        return Err(AppError::Conflict(
-            "Backup destination already exists".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::backup_destination()));
     }
     let parent = destination
         .parent()
@@ -754,9 +728,7 @@ pub fn restore_backup(source: &Path, destination: &Path) -> AppResult<()> {
         || resources != portable.resources
         || intents != portable.intents
     {
-        return Err(AppError::BadRequest(
-            "Backup database does not match its portable manifest".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::backup_manifest()));
     }
     restore_new(destination, portable)
 }
