@@ -165,6 +165,8 @@ jobs:
         run: pnpm audit -r
       - name: Helper quality gates
         run: |
+          pnpm -C scripts/openapi run generate
+          git diff --exit-code -- apps/desktop/ui/src/lib/contract.d.ts
           mise run lint:scripts
           mise run test:scripts
           mise run licenses:bundle

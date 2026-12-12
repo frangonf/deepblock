@@ -1,10 +1,11 @@
+import type { components } from './contract';
 import { translate, requestError, language, fetchLocal } from '@/i18n';
 import { assertDataset, ensureDataset, retireDataset, checkDataset } from '@/lib/dataset';
 import { invokeTauriCommand, isTauriRuntime, resolveBrowserApiBaseUrl } from '@/lib/runtime';
 
-export type BlockType = 'focus' | 'shallow' | 'urgent' | 'break';
-export type BlockStatus = 'proposed' | 'confirmed' | 'cancelled' | 'done';
-export type RevisionCopyMode = 'all' | 'from_now' | 'empty';
+export type BlockType = components['schemas']['BlockType'];
+export type BlockStatus = components['schemas']['BlockStatus'];
+export type RevisionCopyMode = components['schemas']['RevisionCopyMode'];
 export type InteractionMode = 'focus' | 'reflect';
 export type BacklogStatus = 'todo' | 'inprogress' | 'done';
 export type ModulesResponse = { api_version: number; modules: Array<{ module_id: string; state: string; provider_id: string | null; failures: number; queued: number }> };
@@ -30,44 +31,13 @@ export function saveContext(base: ContextCatalog, catalog: ContextCatalog): Prom
   return apiFetch('/context', { method: 'PUT', body: JSON.stringify({ base, catalog }) });
 }
 
-export type RealityLog = {
-  total_active_seconds: number;
-  focus_score: number;
-  top_app: string;
-  category_breakdown: Record<string, number>;
-};
+export type RealityLog = components['schemas']['RealityLog'];
 
-export type Block = {
-  id: string;
-  label: string;
-  start: string;
-  duration: number;
-  type: BlockType;
-  status: BlockStatus;
-  created_at: string;
-  metadata: Record<string, unknown>;
-  content_path: string | null;
-  focus_rating: number | null;
-  actual_duration: number | null;
-  next_action: string | null;
-  artifacts: string[];
-  reality: RealityLog | null;
-};
+export type Block = components['schemas']['Block'];
 
-export type Revision = {
-  id: string;
-  created_at: string;
-  reason: string | null;
-  blocks: Block[];
-};
+export type Revision = components['schemas']['Revision'];
 
-export type DayPlan = {
-  schema_version: number;
-  date: string;
-  revisions: Revision[];
-  note_path: string | null;
-  change_log: Array<Record<string, unknown>>;
-};
+export type DayPlan = components['schemas']['DayPlan'];
 
 export type BlockDiff = {
   block_id: string;
@@ -206,27 +176,7 @@ export type ActivityWatchSummary = {
   };
 };
 
-export type ClientConfig = {
-  default_revision_copy_mode: RevisionCopyMode;
-  revision_strategy: 'manual' | 'timed' | 'every_change' | 'never';
-  revision_grace_minutes: number;
-  start_hour: number;
-  end_hour: number;
-  pixels_per_minute: number;
-  show_current_time_line: boolean;
-  toast_duration_ms: number;
-  time_format: '12h' | '24h';
-  default_duration: number;
-  default_type: BlockType;
-  rounding_interval: number;
-  min_duration: number;
-  max_duration: number;
-  notifications_enabled: boolean;
-  notify_minutes_before: number;
-  notify_on_block_start: boolean;
-  notify_on_block_end: boolean;
-  server_version: string;
-};
+export type ClientConfig = components['schemas']['ClientConfigResponse'];
 
 const explicitApiBaseUrl = import.meta.env.VITE_API_BASE as string | undefined;
 const fallbackWsUrl = import.meta.env.VITE_WS_URL as string | undefined;
@@ -423,25 +373,10 @@ export async function revisePlan(payload: { reason?: string; copy_mode?: Revisio
   });
 }
 
-export type ReplanBatchOperation =
-  | {
-      op: 'create';
-      block_id?: string;
-      metadata?: Block['metadata'];
-      label: string;
-      start: string;
-      duration: number;
-      type: BlockType;
-      status?: BlockStatus;
-      focus_rating?: number | null;
-      next_action?: string | null;
-      content_path?: string | null;
-    }
-  | { op: 'update'; block_id: string } & Record<string, unknown>
-  | { op: 'delete'; block_id: string };
+export type ReplanBatchOperation = components['schemas']['ReplanOperation'];
 
 export async function replanBatch(
-  payload: { reason?: string; base_revision?: Revision; copy_mode?: RevisionCopyMode; operations: ReplanBatchOperation[] },
+  payload: components['schemas']['ReplanRequest'],
   date?: string,
 ): Promise<DayPlan> {
   return apiFetch<DayPlan>(withDate('/plan/replan', date), {
@@ -542,7 +477,7 @@ export async function getConfig(): Promise<ClientConfig> {
   return apiFetch<ClientConfig>('/config');
 }
 
-export async function patchConfig(payload: Partial<ClientConfig>): Promise<ClientConfig> {
+export async function patchConfig(payload: components['schemas']['ClientConfigUpdate']): Promise<ClientConfig> {
   return apiFetch<ClientConfig>('/config', {
     method: 'PATCH',
     body: JSON.stringify(payload),
@@ -551,7 +486,7 @@ export async function patchConfig(payload: Partial<ClientConfig>): Promise<Clien
 
 export async function initializeDataset() { return ensureDataset(await apiBaseUrl()); }
 export async function refreshDatasetIdentity() { return checkDataset(await apiBaseUrl()); }
-export type StorageStatus = { generation: string; recovery_available: boolean; unavailable: boolean };
+export type StorageStatus = components['schemas']['StorageStatus'];
 export type StorageCounts = { days: number; revisions: number; intent_snapshots: number; backlog_items: number; projects: number; goals: number; notes: number; first_date: string | null; last_date: string | null };
 export type ImportPreview = { preview_id: string; current: StorageCounts; incoming: StorageCounts; notes_added: string[]; notes_overwritten: string[]; notes_removed: string[]; configuration_included: boolean };
 export function getStorageStatus(): Promise<StorageStatus> { return apiFetch('/storage/status'); }

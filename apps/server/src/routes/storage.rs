@@ -28,6 +28,7 @@ pub struct PreparedImport {
     created: Instant,
     file: NamedTempFile,
 }
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Serialize)]
 pub struct StorageStatus {
     generation: String,
