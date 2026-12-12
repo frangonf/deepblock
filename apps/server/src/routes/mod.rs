@@ -14,6 +14,7 @@ pub mod plans;
 pub mod range_review;
 mod restore;
 pub mod review;
+mod schedule;
 pub mod search;
 pub mod storage;
 pub mod ws;
@@ -127,6 +128,7 @@ pub fn router(state: AppState) -> Router {
         .route(PLAN, get(plans::get_plan_by_date))
         .route("/plan/revise", post(plans::revise_plan))
         .route(REPLAN, post(plans::replan_batch))
+        .route("/plan/schedule", post(schedule::schedule))
         .route("/plan/restore-revision", post(restore::restore_revision))
         .route("/plan/undo", post(plans::undo_plan))
         .route("/plan/redo", post(plans::redo_plan))

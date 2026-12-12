@@ -133,6 +133,38 @@ pub fn preview_replan(base: &DayPlan, request: ReplanRequest) -> AppResult<DayPl
     Ok(preview)
 }
 
+pub(super) fn start_revision(
+    plan: &mut DayPlan,
+    offset: usize,
+    reason: Option<String>,
+    copy_mode: Option<RevisionCopyMode>,
+) -> AppResult<()> {
+    let untouched_bootstrap = offset == 0
+        && plan.revisions.len() == 1
+        && plan.change_log.is_empty()
+        && plan.active_revision().is_some_and(|revision| {
+            revision.id == "A"
+                && revision.blocks.is_empty()
+                && revision.reason.as_deref() == Some("Initial plan")
+        });
+    if untouched_bootstrap {
+        let initial = &mut plan.revisions[0];
+        initial.created_at = now_timestamp();
+        if reason.is_some() {
+            initial.reason = reason;
+        }
+    } else {
+        crate::revision::append_revision_at(
+            plan,
+            offset + plan.revisions.len(),
+            reason,
+            copy_mode.unwrap_or(RevisionCopyMode::All),
+        )?;
+    }
+
+    Ok(())
+}
+
 fn apply_replan(
     plan: &mut DayPlan,
     request: ReplanRequest,
@@ -147,28 +179,7 @@ fn apply_replan(
         return Err(AppError::Conflict(crate::messages::draft_conflict()));
     }
 
-    let untouched_bootstrap = offset == 0
-        && plan.revisions.len() == 1
-        && plan.change_log.is_empty()
-        && plan.active_revision().is_some_and(|revision| {
-            revision.id == "A"
-                && revision.blocks.is_empty()
-                && revision.reason.as_deref() == Some("Initial plan")
-        });
-    if untouched_bootstrap {
-        let initial = &mut plan.revisions[0];
-        initial.created_at = now_timestamp();
-        if request.reason.is_some() {
-            initial.reason = request.reason;
-        }
-    } else {
-        crate::revision::append_revision_at(
-            plan,
-            offset + plan.revisions.len(),
-            request.reason,
-            request.copy_mode.unwrap_or(RevisionCopyMode::All),
-        )?;
-    }
+    start_revision(plan, offset, request.reason, request.copy_mode)?;
 
     // Client (draft) identifiers created inside this batch, mapped to the
     // server-generated block ids they resolve to.

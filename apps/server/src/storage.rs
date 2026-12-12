@@ -423,15 +423,35 @@ impl PlanningStore {
         let tx = connection.transaction()?;
         let result = change(&tx)?;
         let plan = result.borrow();
-        let catalog: ContextCatalog = read_resource(&tx, "context")?.unwrap_or_default();
+        Self::finish_edit(&tx, plan)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
+    // Multi-day writes share the undo, projection and intent paths with a
+    // normal save. No observer sees a partially committed series or move.
+    pub(crate) fn append_heads(&self, changes: &[(DayPlan, usize)]) -> AppResult<()> {
+        let mut connection = self.lock()?;
+        let tx = connection.transaction()?;
+        for (plan, position) in changes {
+            validate_date_param(&plan.date)?;
+            validate_plan(&plan.date, plan)?;
+            snapshots::append_head(&tx, plan, *position)?;
+            Self::finish_edit(&tx, plan)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn finish_edit(tx: &rusqlite::Transaction<'_>, plan: &DayPlan) -> AppResult<()> {
+        let catalog: ContextCatalog = read_resource(tx, "context")?.unwrap_or_default();
         for block in plan.active_revision().into_iter().flat_map(|r| &r.blocks) {
             validate_associations(&block.metadata, &catalog)?;
         }
-        revisions::collect(&tx, &plan.date)?;
-        projections::refresh(&tx, plan)?;
-        append_changed_intent(&tx, plan, &catalog)?;
-        tx.commit()?;
-        Ok(result)
+        revisions::collect(tx, &plan.date)?;
+        projections::refresh(tx, plan)?;
+        append_changed_intent(tx, plan, &catalog)?;
+        Ok(())
     }
 
     pub fn load_resource<T: serde::de::DeserializeOwned>(&self, key: &str) -> AppResult<Option<T>> {

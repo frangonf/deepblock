@@ -29,7 +29,7 @@ pub(super) struct RestoreRequest {
     source_revision: Revision,
 }
 
-fn fixed(block: &Block) -> bool {
+pub(super) fn fixed(block: &Block) -> bool {
     block.status != BlockStatus::Cancelled
         && block
             .metadata
