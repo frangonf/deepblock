@@ -11,7 +11,7 @@ A bundle contains `manifest.json`, `planning.json`, managed daily Markdown files
 under `notes/YYYY-MM-DD.md`, and existing TOML under
 `configuration/config.toml`. The manifest lists entry sizes and SHA-256 hashes.
 Archive schema version 1 is separate from portable planning format version 1
-and planning database schema version 3.
+and planning database schema version 4.
 
 Planning JSON preserves all days, revisions, change logs, feedback, arbitrary
 metadata, retained undo/redo, backlog, context identities, durable mode and

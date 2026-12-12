@@ -1,4 +1,5 @@
 //! Canonical structured planning storage. Never shared with observation workers.
+mod revisions;
 #[cfg(test)]
 mod snapshot_tests;
 mod snapshots;
@@ -22,7 +23,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 3;
+pub const DATABASE_VERSION: u32 = 4;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -196,7 +197,7 @@ impl PlanningStore {
                     [uuid::Uuid::new_v4().to_string()],
                 )?;
             }
-            snapshots::install(&tx)?;
+            snapshots::install(&tx, version)?;
             tx.commit()?;
         }
         let store = Self {
@@ -221,7 +222,7 @@ impl PlanningStore {
             connection.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")?;
             let transaction = connection.transaction()?;
             transaction.execute_batch(include_str!("planning-schema.sql"))?;
-            snapshots::install(&transaction)?;
+            snapshots::install(&transaction, 2)?;
             transaction.execute(
                 "INSERT INTO dataset VALUES (1,?1)",
                 [uuid::Uuid::new_v4().to_string()],
@@ -271,14 +272,14 @@ impl PlanningStore {
 
     pub(crate) fn load_plan(&self, date: &str) -> AppResult<Option<DayPlan>> {
         validate_date_param(date)?;
-        let document: Option<String> = self
-            .lock()?
+        let connection = self.lock()?;
+        let document: Option<String> = connection
             .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
                 r.get(0)
             })
             .optional()?;
         document
-            .map(|s| serde_json::from_str(&s).map_err(Into::into))
+            .map(|s| revisions::read(&connection, &s, 0))
             .transpose()
     }
 
@@ -374,6 +375,7 @@ impl PlanningStore {
         for block in plan.active_revision().into_iter().flat_map(|r| &r.blocks) {
             validate_associations(&block.metadata, &catalog)?;
         }
+        revisions::collect(&tx, &plan.date)?;
         append_changed_intent(&tx, plan, &catalog)?;
         tx.commit()?;
         Ok(result)
@@ -395,7 +397,7 @@ impl PlanningStore {
         let connection = self.lock()?;
         let mut statement = connection.prepare("SELECT document FROM days ORDER BY date DESC")?;
         for row in statement.query_map([], |r| r.get::<_, String>(0))? {
-            let plan: DayPlan = serde_json::from_str(&row?)?;
+            let plan = revisions::read(&connection, &row?, 0)?;
             if let Some(revision) = plan.active_revision() {
                 for block in &revision.blocks {
                     if !visit(&plan.date, block) {
@@ -414,7 +416,7 @@ impl PlanningStore {
             .prepare("SELECT document FROM days WHERE date >= ?1 AND date <= ?2 ORDER BY date")?;
         let mut days = Vec::new();
         for row in statement.query_map(params![start, end], |r| r.get::<_, String>(0))? {
-            days.push(serde_json::from_str::<DayPlan>(&row?)?);
+            days.push(revisions::read(&connection, &row?, 0)?);
         }
         Ok(days)
     }
@@ -470,7 +472,7 @@ impl PlanningStore {
         {
             let mut days = transaction.prepare("SELECT document FROM days ORDER BY date")?;
             for row in days.query_map([], |r| r.get::<_, String>(0))? {
-                let plan: DayPlan = serde_json::from_str(&row?)?;
+                let plan = revisions::read(&transaction, &row?, 0)?;
                 append_changed_intent(&transaction, &plan, catalog)?;
             }
         }
@@ -583,11 +585,11 @@ fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
                 days.insert(date, serde_json::from_str(&document)?);
             }
         }
-        DATABASE_VERSION => {
+        3 | DATABASE_VERSION => {
             let mut statement = connection.prepare("SELECT date FROM days ORDER BY date")?;
             for row in statement.query_map([], |r| r.get::<_, String>(0))? {
                 let date = row?;
-                let day = snapshots::load(connection, &date)?
+                let day = snapshots::load_version(connection, &date, version == 3)?
                     .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
                 days.insert(date, day);
             }

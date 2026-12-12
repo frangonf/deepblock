@@ -1,5 +1,5 @@
 //! SQLite history stacks. Only migration, export and explicit replacement need all snapshots.
-use super::{StoredDayPlan, validate_plan};
+use super::{StoredDayPlan, revisions, validate_plan};
 use crate::{
     error::{AppError, AppResult},
     history::{HISTORY_DEPTH, PlanHistory},
@@ -8,8 +8,11 @@ use crate::{
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-pub(super) fn install(tx: &Transaction<'_>) -> AppResult<()> {
-    tx.execute_batch(include_str!("history.sql"))?;
+pub(super) fn install(tx: &Transaction<'_>, version: u32) -> AppResult<()> {
+    if version < 3 {
+        tx.execute_batch(include_str!("history.sql"))?;
+    }
+    tx.execute_batch(include_str!("revisions.sql"))?;
     // Finish the scan before rewriting rows. Keep only one day's history in memory.
     let dates = tx
         .prepare("SELECT date FROM days ORDER BY date")?
@@ -21,7 +24,11 @@ pub(super) fn install(tx: &Transaction<'_>) -> AppResult<()> {
             tx.query_row("SELECT document FROM days WHERE date=?1", [&date], |r| {
                 r.get(0)
             })?;
-        let original: StoredDayPlan = serde_json::from_str(&document)?;
+        let original: StoredDayPlan = if version == 3 {
+            load_version(tx, &date, true)?.ok_or(rusqlite::Error::QueryReturnedNoRows)?
+        } else {
+            serde_json::from_str(&document)?
+        };
         validate_plan(&date, &original.plan)?;
         replace(tx, &original)?;
         if load(tx, &date)?.as_ref() != Some(&original) {
@@ -32,6 +39,20 @@ pub(super) fn install(tx: &Transaction<'_>) -> AppResult<()> {
 }
 
 pub(super) fn load(db: &Connection, date: &str) -> AppResult<Option<StoredDayPlan>> {
+    load_version(db, date, false)
+}
+pub(super) fn load_version(
+    db: &Connection,
+    date: &str,
+    legacy: bool,
+) -> AppResult<Option<StoredDayPlan>> {
+    let decode = |s: &str, id| {
+        if legacy {
+            Ok(serde_json::from_str(s)?)
+        } else {
+            revisions::read(db, s, id)
+        }
+    };
     let row = db
         .query_row(
             "SELECT document,has_history FROM days WHERE date=?1",
@@ -44,8 +65,8 @@ pub(super) fn load(db: &Connection, date: &str) -> AppResult<Option<StoredDayPla
     };
     let mut history = has_history.then(PlanHistory::default);
     if let Some(history) = &mut history {
-        let mut query =
-            db.prepare("SELECT redo,document FROM day_snapshots WHERE date=?1 ORDER BY redo,id")?;
+        let mut query = db
+            .prepare("SELECT redo,document,id FROM day_snapshots WHERE date=?1 ORDER BY redo,id")?;
         let mut rows = query.query([date])?;
         while let Some(row) = rows.next()? {
             let stack = if row.get::<_, bool>(0)? {
@@ -53,11 +74,11 @@ pub(super) fn load(db: &Connection, date: &str) -> AppResult<Option<StoredDayPla
             } else {
                 &mut history.undo
             };
-            stack.push_back(serde_json::from_str(&row.get::<_, String>(1)?)?);
+            stack.push_back(decode(&row.get::<_, String>(1)?, row.get(2)?)?);
         }
     }
     Ok(Some(StoredDayPlan {
-        plan: serde_json::from_str(&document)?,
+        plan: decode(&document, 0)?,
         history,
     }))
 }
@@ -65,7 +86,8 @@ pub(super) fn load(db: &Connection, date: &str) -> AppResult<Option<StoredDayPla
 pub(super) fn write(tx: &Transaction<'_>, plan: &DayPlan, has_history: bool) -> AppResult<()> {
     tx.execute("INSERT INTO days(date,document,has_history) VALUES (?1,?2,?3)
         ON CONFLICT(date) DO UPDATE SET document=excluded.document,has_history=excluded.has_history",
-        params![plan.date, serde_json::to_string(plan)?,has_history])?;
+        params![plan.date, revisions::header(plan)?,has_history])?;
+    revisions::link(tx, plan, 0)?;
     Ok(())
 }
 
@@ -79,18 +101,23 @@ pub(super) fn replace(tx: &Transaction<'_>, day: &StoredDayPlan) -> AppResult<()
         for (redo, stack) in [(false, &history.undo), (true, &history.redo)] {
             for plan in stack {
                 validate_plan(date, plan)?;
-                insert.execute(params![date, redo, serde_json::to_string(plan)?])?;
+                let id = insert.insert(params![date, redo, revisions::header(plan)?])?;
+                revisions::link(tx, plan, id)?;
             }
         }
     }
-    Ok(())
+    revisions::collect(tx, date)
 }
 
 // The date lock covers the entire edit. Copy the persisted pre-edit document
 // directly, without decoding it again or rewriting any older snapshots.
 fn push_current(tx: &Transaction<'_>, date: &str, redo: bool) -> AppResult<usize> {
-    Ok(tx.execute("INSERT INTO day_snapshots(date,redo,document) SELECT date,?2,document FROM days WHERE date=?1",
-        params![date,redo])?)
+    let changed=tx.execute("INSERT INTO day_snapshots(date,redo,document) SELECT date,?2,document FROM days WHERE date=?1",
+        params![date,redo])?;
+    if changed == 1 {
+        tx.execute("INSERT INTO revision_links SELECT date,?2,position,digest FROM revision_links WHERE date=?1 AND snapshot=0",params![date,tx.last_insert_rowid()])?;
+    }
+    Ok(changed)
 }
 
 pub(super) fn edit(tx: &Transaction<'_>, plan: &DayPlan) -> AppResult<()> {
@@ -99,10 +126,12 @@ pub(super) fn edit(tx: &Transaction<'_>, plan: &DayPlan) -> AppResult<()> {
     write(tx, plan, true)?;
     if first {
         // An untouched day exists only as a deterministic, virtual revision A.
+        let bootstrap = DayPlan::bootstrap(date);
         tx.execute(
             "INSERT INTO day_snapshots(date,redo,document) VALUES (?1,0,?2)",
-            params![date, serde_json::to_string(&DayPlan::bootstrap(date))?],
+            params![date, revisions::header(&bootstrap)?],
         )?;
+        revisions::link(tx, &bootstrap, tx.last_insert_rowid())?;
     }
     tx.execute("DELETE FROM day_snapshots WHERE date=?1 AND redo=1", [date])?;
     tx.execute(
@@ -128,7 +157,7 @@ pub(super) fn step(tx: &Transaction<'_>, date: &str, redo: bool) -> AppResult<Da
                 messages::undo()
             })
         })?;
-    let next: DayPlan = serde_json::from_str(&document)?;
+    let next = revisions::read(tx, &document, id)?;
     validate_plan(date, &next)?;
     push_current(tx, date, !redo)?;
     tx.execute("DELETE FROM day_snapshots WHERE id=?1", [id])?;

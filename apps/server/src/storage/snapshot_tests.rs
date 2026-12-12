@@ -133,3 +133,49 @@ fn a_malformed_later_day_rolls_back_the_whole_upgrade() {
         Some(original)
     );
 }
+
+#[test]
+fn schema_three_shares_identical_payloads_and_collects_abandoned_branches() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let (db, mut original) = legacy(&state);
+    db.execute_batch(include_str!("history.sql")).unwrap();
+    let mut second = original.plan.revisions[0].clone();
+    second.id = "B".to_owned();
+    original.plan.revisions.push(second);
+    db.execute(
+        "UPDATE days SET document=?1,has_history=1",
+        [serde_json::to_string(&original.plan).unwrap()],
+    )
+    .unwrap();
+    let history = original.history.as_mut().unwrap();
+    history.undo.push_back(plan(3));
+    for (flag, stack) in [(0, &history.undo), (1, &history.redo)] {
+        for p in stack {
+            db.execute(
+                "INSERT INTO day_snapshots(date,redo,document) VALUES (?1,?2,?3)",
+                params![DATE, flag, serde_json::to_string(p).unwrap()],
+            )
+            .unwrap();
+        }
+    }
+    assert_eq!(super::read_structured(&db).unwrap().0[DATE], original);
+    let store = state.planning_store().unwrap();
+    assert_eq!(store.load_day(DATE).unwrap(), Some(original));
+    let counts = || {
+        db.query_row(
+            "SELECT (SELECT count(*) FROM revision_content),(SELECT count(*) FROM revision_links)",
+            [],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(counts(), (6, 7));
+    assert_eq!(store.step_history(DATE, false).unwrap(), plan(3));
+    store.commit_edit(plan(6)).unwrap();
+    assert_eq!(counts(), (4, 4));
+    assert_eq!(state.load_plan(DATE).unwrap(), plan(6));
+    db.execute("DELETE FROM revision_links WHERE snapshot=0", [])
+        .unwrap();
+    assert!(state.load_plan(DATE).is_err());
+}
