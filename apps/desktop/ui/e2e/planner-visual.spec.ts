@@ -23,8 +23,12 @@ test.beforeEach(async ({ page }) => {
 test('first plan on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openScene(page, '2062-02-02', 'en', 'light');
-  await expect(page.getByText('Choose one intention')).toBeVisible();
-  await expect(page.getByTestId('planner-workspace')).toHaveScreenshot('empty.png', image);
+  await expect(page.getByTestId('calendar-event')).toHaveCount(0);
+  await expect(page.getByTestId('planner-commit-replan')).toBeDisabled();
+  const guide = page.getByRole('complementary', { name: 'Choose one intention' });
+  await expect(guide.getByRole('button', { name: 'Plan a first step' })).toBeVisible();
+  await expect(guide).toHaveScreenshot('empty.png', image);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('dense schedule, fixed conflict and alternative', async ({ page, request }) => {
