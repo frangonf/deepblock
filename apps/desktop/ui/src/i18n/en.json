@@ -888,5 +888,18 @@
     "remove": "Remove rules",
     "block": "Block to prepare",
     "search": "Find related notes · {{term}}"
+  },
+  "inbox": {
+    "title": "Optional self-hosted inbox",
+    "hint": "Use a separate access token. Only connect to your trusted HTTPS server. The server sees file size, identifiers and connection metadata.",
+    "address": "Server origin without a trailing slash",
+    "token": "Inbox access token",
+    "send": "Send encrypted task",
+    "sent": "Sent as {{id}}",
+    "refresh": "Check inbox",
+    "found": "{{value}} files available",
+    "id": "Encrypted task ID",
+    "preview": "Decrypt for review",
+    "error": "Check the origin, token, connection and passphrase."
   }
 }

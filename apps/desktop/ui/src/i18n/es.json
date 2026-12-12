@@ -888,5 +888,18 @@
     "remove": "Eliminar reglas",
     "block": "Bloque que preparar",
     "search": "Buscar notas relacionadas · {{term}}"
+  },
+  "inbox": {
+    "title": "Bandeja opcional en tu servidor",
+    "hint": "Usa un token de acceso independiente. Conéctate solo a tu servidor HTTPS de confianza. El servidor ve el tamaño, los identificadores y los metadatos de conexión.",
+    "address": "Origen del servidor sin barra final",
+    "token": "Token de la bandeja",
+    "send": "Enviar tarea cifrada",
+    "sent": "Se envió como {{id}}",
+    "refresh": "Consultar bandeja",
+    "found": "{{value}} archivos disponibles",
+    "id": "Identificador de tarea cifrada",
+    "preview": "Descifrar para revisar",
+    "error": "Comprueba el origen, el token, la conexión y la frase de acceso."
   }
 }

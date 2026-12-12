@@ -128,15 +128,17 @@ async fn saturated_and_failing_optional_workers_leave_plan_and_note_saves_respon
         .register("processing", worker.clone())
         .unwrap();
     let router = app(state);
-    let stalled = worker.submit(task("stall", 2000)).unwrap();
+    // Keep saturation active for all 30 saves even near the 250 ms latency ceiling.
+    // The short expiry path is tested separately above.
+    let stalled = worker.submit(task("stall", 9000)).unwrap();
     for _ in 0..50 {
         if matches!(stalled.status(), JobStatus::Running) {
             break;
         }
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
-    let queued = worker.submit(task("stall", 2000)).unwrap();
-    let queued_second = worker.submit(task("stall", 2000)).unwrap();
+    let queued = worker.submit(task("stall", 9000)).unwrap();
+    let queued_second = worker.submit(task("stall", 9000)).unwrap();
     assert!(worker.submit(task("fast", 100)).is_err());
     let mut latencies = Vec::new();
     for n in 0..30 {

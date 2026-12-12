@@ -139,6 +139,8 @@ test.after(async () => {
 test('desktop runtime loads the planner and help routes in Tauri', { timeout: 90_000 }, async () => {
   await waitForBodyText('DeepBlock', 60_000);
   await waitForBodyText('Planner', 60_000);
+  // Wait for the lazy planner to settle before the driver targets the sidebar.
+  await waitForBodyText('Add block', 30_000);
 
   const helpLink = await client.findElement('xpath', "//a[normalize-space()='Help']");
   await client.elementClick(elementId(helpLink));

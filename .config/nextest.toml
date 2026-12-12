@@ -1,0 +1,5 @@
+# Exclude competing test processes while measuring real SQLite and file writes.
+# The same saturation load, save count and latency limit still apply.
+[[profile.default.overrides]]
+filter = 'test(=saturated_and_failing_optional_workers_leave_plan_and_note_saves_responsive) | test(=report_storage_save_baseline)'
+threads-required = "num-test-threads"

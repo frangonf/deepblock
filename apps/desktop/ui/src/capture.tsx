@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
 import { changeLanguage, language } from '@/i18n';
 import { seal, saveEnvelope } from '@/lib/exchange';
+import { Inbox } from '@/components/Inbox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
@@ -33,6 +34,10 @@ function Capture() {
         } catch {show(t('exchange.failed'));}
         finally {wait(false);}
       }}>{t('exchange.create')}</Button>
+      <Inbox ready={!!label.trim() && secret.trim().length>=16 && secret===confirm} send={async()=>{
+        const data=new TextEncoder().encode(JSON.stringify({id,label:label.trim()}));
+        return seal('capture',data.buffer,secret);
+      }}/>
     </fieldset>
     <p role="status">{id?result:t('exchange.unsupported')}</p>
   </main>;

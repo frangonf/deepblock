@@ -15,3 +15,19 @@ Save an encrypted snapshot of up to 10 MiB. This wraps a standard portable bundl
 ## Format and review
 
 Version 1 uses Web Crypto with PBKDF2-HMAC-SHA256 at [600,000 iterations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2), a fresh random 16-byte salt, AES-256-GCM and a fresh random [12-byte IV](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams) per file. The authenticated additional data binds the version and kind. The envelope stores salt, IV and ciphertext with tag as base64. This is experimental code. It has no independent security audit, sender verification, automatic synchronization, revocation or replay protection for snapshots. It does not encrypt the live database.
+
+## Optional personal capture inbox
+
+For asynchronous task delivery, run `mise exec -- node scripts/inbox.ts` separately. It binds to 127.0.0.1 port 8021 and only handles small encrypted captures. The service needs these environment variables supplied at launch.
+
+| Variable | Value |
+|---|---|
+| DEEPBLOCK_INBOX_DIR | An empty private directory outside the repository used only by the inbox |
+| DEEPBLOCK_INBOX_TOKEN | A random 32-byte token encoded as 64 lowercase hex characters, separate from the encryption passphrase |
+| DEEPBLOCK_INBOX_ORIGINS | A comma-separated list of exact trusted client origins, without trailing slashes |
+
+For remote access, use a trusted HTTPS reverse proxy for /inbox and /inbox/{id} with request limits. Keep the planning API on loopback. Keep tokens out of URLs, logs and source control. The optional service has a single access token. Anyone with it can read and add encrypted files. Rotate it by updating the environment and restarting the service. Store trusted client code separately from an untrusted file host.
+
+On the capture page enter the task and passphrase. Under Optional self-hosted inbox enter the HTTPS origin and separate token, then choose Send encrypted task. The page returns a file identifier. In Settings enter the same passphrase, origin and token. Check inbox, select that ID, decrypt and review before accepting. A file remains available for another device. This is additive task delivery. It does not propagate status changes, deletions, notes or schedule edits. Without a connection, use the encrypted download instead.
+
+The service can observe timing, addresses, identifiers and sizes. It can withhold or replay files. Each capture is limited to 16 KiB. At 500 files it refuses new deliveries. The operator manages retention in the dedicated directory. Removing an encrypted file has no effect on a previously accepted task. No public instance or scheduled service is provisioned.
