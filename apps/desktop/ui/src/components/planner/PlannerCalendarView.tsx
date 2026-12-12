@@ -235,10 +235,12 @@ function PlannerTimeGridEvent({
     if (calendarEvent.isEditable) {
       event.setAttribute("aria-label", accessibleSummary);
       event.setAttribute("role", "button");
+      event.setAttribute('aria-keyshortcuts', 'Enter Space Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown');
       event.tabIndex = 0;
     } else {
       event.removeAttribute("aria-label");
       event.removeAttribute("role");
+      event.removeAttribute("aria-keyshortcuts");
       event.removeAttribute("tabindex");
     }
   }, [accessibleSummary, calendarEvent.isEditable]);
@@ -365,7 +367,8 @@ function PlannerInlineEditor({
   const editorRef = useRef<HTMLDivElement | null>(null);
   const [placement, setPlacement] = useState({ left: 16, top: 16, docked: false });
   const [error, setError] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [initialValues] = useState(form.values);
+  const dirty = initialValues !== form.values;
 
   useLayoutEffect(() => {
     const editor = editorRef.current;
@@ -454,7 +457,7 @@ function PlannerInlineEditor({
       </div>
       <form
         className="grid gap-3"
-        onChange={() => setDirty(true)}
+        onChange={() => setError(null)}
         onSubmit={(event) => {
           event.preventDefault();
           try {
@@ -648,6 +651,7 @@ function RevisionCalendarRuntime({
   const [editorState, setEditorState] = useState<InlineEditorState | null>(
     null,
   );
+  const [announcement, setAnnouncement] = useState('');
   const blockDrag = useRef<CalendarGesture | null>(null);
   const blockDragFrame = useRef(0);
   const [blockPreview, setBlockPreview] = useState<{
@@ -1068,6 +1072,7 @@ function RevisionCalendarRuntime({
       )}
       style={scheduleSurfaceStyle}
     >
+      {isEditable && <span className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</span>}
       <div
         ref={columnRef}
         className="planner-calendar__column"
@@ -1087,9 +1092,42 @@ function RevisionCalendarRuntime({
           if (blockDrag.current?.active) updateBlockPreview(column);
         }}
         onKeyDownCapture={(event) => {
-          if (!isEditable || event.repeat || (event.key !== 'Enter' && event.key !== ' ') || !(event.target instanceof Element)) return;
+          if (!isEditable || editorState || event.repeat || event.ctrlKey || event.metaKey ||
+              event.nativeEvent.isComposing || !(event.target instanceof Element)) return;
           const id = event.target.closest('.sx__time-grid-event')?.getAttribute('data-event-id');
           if (!id) return;
+          if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+            event.preventDefault();
+            event.stopPropagation();
+            const block = revision.blocks.find(item=>item.id===id);
+            if (!block || !onDraftUpdate) return;
+            const delta = event.key === 'ArrowUp' ? -slotStep : slotStep;
+            const start = parseTime(block.start) + (event.shiftKey ? 0 : delta);
+            const duration = block.duration + (event.shiftKey ? delta : 0);
+            if (start < startBoundary || start + duration > endBoundary ||
+                (event.shiftKey && (duration < (config?.min_duration ?? 15) || duration > (config?.max_duration ?? 480)))) {
+              setAnnouncement(t('adjust.limit'));
+              toast.error(t('adjust.limit'));
+              return;
+            }
+            try {
+              onDraftUpdate(id, event.shiftKey ? { duration } : { start: formatTime(start) });
+              setAnnouncement(t('adjust.changed', {label:block.label, start:formatClockLabel(formatTime(start),timeFormat), duration:formatMinutes(duration)}));
+              const origin = event.target;
+              requestAnimationFrame(() => {
+                if (document.activeElement !== origin && document.activeElement !== document.body) return;
+                const target = findBlockElement(surfaceRef.current, id)?.closest<HTMLElement>('.sx__time-grid-event');
+                target?.focus({ preventScroll:true });
+                target?.scrollIntoView({block:'nearest',inline:'nearest'});
+              });
+            } catch (error) {
+              const message = error instanceof Error ? error.message : t('planner.noSpace');
+              setAnnouncement(message);
+              toast.error(message);
+            }
+            return;
+          }
+          if (event.altKey || (event.key !== 'Enter' && event.key !== ' ')) return;
           // Cancel the activating key before the editor's focused input can submit.
           event.preventDefault();
           event.stopPropagation();

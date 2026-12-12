@@ -928,5 +928,16 @@
     "overlap": "Shares time with {{names}}.",
     "alternate": "Use next gap at {{start}}",
     "remaining": "Select remaining flexible blocks"
+  },
+  "adjust": {
+    "title": "Adjust time · {{step}} min steps",
+    "earlier": "Earlier",
+    "later": "Later",
+    "shorter": "Shorter",
+    "longer": "Longer",
+    "limit": "This change exceeds the visible hours or duration limits.",
+    "changed": "{{label}} in draft at {{start}} for {{duration}}",
+    "value": "{{start}} · {{duration}} min",
+    "help": "Focus a calendar block and press Alt+↑ or Alt+↓ to move it. Add Shift to shorten or extend it. Open the block and choose Adjust time for the same controls without dragging. All changes stay in your draft."
   }
 }

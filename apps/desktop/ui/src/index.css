@@ -845,3 +845,13 @@ textarea:disabled {
   .planner-calendar__revision { row-gap: 4px; }
   .planner-calendar__revision > :first-child { padding-block: 4px; }
 }
+
+.planner-adjust summary, .planner-fixed { min-height: 28px; align-content: center; }
+.planner-calendar .sx__time-grid-event:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -2px; }
+.planner-save-bar__status button { cursor: pointer; min-height: 32px; }
+@media (pointer: coarse), (max-width: 580px) {
+  .planner-adjust summary, .planner-fixed, .planner-tools summary, .planner-tools label:has(input[type=checkbox]),
+  .planner-adjust button, .planner-save-bar__status button { min-height: 44px; align-content: center; }
+  .planner-fixed input, .planner-tools input[type=checkbox] { width: 18px; height: 18px; }
+  .planner-calendar__inline-editor form > div:last-child { position: sticky; bottom: 0; background: var(--db-surface); }
+}
