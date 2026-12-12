@@ -80,8 +80,15 @@ fn report_storage_save_baseline() {
             .unwrap();
         note_times.push(start.elapsed().as_micros());
     }
+    // Broad regression guard for isolated local writes, including debug builds.
     plan_times.sort_unstable();
     note_times.sort_unstable();
+    for timings in [&plan_times, &note_times] {
+        assert!(
+            timings[94] < 250_000,
+            "local save p95 exceeded 250 ms: {timings:?}"
+        );
+    }
     eprintln!(
         "storage baseline (100 saves, microseconds): plan p50={} p95={}; note p50={} p95={}",
         plan_times[49], plan_times[94], note_times[49], note_times[94]

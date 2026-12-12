@@ -30,7 +30,7 @@ DEEPBLOCK_CANDIDATE_SERVER=/path/to/candidate/deepblock-server \
 mise exec -- cargo test --locked -p deepblock-server --test candidate_recovery -- --nocapture
 ```
 
-The synthetic storage and loopback tests report p50 and p95 in microseconds. Record the workload, build profile and hardware alongside timings. Compare like profiles under similar load.
+The synthetic storage and loopback tests report p50 and p95 in microseconds. Record the workload, build profile and hardware alongside timings. Compare like profiles under similar load. The local storage smoke test fails if the 95th of 100 sorted plan or note writes reaches 250 ms. This generous regression budget includes debug builds. An empty editable day offers a dismissible first-step guide. Its dismissal stays local to the current dataset and browser.
 
 ## Before stable distribution
 

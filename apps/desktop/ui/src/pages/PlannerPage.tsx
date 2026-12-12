@@ -1,3 +1,4 @@
+import { FirstPlan } from "@/components/planner/FirstPlan";
 import { DayTemplate } from "@/components/planner/DayTemplate";
 import { FocusSummary } from "@/components/planner/FocusSummary";
 import { useTranslation } from 'react-i18next';
@@ -542,6 +543,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         ) : !plan ? null : (
           <Card className="planner-plan">
             <CardContent className="p-3">
+              {canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
               <Tabs
                 value={plannerView}
                 onValueChange={(value) =>
