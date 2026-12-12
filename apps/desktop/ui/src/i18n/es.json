@@ -832,5 +832,12 @@
     "unrelated": "Otra actividad",
     "unsure": "Sin clasificar",
     "total": "Has identificado {{time}} s como investigación de apoyo."
+  },
+  "shift": {
+    "title": "Replanificar tras una interrupción",
+    "delay": "Minutos de retraso",
+    "hint": "Elige solo los bloques que pueden retrasarse. El resto se mantiene en su sitio.",
+    "blocked": "No hay espacio para estos cambios.",
+    "apply": "Añadir cambios al borrador"
   }
 }

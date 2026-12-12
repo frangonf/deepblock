@@ -832,5 +832,12 @@
     "unrelated": "Other activity",
     "unsure": "Unclassified",
     "total": "You identified {{time}} s as supporting research."
+  },
+  "shift": {
+    "title": "Replan after an interruption",
+    "delay": "Delay in minutes",
+    "hint": "Select only the blocks that can move later. Everything else stays in place.",
+    "blocked": "No safe fit for these changes.",
+    "apply": "Add shifts to draft"
   }
 }

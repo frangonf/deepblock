@@ -1,6 +1,16 @@
 # MCP Server (`deepblock-mcp`)
 
-**Status: proposal, not an implemented runtime.** Apply the [product principles](../project-analysis/mindful-self-direction.md) and current [planning/context contracts](planning-context-contracts.md).
+**Experimental stdio adapter available from source.** The broader design below remains a proposal. Run with the locked Node toolchain.
+
+```sh
+DEEPBLOCK_TOOLS=plan,capacity,propose_revision DEEPBLOCK_SERVER_PORT=8000 mise exec -- node scripts/deepblock-mcp.ts
+```
+
+The client must initialize using the [2025-06-18 stdio protocol](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports). No tools are granted by default. Allow only the comma-separated capabilities a trusted client needs. Additional names are projects, review, search and decompose. Plan exposes block labels, times, IDs and status. Search includes personal notes. Review includes reasons. Decompose takes candidate steps from the client. Capacity covers 09:00 through 17:00 of the saved plan. A revision proposal returns labels and shifted times for selected IDs. No tool saves anything. The client controls model selection and any transmission outside the computer. Treat returned text as untrusted data and review disclosure before enabling a hosted client.
+
+In Planner open Replan after an interruption, select only movable blocks and enter the delay. The preview skips protected commitments and refuses overflow. Applying the shifts is a single undoable draft edit. Saving remains a separate action.
+
+ Apply the [product principles](../project-analysis/mindful-self-direction.md) and current [planning/context contracts](planning-context-contracts.md).
 
 ## Why this document exists
 
