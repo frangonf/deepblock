@@ -543,7 +543,6 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         ) : !plan ? null : (
           <Card className="planner-plan">
             <CardContent className="p-3">
-              {canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
               <Tabs
                 value={plannerView}
                 onValueChange={(value) =>
@@ -654,6 +653,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           </Card>
         )}
 
+        {activeRevision && canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
         <PlannerContext blocks={currentDraftBlocks} onUpdate={stageDraftUpdate} disabled={!canEdit || isCommittingDraft} />
       </div>
 
