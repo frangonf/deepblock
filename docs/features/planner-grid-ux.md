@@ -179,3 +179,7 @@ not proof of calendar drag behavior or native desktop rendering.
 ## Seeing the day
 
 Use Fit day for a chronological overview of live commitments and gaps. Each bar shares a scale from the earliest start to the latest end. Select a row to edit it in the same draft. The expand button beside the date hides navigation and supporting tools until toggled again. Calendar keeps the detailed timeline and List keeps reordering controls.
+
+## Quick entry
+
+Add block suggests the next gap that fits the default duration, from the current minute today or 09:00 on future dates. It considers the local draft within configured hours. When no gap fits, choose the time manually. Type a label with a trailing 24-hour range such as `Write proposal 9–11` or `Leer 14:15-15:00`. Select the time suggestion to use the range or leave the label literal. Block details contains status, rating, artifact path and next action. Apply to draft and save separately.

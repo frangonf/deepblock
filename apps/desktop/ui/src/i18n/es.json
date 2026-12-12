@@ -910,5 +910,9 @@
     "quiet": "Planificador sin distracciones",
     "open": "{{time}} libres",
     "conflict": "Solapamiento"
+  },
+  "quick": {
+    "example": "Escribir propuesta 9–11",
+    "use": "Usar {{start}} durante {{duration}} min"
   }
 }

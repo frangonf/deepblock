@@ -1,3 +1,4 @@
+import { suggestStart } from '@/lib/quick-block';
 import { sessionDuration } from '@/lib/capacity';
 import { Briefs } from '@/components/planner/Briefs';
 import { ShiftProposal } from "@/components/planner/ShiftProposal";
@@ -284,10 +285,15 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     setBlockDialogInitialValues(initialValues);
     setIsBlockDialogOpen(true);
   };
-  const addBlock = () => openNewBlockDialog({
-    duration: configQuery.data?.default_duration ?? 60,
-    type: configQuery.data?.default_type ?? 'focus',
-  });
+  const addBlock = () => {
+    const duration = configQuery.data?.default_duration ?? 60;
+    const clock = new Date();
+    openNewBlockDialog({
+      start: suggestStart(currentDraftBlocks, duration, isToday ? clock.getHours()*60+clock.getMinutes() : null, configQuery.data),
+      duration,
+      type: configQuery.data?.default_type ?? 'focus',
+    });
+  };
 
   const saveDraft = async () => {
     await commitDraftMutation.mutateAsync({ date: selectedDate, submittedDraft: draft });

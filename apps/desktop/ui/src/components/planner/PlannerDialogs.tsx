@@ -39,7 +39,7 @@ function BlockDialogForm({
         </DialogDescription>
       </DialogHeader>
       <form
-        className="grid gap-4"
+        className="grid gap-3"
         onSubmit={async (event) => {
           event.preventDefault();
           setIsSubmitting(true);
@@ -56,7 +56,7 @@ function BlockDialogForm({
       >
         {submitError && <p role="alert" className="text-sm text-danger">{submitError}</p>}
         <BlockFields form={form} />
-        <div className="flex flex-wrap justify-between gap-3">
+        <div className="sticky bottom-0 flex flex-wrap justify-between gap-3 bg-surface py-1">
           <div>
             {block && onDelete ? (
               <Button
