@@ -23,7 +23,8 @@ beforeEach(() => {
     const date = String(url).split('/notes/')[1];
     if (date) {
       if (init?.method === 'PUT') {
-        const content = JSON.parse(init.body as string).content;
+        const { content, base_version } = JSON.parse(init.body as string);
+        if (base_version !== 'v-' + (saved[date] ?? '')) return new Response('Stale version', { status: 409 });
         writes.push(content);
         if (writeGate) await writeGate;
         if (failWrites) return new Response('Write failed', { status: 500 });
@@ -31,7 +32,7 @@ beforeEach(() => {
       }
       const content = saved[date] ?? '';
       if (init?.method !== 'PUT' && readGate) { capturedReads.push(content); await readGate; }
-      return new Response(JSON.stringify({ content }), { headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ content, version: "v-" + content }), { headers: { 'Content-Type': 'application/json' } });
     }
     return new Response(JSON.stringify({ status: 'ok' }), { headers: { 'Content-Type': 'application/json' } });
   }));
@@ -66,7 +67,7 @@ it('does not let an older refetch replace acknowledged note text', async () => {
   await waitFor(() => expect(saved['2099-01-02']).toBe('Acknowledged text'), { timeout: 2000 });
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'));
   await act(async () => { readGate = null; release(); await refreshing; });
-  expect(client.getQueryData(['notes', '2099-01-02'])).toEqual({ content: 'Acknowledged text' });
+  expect(client.getQueryData(['notes', '2099-01-02'])).toEqual({ content: 'Acknowledged text', version: 'v-Acknowledged text' });
   expect(screen.getByRole('textbox')).toHaveValue('Acknowledged text');
 });
 it('retains and saves edits when navigating before the debounce finishes', async () => {
@@ -86,13 +87,13 @@ it('keeps failed writes recoverable and offers an explicit retry', async () => {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Recoverable' } });
   expect(await screen.findByRole('button', { name: 'Retry save' })).toBeEnabled();
   expect(screen.getByRole('textbox')).toHaveValue('Recoverable');
-  expect(sessionStorage.getItem('deepblock.note-draft.v2:unscoped:2099-01-02')).toBe('Recoverable');
+  expect(sessionStorage.getItem('deepblock.note-draft.v3:unscoped:2099-01-02')).toContain('Recoverable');
   first.unmount();
   failWrites = false;
   notes();
   expect(await screen.findByRole('textbox')).toHaveValue('Recoverable');
   await waitFor(() => expect(saved['2099-01-02']).toBe('Recoverable'), { timeout: 2000 });
-  expect(sessionStorage.getItem('deepblock.note-draft.v2:unscoped:2099-01-02')).toBeNull();
+  expect(sessionStorage.getItem('deepblock.note-draft.v3:unscoped:2099-01-02')).toBeNull();
 });
 it('serializes navigation saves and never clears text edited during an older save', async () => {
   let release!: () => void;
@@ -134,7 +135,7 @@ it('warns on unload while an unmounted note still awaits acknowledgement', async
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(true);
   await act(async () => { writeGate = null; release(); });
-  await waitFor(() => expect(sessionStorage.getItem('deepblock.note-draft.v2:unscoped:2099-01-02')).toBeNull());
+  await waitFor(() => expect(sessionStorage.getItem('deepblock.note-draft.v3:unscoped:2099-01-02')).toBeNull());
   const savedUnload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(savedUnload);
   expect(savedUnload.defaultPrevented).toBe(false);
@@ -148,4 +149,16 @@ it('saves separate dates without crossing their contents', async () => {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Second day' } });
   await waitFor(() => expect(saved['2099-01-03']).toBe('Second day'), { timeout: 2000 });
   expect(saved['2099-01-02']).toBe('First day');
+});
+
+it('requires a choice for unversioned drafts and can discard without a write', async () => {
+  sessionStorage.setItem('deepblock.note-draft.v2:unscoped:2099-01-02', 'Restored draft');
+  notes();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Saved note');
+  expect(screen.getByRole('textbox')).toHaveValue('Restored draft');
+  fireEvent.click(screen.getByRole('button', { name: /Discard my draft/ }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Saved');
+  expect(screen.getByRole('textbox')).toHaveValue('Saved note');
+  expect(writes).toEqual([]);
+  expect(sessionStorage.getItem('deepblock.note-draft.v2:unscoped:2099-01-02')).toBeNull();
 });

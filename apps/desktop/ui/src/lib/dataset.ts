@@ -63,9 +63,9 @@ export function pendingDrafts(): boolean {
       ).some((draft) => draft.operations?.length)
     )
       return true;
-    const prefix = `deepblock.note-draft.v2:${draftNamespace()}:`;
+    const prefixes = [2, 3].map(version => `deepblock.note-draft.v${version}:${draftNamespace()}:`);
     for (let i = 0; i < sessionStorage.length; i++)
-      if (sessionStorage.key(i)?.startsWith(prefix)) return true;
+      if (prefixes.some(prefix => sessionStorage.key(i)?.startsWith(prefix))) return true;
   } catch {
     /* Query-cache checks supplement storage when it is unavailable. */
   }

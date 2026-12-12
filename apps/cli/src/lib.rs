@@ -299,8 +299,14 @@ async fn execute(cli: Cli) -> Result<()> {
                         println!("{}", response.content);
                     }
                 }
-                NoteCommand::Save { date, content } => {
-                    let response = client.save_note(date.as_deref(), content).await?;
+                NoteCommand::Save {
+                    date,
+                    content,
+                    base_version,
+                } => {
+                    let response = client
+                        .save_note(date.as_deref(), content, base_version)
+                        .await?;
                     if cli.json {
                         print_json(&response)?;
                     } else {

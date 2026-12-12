@@ -128,6 +128,7 @@ export type EnsureNoteResponse = {
 };
 
 export type NoteContentResponse = {
+  version: string;
   content: string;
 };
 
@@ -529,10 +530,10 @@ export async function getNote(date: string): Promise<NoteContentResponse> {
   return apiFetch<NoteContentResponse>(`/notes/${date}`);
 }
 
-export async function saveNote(date: string, content: string): Promise<NoteContentResponse> {
+export async function saveNote(date: string, content: string, baseVersion: string): Promise<NoteContentResponse> {
   return apiFetch<NoteContentResponse>(`/notes/${date}`, {
     method: 'PUT',
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, base_version: baseVersion }),
   });
 }
 

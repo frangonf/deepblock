@@ -11,6 +11,10 @@ use crate::{
     state::AppState,
 };
 
+fn note_version(content: &str) -> String {
+    crate::bundle::digest(content.as_bytes())
+}
+
 fn default_note_content(date: &str) -> String {
     if crate::messages::spanish() {
         return format!(
@@ -41,7 +45,10 @@ pub async fn get_note(
     crate::models::validate_date_param(&date)?;
     let content = state.load_note_async(&date).await?.unwrap_or_default();
 
-    Ok(Json(NoteContentResponse { content }))
+    Ok(Json(NoteContentResponse {
+        version: note_version(&content),
+        content,
+    }))
 }
 
 pub async fn save_note(
@@ -52,11 +59,22 @@ pub async fn save_note(
     crate::models::validate_date_param(&date)?;
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
+    // Compare under the same date lock as the write. A lost acknowledgement
+    // may cause a retry of text that has already been saved.
+    if let Some(base) = &request.base_version {
+        let current = state.load_note_async(&date).await?.unwrap_or_default();
+        if current != request.content && *base != note_version(&current) {
+            return Err(crate::error::AppError::Conflict(
+                crate::messages::note_changed(),
+            ));
+        }
+    }
     let note_path = state.save_note_async(&date, &request.content).await?;
     sync_plan_note_path(&state, &date, &note_path).await?;
     state.events.send_refresh("note_saved");
 
     Ok(Json(NoteContentResponse {
+        version: note_version(&request.content),
         content: request.content,
     }))
 }

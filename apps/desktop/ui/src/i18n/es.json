@@ -452,7 +452,12 @@
     "loadingNote": "Cargando nota…",
     "loadFailed": "No se pudo cargar esta nota. Inténtalo de nuevo antes de editar.",
     "saveFailed": "Error al guardar. Se conservan tus cambios. Vuelve a intentarlo.",
-    "saved": "Guardado"
+    "saved": "Guardado",
+    "conflict": "La nota cambió en otro lugar. Compara el texto guardado con tu borrador en el editor.",
+    "empty": "Nota vacía",
+    "useSaved": "Descartar mi borrador y usar el texto guardado",
+    "keepMine": "Sustituir el texto guardado por mi borrador",
+    "paused": "Guardado automático en pausa"
   },
   "reality": {
     "activityAudit": "Análisis de actividad",

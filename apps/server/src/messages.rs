@@ -581,3 +581,9 @@ message!(
     "The rounding interval must be at least one minute.",
     "El intervalo de redondeo debe ser de al menos un minuto."
 );
+
+message!(
+    note_changed(),
+    "This note changed elsewhere. Review the saved version before replacing it.",
+    "La nota cambió en otro lugar. Revisa la versión guardada antes de sustituirla."
+);
