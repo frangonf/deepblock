@@ -91,9 +91,10 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const calendarScroll = useRef(new Map<string, number>());
   const [calendarScale, setCalendarScale] = useState(1);
 
-  const planQuery = useDayPlan(
-    selectedDate === todayString() ? undefined : selectedDate,
-  );
+  const queryDate = selectedDate === todayString() ? undefined : selectedDate;
+  const planQuery = useDayPlan(queryDate, { active: true });
+  const needsHistory = showHistory || inspect;
+  const historyQuery = useDayPlan(queryDate, { enabled: needsHistory });
   const configQuery = useConfig();
   const activeMutationDate =
     selectedDate === todayString() ? undefined : selectedDate;
@@ -162,7 +163,17 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const plan = planQuery.data;
+  // Keep the active editor mounted while history loads. A compact response
+  // must never replace a full history in the shared query cache.
+  const plan = useMemo(() => {
+    const current = planQuery.data;
+    const history = needsHistory && historyQuery.data;
+    if (!current || !history) return current;
+    const head = current.revisions.at(-1);
+    const latest = history.revisions.at(-1);
+    if (!head || latest?.id !== head.id || latest.created_at !== head.created_at) return current;
+    return { ...current, revisions: [...history.revisions.slice(0, -1), head] };
+  }, [planQuery.data, historyQuery.data, needsHistory]);
   const activeRevision = useMemo(() => plan?.revisions.at(-1) ?? null, [plan]);
   const isToday = selectedDate === todayString();
   const canEdit = selectedDate >= todayString();
@@ -248,12 +259,13 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           operations,
         },
         date,
+        true,
       );
     },
     onSuccess: async (response, { date, submittedDraft }) => {
       if (!response) return;
       queryClient.setQueryData(
-        ["plan", date],
+        ["plan", date, "active"],
         response,
       );
       // React Query updates callbacks when this mounted page changes dates.
@@ -621,7 +633,13 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
 
                 </div>
 
-                {plannerView !== "overview" && showHistory && historyRevisions.length === 0 && (
+                {needsHistory && historyQuery.isLoading && <p role="status">{t('app.loadingPage')}</p>}
+                {needsHistory && historyQuery.error && <div role="alert">
+                  {historyQuery.error.message}
+                  <Button onClick={() => void historyQuery.refetch()}>{t('app.retry')}</Button>
+                  {inspect && <Button onClick={() => setInspect(false)}>{t('dialog.closeDialog')}</Button>}
+                </div>}
+                {plannerView !== "overview" && showHistory && historyQuery.isSuccess && historyRevisions.length === 0 && (
                   <p role="status" className="mt-3 text-sm text-muted">{t('planner.noEarlier')}</p>
                 )}
 
@@ -701,7 +719,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         </div>
       </div>
 
-      {inspect && plan && (
+      {inspect && plan && historyQuery.isSuccess && (
         <RevisionInspector key={selectedDate} date={selectedDate} editable={canEdit && !isCommittingDraft}
           onRestored={invalidatePlan} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}
           reason={draft.reason} timeFormat={configQuery.data?.time_format ?? '24h'} close={()=>setInspect(false)} />

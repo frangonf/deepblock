@@ -16,7 +16,7 @@ The focused unit and browser runs took about 12 seconds and one minute respectiv
 
 ### Dense planner benchmark
 
-Run `mise run bench:planner` alone with the usual Playwright ports free. The separate Playwright configuration uses the disposable server and a synthetic day of 96 consecutive 15-minute blocks. It saves 32 revisions through the Rust API, changing one label at a time. The final assertion checks that opening and exploring history left the entire plan unchanged.
+Run `mise run bench:planner` alone with the usual Playwright ports free. The separate Playwright configuration uses the disposable server and a synthetic day of 96 consecutive 15-minute blocks. It saves 32 revisions through the compact Rust API, changing one label at a time and sending the current base revision. The report compares active and full JSON sizes in bytes at revision 32. The final assertion checks that opening and exploring history left the entire plan unchanged.
 
 The command prints the individual samples and medians in milliseconds and writes `planner-timings.json` under `apps/desktop/ui/test-results/`. Copy it before the next browser run. Compare two commits with the same machine, build profile, browser and background load.
 

@@ -14,22 +14,45 @@ use crate::{
     },
     revision::{append_revision, normalize_blocks},
     routes::blocks::{
-        PlanDateQuery, active_block_index, block_update_details, displace_overlapping_blocks,
-        resolve_plan_date, validate_block_request,
+        active_block_index, block_update_details, displace_overlapping_blocks, resolve_plan_date,
+        validate_block_request,
     },
     state::AppState,
 };
 
-pub async fn get_today_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>> {
-    Ok(Json(state.load_today_plan_async().await?))
+#[derive(Default, serde::Deserialize)]
+pub struct PlanQuery {
+    date: Option<String>,
+    #[serde(default)]
+    active: bool,
+}
+
+async fn read_plan(state: &AppState, date: String, active: bool) -> AppResult<(DayPlan, usize)> {
+    if active {
+        state
+            .io(move |s| s.planning_store()?.load_active(&date))
+            .await
+    } else {
+        Ok((state.load_plan_async(&date).await?, 0))
+    }
+}
+
+pub async fn get_today_plan(
+    State(state): State<AppState>,
+    Query(query): Query<PlanQuery>,
+) -> AppResult<Json<DayPlan>> {
+    Ok(Json(
+        read_plan(&state, today_string(), query.active).await?.0,
+    ))
 }
 
 pub async fn get_plan_by_date(
     State(state): State<AppState>,
     axum::extract::Path(date): axum::extract::Path<String>,
+    Query(query): Query<PlanQuery>,
 ) -> AppResult<Json<DayPlan>> {
     crate::models::validate_date_param(&date)?;
-    Ok(Json(state.load_plan_async(&date).await?))
+    Ok(Json(read_plan(&state, date, query.active).await?.0))
 }
 
 pub async fn revise_plan(
@@ -80,14 +103,29 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
 /// operation fails, nothing is persisted.
 pub async fn replan_batch(
     State(state): State<AppState>,
-    Query(date_query): Query<PlanDateQuery>,
+    Query(date_query): Query<PlanQuery>,
     Json(request): Json<ReplanRequest>,
 ) -> AppResult<Json<DayPlan>> {
     let date = resolve_plan_date(date_query.date)?;
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
 
-    let mut plan = state.load_plan_async(&date).await?;
+    let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
+    apply_replan(&mut plan, request, offset)?;
+    let plan = if date_query.active {
+        let position = offset + plan.revisions.len() - 1;
+        plan.revisions.drain(..plan.revisions.len() - 1);
+        state
+            .io(move |s| s.planning_store()?.append_head(plan, position))
+            .await?
+    } else {
+        state.commit_edit_async(plan).await?
+    };
+    state.events.send_day("plan_replanned", &plan.date);
+    Ok(Json(plan))
+}
+
+fn apply_replan(plan: &mut DayPlan, request: ReplanRequest, offset: usize) -> AppResult<()> {
     if request
         .base_revision
         .as_ref()
@@ -96,7 +134,8 @@ pub async fn replan_batch(
         return Err(AppError::Conflict(crate::messages::draft_conflict()));
     }
 
-    let untouched_bootstrap = plan.revisions.len() == 1
+    let untouched_bootstrap = offset == 0
+        && plan.revisions.len() == 1
         && plan.change_log.is_empty()
         && plan.active_revision().is_some_and(|revision| {
             revision.id == "A"
@@ -110,8 +149,9 @@ pub async fn replan_batch(
             initial.reason = request.reason;
         }
     } else {
-        append_revision(
-            &mut plan,
+        crate::revision::append_revision_at(
+            plan,
+            offset + plan.revisions.len(),
             request.reason,
             request.copy_mode.unwrap_or(RevisionCopyMode::All),
         )?;
@@ -176,7 +216,7 @@ pub async fn replan_batch(
             }
             ReplanOperation::Update { block_id, payload } => {
                 let resolved_id = resolve_id(&created_ids, block_id);
-                let block_index = active_block_index(&plan, &resolved_id)?;
+                let block_index = active_block_index(plan, &resolved_id)?;
                 let active_revision = plan
                     .active_revision_mut()
                     .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
@@ -210,7 +250,7 @@ pub async fn replan_batch(
             }
             ReplanOperation::Delete { block_id } => {
                 let resolved_id = resolve_id(&created_ids, block_id);
-                let block_index = active_block_index(&plan, &resolved_id)?;
+                let block_index = active_block_index(plan, &resolved_id)?;
 
                 let active_revision = plan
                     .active_revision_mut()
@@ -230,8 +270,5 @@ pub async fn replan_batch(
         }
     }
 
-    let plan = state.commit_edit_async(plan).await?;
-    state.events.send_day("plan_replanned", &plan.date);
-
-    Ok(Json(plan))
+    Ok(())
 }

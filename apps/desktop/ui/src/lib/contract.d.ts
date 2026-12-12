@@ -486,6 +486,8 @@ export interface operations {
             query?: {
                 /** @example 2032-01-03 */
                 date?: string;
+                /** @description Return only the active revision. Older revisions remain available on a full read. */
+                active?: boolean;
             };
             header: {
                 "x-deepblock-dataset-generation": string;
@@ -638,7 +640,10 @@ export interface operations {
     };
     getPlan: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Return only the active revision. Older revisions remain available on a full read. */
+                active?: boolean;
+            };
             header?: never;
             path: {
                 /** @example 2032-01-03 */

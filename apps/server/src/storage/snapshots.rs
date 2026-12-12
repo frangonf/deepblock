@@ -121,9 +121,50 @@ fn push_current(tx: &Transaction<'_>, date: &str, redo: bool) -> AppResult<usize
 }
 
 pub(super) fn edit(tx: &Transaction<'_>, plan: &DayPlan) -> AppResult<()> {
+    edit_with(tx, &plan.date, || write(tx, plan, true))
+}
+
+/// A compact replan has exactly one new head. The existing links are
+/// immutable and the undo snapshot keeps the old head even for revision A.
+pub(super) fn append_head(tx: &Transaction<'_>, plan: &DayPlan, position: usize) -> AppResult<()> {
+    if plan.revisions.len() != 1 {
+        return Err(AppError::BadRequest(messages::plan_schema()));
+    }
+    if position == 0 {
+        return edit(tx, plan);
+    }
     let date = &plan.date;
+    // Imported revision names need not be consecutive. Preserve the same
+    // uniqueness check as full-plan validation without hydrating old blocks.
+    let (count, last, duplicate): (i64, Option<i64>, bool) = tx.query_row(
+        "SELECT count(*),max(l.position),coalesce(max(json_extract(c.document,'$.id')=?2),0)
+         FROM revision_links l JOIN revision_content c USING(date,digest)
+         WHERE l.date=?1 AND l.snapshot=0",
+        params![date, plan.revisions[0].id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    if count != position as i64 || last != Some(position as i64 - 1) {
+        return Err(AppError::BadRequest(messages::database_integrity()));
+    }
+    if duplicate {
+        return Err(AppError::BadRequest(messages::revision_id()));
+    }
+    edit_with(tx, date, || {
+        tx.execute(
+            "UPDATE days SET document=?2,has_history=1 WHERE date=?1",
+            params![date, revisions::counted_header(plan, position + 1)?],
+        )?;
+        revisions::link_from(tx, plan, 0, position)
+    })
+}
+
+fn edit_with(
+    tx: &Transaction<'_>,
+    date: &str,
+    write_head: impl FnOnce() -> AppResult<()>,
+) -> AppResult<()> {
     let first = push_current(tx, date, false)? == 0;
-    write(tx, plan, true)?;
+    write_head()?;
     if first {
         // An untouched day exists only as a deterministic, virtual revision A.
         let bootstrap = DayPlan::bootstrap(date);

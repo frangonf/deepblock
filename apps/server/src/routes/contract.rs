@@ -61,6 +61,9 @@ fn operation(id: &str, result: &str, request: Option<(&str, Value)>, date: Optio
     if let Some(location) = date {
         params.push(json!({"name":"date","in":location,"required":location=="path","schema":{"type":"string","format":"date"},"example":"2032-01-03"}));
     }
+    if result == "DayPlan" {
+        params.push(json!({"name":"active","in":"query","required":false,"schema":{"type":"boolean","default":false},"description":"Return only the active revision. Older revisions remain available on a full read."}));
+    }
     let mut op = json!({"operationId":id});
     if let Some((name, example)) = request {
         params.push(json!({"name":storage::GENERATION_HEADER,"in":"header","required":true,"schema":{"type":"string"}}));

@@ -11,7 +11,7 @@ test('Focus follows the local clock, stages completion and refreshes the day at 
   let date = day;
   await page.clock.install({ time: new Date(day + 'T09:14:00') });
   await page.route('**/api/mode', route => route.fulfill({ json: { mode: 'focus' } }));
-  await page.route('**/api/plan/today', route => route.fulfill({ json: {
+  await page.route('**/api/plan/today*', route => route.fulfill({ json: {
     date, revisions: [{ id: 'A', reason: 'Initial plan', created_at: date + 'T08:00:00',
       blocks: date === day ? [block, { ...block, id: 'two', label: 'Walk', start: '09:30' }] : [],
     }], note_path: null,

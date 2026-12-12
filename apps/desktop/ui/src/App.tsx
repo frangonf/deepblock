@@ -109,7 +109,7 @@ function DatasetApp() {
   const modeQuery = useQuery({ queryKey: ['mode'], queryFn: getMode });
   const configQuery = useConfig();
   const distributionQuery = useDesktopDistribution();
-  const todayPlanQuery = useDayPlan();
+  const todayPlanQuery = useDayPlan(undefined, { active: true });
   const modeMutation = useMutation({
     mutationFn: (mode: InteractionMode) => setMode(mode),
     onSuccess: async () => {

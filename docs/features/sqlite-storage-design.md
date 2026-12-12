@@ -59,6 +59,14 @@ The key includes the day and SHA-256 of the entire revision. Reusing a letter
 after undo or editing an outcome keeps earlier content intact. A transaction
 collects unreferenced payloads after pruning or branching.
 
+The planner requests `?active=true` on dated or today reads and on
+`POST /plan/replan`. The response contains just the active revision, with
+the day header and change log intact. A compact save copies the previous
+links into the undo stack and inserts only the new revision payload. The
+server checks the current base, link positions and revision ID uniqueness
+inside the date lock. Inspecting or comparing history uses the full read,
+which remains the default for existing clients.
+
 The first open of a version 1, 2 or 3 database upgrades it in one transaction
 and checks each reconstructed day against its original before committing.
 Allow space for the rollback journal during upgrade. A failed upgrade leaves

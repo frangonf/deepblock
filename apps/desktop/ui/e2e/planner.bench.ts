@@ -9,9 +9,9 @@ const revisions = 32;
 type Plan = components['schemas']['DayPlan'];
 
 async function seed(request: APIRequestContext) {
-  async function save(operations: unknown[], number: number): Promise<Plan> {
-    const response = await request.post(api + 'replan?date=' + date, {
-      data: { operations, reason: 'Snapshot ' + number },
+  async function save(operations: unknown[], number: number, base_revision?: Plan['revisions'][number]): Promise<Plan> {
+    const response = await request.post(api + 'replan?active=true&date=' + date, {
+      data: { operations, base_revision, reason: 'Snapshot ' + number },
     });
     expect(response.ok()).toBe(true);
     const plan = await response.json();
@@ -32,13 +32,18 @@ async function seed(request: APIRequestContext) {
   const writes: number[] = [];
   for (let i = 2; i <= revisions; i++) {
     const start = performance.now();
-    plan = await save([{ op: 'update', block_id: first.id, label: 'Edit ' + i }], i);
+    plan = await save([{ op: 'update', block_id: first.id, label: 'Edit ' + i }], i, plan.revisions[0]);
     writes.push(Math.round(performance.now() - start));
   }
+  const compact = plan;
+  expect(compact.revisions).toHaveLength(1);
+  plan = await (await request.get(api + date)).json();
   expect(plan.revisions).toHaveLength(revisions);
+  expect(plan.revisions.at(-1)).toEqual(compact.revisions[0]);
   for (const revision of plan.revisions) expect(revision.blocks).toHaveLength(blocks);
   expect(plan.revisions[0].blocks[0].label).toBe('Block 0');
-  return { plan, earlyWrites: stats(writes.slice(0, 5)), lateWrites: stats(writes.slice(-5)) };
+  const bytes = { active: Buffer.byteLength(JSON.stringify(compact)), full: Buffer.byteLength(JSON.stringify(plan)) };
+  return { plan, bytes, earlyWrites: stats(writes.slice(0, 5)), lateWrites: stats(writes.slice(-5)) };
 }
 
 // Wait for the expected DOM and allow a frame for layout and paint. Include
@@ -91,7 +96,7 @@ test.use({
 
 test('measure a dense day and its revision history', async ({ request, page, browser }, info) => {
   test.setTimeout(300_000);
-  const { plan, earlyWrites, lateWrites } = await seed(request);
+  const { plan, bytes, earlyWrites, lateWrites } = await seed(request);
   const read = async (): Promise<Plan> => {
     const response = await request.get(api + date);
     expect(response.ok()).toBe(true);
@@ -168,6 +173,7 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     blocks,
     revisions,
     earlyWrites,
+    bytes,
     lateWrites,
     readPlan,
     calendar,

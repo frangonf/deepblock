@@ -347,8 +347,8 @@ export function getCalendar(start: string, end: string, signal: AbortSignal) {
   return apiFetch<Record<string, CalendarBlock[]>>(`/plan/calendar?${new URLSearchParams({ start, end })}`, { signal });
 }
 
-export async function getPlan(date?: string, signal?: AbortSignal): Promise<DayPlan> {
-  return apiFetch<DayPlan>(date ? `/plan/${date}` : '/plan/today', { signal });
+export async function getPlan(date?: string, signal?: AbortSignal, active = false): Promise<DayPlan> {
+  return apiFetch<DayPlan>(`/plan/${date ?? 'today'}${active ? '?active=true' : ''}`, { signal });
 }
 
 function withDate(path: string, date?: string): string {
@@ -423,8 +423,9 @@ export type ReplanBatchOperation = components['schemas']['ReplanOperation'];
 export async function replanBatch(
   payload: components['schemas']['ReplanRequest'],
   date?: string,
+  active = false,
 ): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate('/plan/replan', date), {
+  return apiFetch<DayPlan>(withDate(active ? '/plan/replan?active=true' : '/plan/replan', date), {
     method: 'POST',
     body: JSON.stringify(payload),
   });
