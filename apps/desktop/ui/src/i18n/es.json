@@ -435,7 +435,7 @@
     "description": "Un plan diario que puedes adaptar a medida que cambia el día.",
     "openPlanner": "Abrir planificador",
     "focusAndReflectIntent": "Concentración y reflexión",
-    "intentHint": "El selector de intención de la cabecera indica si estás trabajando en el plan (concentración) o revisándolo (reflexión). La selección se comparte entre el navegador y la aplicación de escritorio. No cambia la edición ni los recordatorios.",
+    "intentHint": "Concentración muestra los bloques actuales y el siguiente en el plan de hoy. Completar o reprogramar un bloque cambia el borrador hasta que lo guardes. Reflexión oculta el resumen. Ambos modos comparten los recordatorios.",
     "keyboardNavigation": "Navegación con teclado",
     "keyboardHint": "En el planificador, pulsa C para añadir un bloque, Ctrl o Cmd+Z para deshacer una edición y Ctrl o Cmd+S para guardar. Usa Tab para cambiar de control y Esc para cerrar el editor."
   },
@@ -643,5 +643,13 @@
     "activity_mix": "Se registraron menos minutos de concentración de los previstos según las categorías de actividad del equipo. Esto no indica cuánto duró la tarea ni la calidad de tu atención.",
     "refine_focus": "Acorta el bloque, elimina posibles distracciones o concreta la siguiente acción antes de volver a intentarlo.",
     "check_overlap": "Si la tarea empezó a la hora prevista, la duración registrada se solaparía con el siguiente bloque. Tenlo en cuenta al planificar un día similar."
+  },
+  "focusView": {
+    "title": "Bloques actuales y siguiente",
+    "openTime": "Tiempo libre",
+    "now": "Ahora",
+    "remaining": "Quedan {{time}}",
+    "reschedule": "Reprogramar",
+    "notes": "Abrir notas"
   }
 }

@@ -153,8 +153,8 @@ Review displays “Not assessed” instead of variance zeros when there is no
 recorded evidence. Compare explains why a day with fewer than two revisions
 cannot be compared. The empty backlog uses one capture prompt; populated lanes
 use three columns from the medium breakpoint. Help describes the actual task
-flows and the shared focus/reflect intent marker, which has no automatic editing
-or notification effect. A skip link focuses the main content for keyboard users.
+flows and the shared Focus/Reflect switch. Focus shows current and upcoming
+blocks on today’s plan. Actions still require an explicit save. A skip link focuses the main content for keyboard users.
 
 Fast coverage lives in `src/pages/audit-regressions.test.tsx` and
 `src/lib/display-date.test.ts`. These run under the existing Vitest/jsdom setup;

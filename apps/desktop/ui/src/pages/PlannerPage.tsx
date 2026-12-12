@@ -1,3 +1,4 @@
+import { FocusSummary } from "@/components/planner/FocusSummary";
 import { useTranslation } from 'react-i18next';
 import { PlannerContext } from '@/components/planner/PlannerContext';
 import { DayNavigation } from "@/components/day-navigation";
@@ -54,7 +55,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type PlannerViewMode = "calendar" | "list";
 
-export function PlannerPage() {
+export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
@@ -227,7 +228,7 @@ export function PlannerPage() {
     onSuccess: async (response, { date, submittedDraft }) => {
       if (!response) return;
       queryClient.setQueryData(
-        ["plan", date === todayString() ? "today" : date],
+        ["plan", date],
         response,
       );
       // React Query updates callbacks when this mounted page changes dates.
@@ -449,6 +450,17 @@ export function PlannerPage() {
             </details>
           </div>
         </div>
+        {focusTime && isToday && activeRevision && !planQuery.error && (
+          <FocusSummary
+            now={focusTime}
+            blocks={currentDraftBlocks}
+            date={selectedDate}
+            timeFormat={configQuery.data?.time_format ?? '24h'}
+            disabled={isCommittingDraft}
+            onEdit={openEditBlockDialog}
+            onComplete={(id) => stageDraftUpdate(id, { status: 'done' })}
+          />
+        )}
         {activeRevision ? (
           <div className="planner-day-summary" aria-label={t('planner.daySummary')}>
             <span>

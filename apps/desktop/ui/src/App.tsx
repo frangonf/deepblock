@@ -1,3 +1,4 @@
+import { useLocalClock } from '@/hooks/use-local-clock';
 import { useTranslation } from 'react-i18next';
 import { displayValue, translate } from '@/i18n';
 import { datasetChangedEvent } from '@/lib/dataset';
@@ -75,6 +76,7 @@ function routeTitle(pathname: string) {
 }
 
 function DatasetApp() {
+  const now = useLocalClock();
   const { t } = useTranslation();
   const navItems: NavItem[] = [
     { to: '/planner', label: t('app.planner'), icon: LayoutGrid },
@@ -239,8 +241,8 @@ function DatasetApp() {
           <h1 className="db-page-title">{title}</h1>
           <Suspense fallback={<div role="status" className="p-6 text-sm text-muted">{t('app.loadingPage')}</div>}>
             <Routes>
-              <Route path="/" element={<PlannerPage />} />
-              <Route path="/planner" element={<PlannerPage />} />
+              <Route path="/" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
+              <Route path="/planner" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
               <Route path="/compare" element={<ComparePage />} />
               <Route path="/reality" element={<RealityPage />} />
               <Route path="/review" element={<ReviewPage />} />
