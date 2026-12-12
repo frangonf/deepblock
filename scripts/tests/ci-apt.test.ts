@@ -50,10 +50,16 @@ test('GitHub Ubuntu mirror lists prefer official HTTPS Ubuntu mirrors, leaving D
     let result = spawnSync('bash', [script, 'configure', root], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(readFileSync(sources, 'utf8'), 'deb https://deb.debian.org/debian bookworm main\n');
+    const config = path.join(root, 'etc/apt/apt.conf.d/99deepblock-ci');
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /Dir::Etc/);
+    mkdirSync(path.join(root, 'etc/apt/sources.list.d'));
+    writeFileSync(path.join(root, 'etc/apt/sources.list.d/ubuntu.sources'), 'Types: deb');
     const mirrors = path.join(root, 'etc/apt/apt-mirrors.txt');
     writeFileSync(mirrors, 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\n');
     result = spawnSync('bash', [script, 'configure', root], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(config, 'utf8'), /Dir::Etc::sourcelist "sources.list.d\/ubuntu.sources";/);
+    assert.match(readFileSync(config, 'utf8'), /Dir::Etc::sourceparts "-";/);
     assert.equal(readFileSync(mirrors, 'utf8'), 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\n');
   } finally { cleanup(); }
 });
