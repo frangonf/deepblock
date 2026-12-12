@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -151,4 +151,34 @@ test('desktop runtime loads the planner and help routes in Tauri', { timeout: 90
   await client.elementClick(elementId(plannerLink));
   const plannerText = await waitForBodyText('Add block', 30_000);
   assert.match(plannerText, /DeepBlock/i);
+});
+
+test('desktop pins and reverses only the current saved intention', {
+  timeout: 60_000, skip: process.env.DEEPBLOCK_TEST_FOCUS_CARD !== '1' || process.platform !== 'linux',
+}, async () => {
+  // Only seed an embedded backend that wrote its runtime to this fresh fixture.
+  assert.ok(fixtureRoot);
+  const runtime = JSON.parse(readFileSync(path.join(fixtureRoot, 'state/deepblock/server-runtime.json'), 'utf8'));
+  assert.equal(runtime.host, '127.0.0.1');
+  assert.ok(Number.isInteger(runtime.port));
+  const url = 'http://127.0.0.1:' + runtime.port;
+  const { generation } = await (await fetch(url + '/storage/status')).json();
+  const post = async (path: string, data: unknown) => {
+    const response = await fetch(url + path, { method: 'POST', headers: {
+      'Content-Type': 'application/json', 'X-DeepBlock-Dataset-Generation': generation,
+    }, body: JSON.stringify(data) });
+    assert.equal(response.status, 200);
+  };
+  const time = new Date();
+  const start = [time.getHours(), time.getMinutes()].map(value => String(value).padStart(2, '0')).join(':');
+  await post('/plan/replan', { operations: [{ op: 'create', label: 'Pinned test', start, duration: Math.min(20, 1440 - time.getHours() * 60 - time.getMinutes()) }] });
+  await post('/mode', { mode: 'focus' });
+  await waitForBodyText('Pin for 15 minutes', 20_000);
+  async function clickButton(text: string) {
+    await client.elementClick(elementId(await client.findElement('xpath', "//button[normalize-space()='" + text + "']")));
+  }
+  await clickButton('Pin for 15 minutes');
+  await waitForBodyText('Unpin intention', 15_000);
+  await clickButton('Unpin intention');
+  await waitForBodyText('Pin for 15 minutes', 15_000);
 });
