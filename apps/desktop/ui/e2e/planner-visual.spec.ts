@@ -26,8 +26,17 @@ test('first plan on mobile', async ({ page }) => {
   await expect(page.getByTestId('calendar-event')).toHaveCount(0);
   await expect(page.getByTestId('planner-commit-replan')).toBeDisabled();
   const guide = page.getByRole('complementary', { name: 'Choose one intention' });
-  await expect(guide.getByRole('button', { name: 'Plan a first step' })).toBeVisible();
-  await expect(guide).toHaveScreenshot('empty.png', image);
+  const start = guide.getByRole('button', { name: 'Plan a first step' });
+  await expect(start).toBeVisible();
+  await expect(guide.getByRole('button', { name: 'Hide guide' })).toBeVisible();
+  await expect(guide.locator('strong')).toHaveText('Choose one intention');
+  await expect(guide.locator('p')).toHaveText(
+    'Leave room for the unexpected. Edit your draft, then save a revision. You can change your mind later. Recording is optional.',
+  );
+  await expect(start).toHaveJSProperty('offsetHeight', 44);
+  // Chromium on hosted Linux differs by 423 of 59,136 pixels for this small region.
+  // Limit the allowance to the guide. A 4px shift of the action must still fail.
+  await expect(guide).toHaveScreenshot('empty.png', { ...image, maxDiffPixelRatio: 0.008 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
