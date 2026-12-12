@@ -47,6 +47,8 @@ trap - EXIT
 [[ -s "$XDG_DATA_HOME/deepblock/planning.sqlite3" ]]
 find "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" -type f ! -name server-runtime.json ! -name server.lock -exec sha256sum {} \; | sort > /tmp/user-data-before
 apt-get install -y --no-install-recommends "${desktop[0]}" xvfb xauth dbus-x11 fonts-dejavu-core libgl1-mesa-dri
+# The optional X11 recorder relies on this fixed executable path.
+test -x /usr/bin/xprop
 # A packaged desktop must remain alive, not immediately fail to load libraries.
 desktop_started=$SECONDS
 set +e

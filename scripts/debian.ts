@@ -23,7 +23,7 @@ try {
     ['deepblock-server', 'deepblock-server', 'Local file-backed DeepBlock planning server'],
   ]) {
     const source = path.join(binaries, binary);
-    const packageRoot = path.join(work, name);
+    const packageRoot = path.join(work, 'debian', name);
     const documentation = path.join(packageRoot, 'usr/share/doc', name);
     mkdirSync(path.join(packageRoot, 'usr/bin'), { recursive: true });
     mkdirSync(path.join(packageRoot, 'DEBIAN'), { recursive: true });
@@ -33,9 +33,8 @@ try {
     copyFileSync(path.join(root, 'LICENSE'), path.join(documentation, 'copyright'));
     copyFileSync(distributionLicensePath(root), path.join(documentation, distributionLicenseName));
     copyFileSync(path.join(root, 'docs/linux-development.md'), path.join(documentation, 'README.md'));
-    mkdirSync(path.join(work, 'debian'), { recursive: true });
     writeFileSync(path.join(work, 'debian/control'), `Source: deepblock\nSection: utils\nPriority: optional\nMaintainer: ${maintainer}\n\nPackage: ${name}\nArchitecture: amd64\nDescription: ${description}\n`);
-    const dependencies = execFileSync('dpkg-shlibdeps', ['-O', '-e', source], { cwd: work, encoding: 'utf8' }).trim();
+    const dependencies = execFileSync('dpkg-shlibdeps', ['-O', path.relative(work, path.join(packageRoot, 'usr/bin', binary))], { cwd: work, encoding: 'utf8' }).trim();
     if (!dependencies.startsWith('shlibs:Depends=')) throw new Error(`Cannot determine runtime dependencies for ${name}`);
     const control = `Package: ${name}\nVersion: ${version}\nArchitecture: amd64\nMaintainer: ${maintainer}\nSection: utils\nPriority: optional\nHomepage: https://github.com/frangonf/deepblock\nInstalled-Size: ${Math.ceil(statSync(source).size / 1024)}\nDepends: ${dependencies.slice('shlibs:Depends='.length)}, ca-certificates\nDescription: ${description}\n Planning data stays in the user's XDG directories. Installation does not start a service.\n`;
     writeFileSync(path.join(packageRoot, 'DEBIAN/control'), control);

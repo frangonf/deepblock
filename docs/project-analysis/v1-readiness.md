@@ -34,6 +34,7 @@ The synthetic storage and loopback tests report p50 and p95 in microseconds. Rec
 
 ## Before stable distribution
 
+- Recheck [Dependabot alert 1](https://github.com/frangonf/deepblock/security/dependabot/1) for the Linux desktop. The candidate locks glib 0.18.5 through GTK 0.18. The [upstream advisory](https://github.com/advisories/GHSA-wrw7-89jp-8q8g) lists 0.20.0 as the first patched release. A direct 0.20 dependency would leave the transitive 0.18 copy in place. Track a compatible upstream fix and verify the resolved dependency tree.
 - Record the final source SHA and per-platform package checksums. Follow [release QA](../releases.md) for a Debian 12 build and its Debian 12 and 13 installation, reinstall and removal tests. A locally built Debian 13 package establishes no Debian 12 compatibility.
 - Verify macOS ARM64 launch, bundle identifier collection, permissions, pause, deletion, tray and focus-card behavior. Require Developer ID signature, notarization and stapling for a production macOS package. Never distribute ad-hoc builds as signed production releases.
 - Exercise screen reader and keyboard navigation in both languages on physical desktops. Verify mixed-DPI displays, sleep, workspace switching, offline use and removal of private observations. Check that the selected window manager honors the focus card.
