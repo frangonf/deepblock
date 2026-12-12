@@ -111,3 +111,18 @@ interrupted staging, future schema, original-file retention, restart, omitted/nu
 feedback, atomic failed writes, export/import equality, isolated backup/restore,
 and save responsiveness. Record platform-specific packaging/upgrade evidence
 separately; no release candidate needs dispatching merely to develop the importer.
+
+## Derived views in schema 5
+
+Schema 5 builds a date-ordered calendar table and FTS5 trigram index from
+active revisions on upgrade. Plan commits, undo, redo and dataset replacement
+maintain them in the same transaction. Both rebuild on portable import. They
+are local implementation details and have no authority over the plan.
+
+`GET /plan/calendar?start=YYYY-MM-DD&end=YYYY-MM-DD` returns the requested
+dates with non-cancelled blocks, inclusive up to 31 days. Missing dates have
+no scheduled blocks. Week and month read only IDs, labels, times, durations
+and linked task IDs. Search uses literal lowercased substrings across block
+labels and next actions, with a scan of the projection for terms shorter than
+three characters. Tasks and external Markdown still read their source values
+on search so external edits are immediately visible.

@@ -16,5 +16,5 @@ test('a change from another client updates one month day without a global reload
   });
   expect(result.ok()).toBe(true);
   await expect(page.getByText('Edited elsewhere',{exact:false}).first()).toBeVisible();
-  expect(reads).toEqual(['/api/plan/' + date]);
+  expect(reads).toEqual(['/api/plan/calendar']);
 });

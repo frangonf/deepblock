@@ -6,12 +6,12 @@ import { useConfig } from '@/hooks/use-config';
 import { availability, sessionDuration, spreadEstimate } from '@/lib/capacity';
 import { Select } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { locale } from '@/i18n';
-import { getPlan, getBacklog } from '@/lib/api';
+import { getCalendar, getBacklog } from '@/lib/api';
 import { formatTime, parseTime, formatMinutes, shiftDate, todayString } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,16 +46,13 @@ export function WeekPage() {
   const last = dates[dates.length - 1];
   const events =
     overlay === undefined ? [] : overlay?.first === first && overlay.last === last ? overlay.events : null;
-  const plans = useQueries({
-    queries: dates.map((date) => ({ queryKey: ['plan', date], queryFn: () => getPlan(date) })),
+  const calendar = useQuery({
+    queryKey: ['plan', 'calendar', first, last],
+    queryFn: ({ signal }) => getCalendar(first, last, signal),
   });
-  const days = plans.map((plan, index) => ({
-    date: dates[index],
-    plan,
-    blocks: plan.data?.revisions.at(-1)?.blocks.filter((block) => block.status !== 'cancelled') ?? [],
-  }));
+  const days = dates.map(date => ({ date, blocks: calendar.data?.[date] ?? [] }));
   const windowReady = events && config && from && until && parseTime(from) < parseTime(until);
-  const ready = windowReady && plans.every((plan) => plan.data && !plan.error);
+  const ready = windowReady && calendar.data && !calendar.error;
   const slots = days.map(({ date, blocks }) => {
     const earliest =
       date === today
@@ -71,7 +68,7 @@ export function WeekPage() {
   const linked = task
     ? days
         .flatMap((day) => day.blocks)
-        .filter((block) => block.metadata.backlog_task_id === task.id)
+        .filter((block) => block.task_id === task.id)
         .reduce((sum, block) => sum + block.duration, 0)
     : 0;
   const spread =
@@ -178,19 +175,22 @@ export function WeekPage() {
         </details>
       )}
       <p role="status" className="text-sm text-muted">
-        {plans.some((plan) => !plan.data || plan.error)
+        {!calendar.data || calendar.error
           ? t('week.partial')
           : t('week.total', { time: formatMinutes(minutes(days.flatMap((day) => day.blocks))) })}
       </p>
+      {calendar.error && (
+        <Button variant="outline" onClick={() => void calendar.refetch()}>{t('week.retry')}</Button>
+      )}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {days.map(({ date, plan, blocks }, index) => {
+        {days.map(({ date, blocks }, index) => {
           const free = slots[index];
           const slot =
             windowReady &&
             task &&
             date >= todayString() &&
-            plan.data &&
-            !plan.error &&
+            calendar.data &&
+            !calendar.error &&
             free.gaps.find((g) => g.duration >= duration);
           const proposal =
             slot &&
@@ -223,7 +223,7 @@ export function WeekPage() {
                     {dayFormat.format(new Date(date + 'T12:00:00'))}
                   </Link>
                 </h2>
-                {plan.data && !plan.error && events && from && until && (
+                {calendar.data && !calendar.error && events && from && until && (
                   <div className="grid gap-1 text-sm">
                     <span>{t('capacity.gap', { time: formatMinutes(free.minutes) })}</span>
                     {free.conflict && <span>{t('capacity.conflict')}</span>}
@@ -236,11 +236,7 @@ export function WeekPage() {
                     ) : null}
                   </div>
                 )}
-                {plan.error ? (
-                  <Button variant="outline" onClick={() => void plan.refetch()}>
-                    {t('week.retry')}
-                  </Button>
-                ) : !plan.data ? (
+                {calendar.error ? null : !calendar.data ? (
                   <p>{t('planner.loadingPlanner')}</p>
                 ) : blocks.length ? (
                   <>
@@ -256,8 +252,8 @@ export function WeekPage() {
                                 '/planner?' +
                                 new URLSearchParams({
                                   date: target,
-                                  ...(typeof block.metadata.backlog_task_id === 'string'
-                                    ? { scheduleTask: block.metadata.backlog_task_id }
+                                  ...(typeof block.task_id === 'string'
+                                    ? { scheduleTask: block.task_id }
                                     : { schedule: block.label }),
                                   start: block.start,
                                   duration: String(block.duration),

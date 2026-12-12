@@ -14,7 +14,7 @@ New ZIPs use archive version 2. Daily plans and undo history are in
 `plans/YYYY-MM-DD.json`. Ordered intent pages are in `intents/00000000.json`
 and subsequent files. The header and resources stay in `planning.json`.
 Version 1 ZIPs still import. The archive version is separate from portable planning format version 1
-and planning database schema version 4.
+and planning database schema version 5.
 
 Planning JSON preserves all days, revisions, change logs, feedback, arbitrary
 metadata, retained undo/redo, backlog, context identities, durable mode and
