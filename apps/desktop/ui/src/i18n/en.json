@@ -878,5 +878,15 @@
     "snapshot": "Save encrypted snapshot",
     "imported": "Task is in the backlog.",
     "add": "Accept task"
+  },
+  "brief": {
+    "title": "Prepare a block",
+    "hint": "Find related notes on request or load a local file with reminders, searches and links. Review every rule before enabling it.",
+    "file": "Preparation rules file",
+    "failed": "Check the rules file and local storage.",
+    "enable": "Use these rules",
+    "remove": "Remove rules",
+    "block": "Block to prepare",
+    "search": "Find related notes · {{term}}"
   }
 }

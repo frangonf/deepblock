@@ -878,5 +878,15 @@
     "snapshot": "Guardar copia cifrada",
     "imported": "La tarea está en la lista.",
     "add": "Aceptar tarea"
+  },
+  "brief": {
+    "title": "Preparar un bloque",
+    "hint": "Busca notas relacionadas o carga un archivo local con recordatorios, búsquedas y enlaces. Revisa cada regla antes de activarla.",
+    "file": "Archivo de reglas de preparación",
+    "failed": "Comprueba el archivo de reglas y el almacenamiento local.",
+    "enable": "Usar estas reglas",
+    "remove": "Eliminar reglas",
+    "block": "Bloque que preparar",
+    "search": "Buscar notas relacionadas · {{term}}"
   }
 }
