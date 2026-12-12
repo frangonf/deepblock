@@ -230,7 +230,14 @@
     "useTemplate": "Use a day as a template",
     "sourceDay": "Copy from",
     "otherDay": "Choose a different day.",
-    "templateHint": "Preview a saved day. Copy its schedule and next actions as new blocks. Cancelled blocks, links, outcomes and activity stay behind."
+    "templateHint": "Preview a saved day. Copy its schedule and next actions as new blocks. Cancelled blocks, links, outcomes and activity stay behind.",
+    "savedTemplates": "Saved templates",
+    "chooseSource": "Choose a day",
+    "templateName": "Template name",
+    "saveTemplate": "Save template",
+    "removeTemplate": "Delete template",
+    "templateLocal": "Saved only on this device for this dataset. Choose an empty day to apply a template.",
+    "templateError": "Template storage unavailable or changed. Reopen to retry."
   },
   "review": {
     "intentHistory": "Intent history",
@@ -662,5 +669,35 @@
     "remaining": "{{time}} left",
     "reschedule": "Reschedule",
     "notes": "Open notes"
+  },
+  "week": {
+    "title": "Week",
+    "previous": "Previous week",
+    "next": "Next week",
+    "current": "This week",
+    "total": "Saved plans · {{time}} scheduled, excluding cancelled blocks and unsaved edits",
+    "partial": "Weekly total unavailable until all seven days load.",
+    "retry": "Retry day"
+  },
+  "commands": {
+    "title": "Commands",
+    "hint": "Ctrl or ⌘ + K · Type to filter, use arrows to move and Enter to choose.",
+    "add": "Add block",
+    "template": "Apply template",
+    "capture": "Capture backlog task",
+    "tomorrow": "Plan tomorrow",
+    "reflect": "Start reflection",
+    "search": "Find a command",
+    "empty": "No matching commands"
+  },
+  "reflection": {
+    "title": "Daily reflection",
+    "hint": "Add any prompts you find useful to your daily note. Nothing is required.",
+    "intended": "What did I intend?",
+    "changes": "What changed?",
+    "completed": "What did I complete?",
+    "carry": "What might I carry forward?",
+    "lesson": "What did I learn?",
+    "move": "Plan {{label}} on {{date}}"
   }
 }

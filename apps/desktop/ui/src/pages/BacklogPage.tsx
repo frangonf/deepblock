@@ -114,6 +114,8 @@ export function BacklogPage() {
             <Input
               aria-label={t('backlog.newTask')}
               className="min-w-0 flex-1"
+              key={params.get('capture')}
+              autoFocus={params.has('capture')}
               data-testid="backlog-input"
               value={newTask}
               onChange={(event) => setNewTask(event.target.value)}

@@ -6,7 +6,9 @@ import { FilePenLine, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { ensureNote, getNote } from '@/lib/api';
-import { todayString } from '@/lib/utils';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useDayPlan } from '@/hooks/use-day-plan';
+import { shiftDate, todayString } from '@/lib/utils';
 import { DayNavigation } from '@/components/day-navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +17,8 @@ import { Textarea } from '@/components/ui/textarea';
 export function NotesPage() {
   const { t } = useTranslation();
   const [date, setDate] = useSelectedDate();
+  const [params, setParams] = useSearchParams();
+  const reflecting = params.has("reflect");
 
   const noteQuery = useQuery({ queryKey: ['notes', date], queryFn: () => getNote(date) });
   const ensureMutation = useMutation({
@@ -59,6 +63,26 @@ export function NotesPage() {
               </div>
             </section>
           )}
+          <Button className="mb-3" variant="outline" aria-expanded={reflecting} onClick={() => {
+            const next = new URLSearchParams(params);
+            if (reflecting) next.delete('reflect');
+            else next.set('reflect', '1');
+            setParams(next, { replace: true });
+          }}>{t('reflection.title')}</Button>
+          {reflecting && <div className="mb-4">
+            <p className="my-2 text-sm text-muted">{t('reflection.hint')}</p>
+            <div className="flex flex-wrap gap-2">
+              {(['intended', 'changes', 'completed', 'carry', 'lesson'] as const).map(key => {
+                const prompt = t(`reflection.${key}`);
+                return <Button key={key} size="sm" variant="outline"
+                  disabled={!noteQuery.data || !!noteQuery.error || autosave.conflict || autosave.content.includes('## ' + prompt)}
+                  onClick={() => autosave.update(autosave.content + (autosave.content ? '\n\n' : '') + '## ' + prompt + '\n')}>
+                  {prompt}
+                </Button>;
+              })}
+            </div>
+            <CarryForward date={date} />
+          </div>}
           <Textarea
             data-testid="notes-editor"
             aria-label={t('notes.dailyNote')}
@@ -76,4 +100,16 @@ export function NotesPage() {
       </Card>
     </div>
   );
+}
+
+function CarryForward({ date }: { date: string }) {
+  const { t } = useTranslation();
+  const day = useDayPlan(date);
+  const next = date < todayString() ? todayString() : shiftDate(date, 1);
+  return <ul className="mt-2 grid gap-2 text-sm">
+    {day.data?.revisions.at(-1)?.blocks.filter(block => block.status === 'confirmed' || block.status === 'proposed').map(block =>
+      <li key={block.id}><Link className="underline" to={'/planner?' + new URLSearchParams({ date: next, schedule: block.label })}>
+        {t('reflection.move', { label: block.label, date: next })}
+      </Link></li>)}
+  </ul>;
 }
