@@ -3,12 +3,12 @@ import { shiftDate } from './local-date';
 
 export type Occurrence = { date: string; start: number | null; duration: number; label: string };
 
-// Expand only for the selected week. The dedicated worker also has a wall-clock limit.
+// Expand only for the selected week or month. The dedicated worker also has a wall-clock limit.
 export function calendarWeek(text: string, first: string, last: string): Occurrence[] {
   const calendar = new ICAL.Component(ICAL.parse(text));
   if (calendar.name !== 'vcalendar') throw new TypeError();
   const events: Occurrence[] = [];
-  const days = Array.from({ length: 7 }, (_, i) => shiftDate(first, i));
+  const days = Array.from({ length: 31 }, (_, i) => shiftDate(first, i)).filter(date => date <= last);
   const midnight = (date: string) => new Date(date + 'T00:00:00').getTime();
   const limit = midnight(shiftDate(last, 1));
   let budget = 20000;

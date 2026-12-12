@@ -676,9 +676,9 @@
     "title": "Week",
     "previous": "Previous week",
     "next": "Next week",
-    "current": "This week",
+    "current": "Today",
     "total": "Saved plans · {{time}} scheduled, excluding cancelled blocks and unsaved edits",
-    "partial": "Weekly total unavailable until all seven days load.",
+    "partial": "Total unavailable until all days load.",
     "retry": "Retry day"
   },
   "commands": {
@@ -709,7 +709,7 @@
     "clear": "Remove calendar",
     "loading": "Reading calendar…",
     "failed": "Unable to read this calendar. Check the file size, time zones and recurrence rules.",
-    "empty": "No events this week.",
+    "empty": "No events in this period.",
     "allDay": "All day",
     "untitled": "Untitled event",
     "copy": "Copy to planner"
@@ -784,5 +784,23 @@
     "cancel": "Cancel",
     "planned": "Planned for this day",
     "all": "All projects"
+  },
+  "capacity": {
+    "url": "HTTPS or WebCal feed address",
+    "load": "Fetch once",
+    "failed": "Could not load the feed. Try a local calendar file.",
+    "month": "Month",
+    "week": "Week",
+    "start": "Available from",
+    "end": "Protect time after",
+    "gap": "{{time}} open",
+    "conflict": "Overlapping commitments",
+    "pick": "Choose or drag a task to preview a time",
+    "offer": "Propose {{time}}",
+    "full": "No available slot",
+    "copy": "Copy to date",
+    "copyDay": "Propose a copy",
+    "next": "Next month",
+    "previous": "Previous month"
   }
 }

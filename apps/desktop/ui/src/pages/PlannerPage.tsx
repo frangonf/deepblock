@@ -332,7 +332,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const newBlock = searchParams.has('new');
   const start = searchParams.get('start');
   const duration = Number(searchParams.get('duration'));
-  const scheduled = queuedLabel && !taskId && start && /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
+  const scheduled = queuedLabel && start && /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
     Number.isInteger(duration) && duration > 0 && duration + parseTime(start) <= 1440 ? { start, duration } : {};
   const queuedInitialValues =
     (queuedLabel || newBlock) && canEdit
