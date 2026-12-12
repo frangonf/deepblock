@@ -3,7 +3,8 @@ import { Ellipsis, Redo2, Undo2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
-export function PlannerDraftControls({ dirty, saving, conflict, error, changeCount, reason, onReasonChange, onSave, onDiscard, onRebase, onUndo, onRedo }: {
+export function PlannerDraftControls({ onInspect, dirty, saving, conflict, error, changeCount, reason, onReasonChange, onSave, onDiscard, onRebase, onUndo, onRedo }: {
+  onInspect: () => void;
   dirty: boolean;
   saving: boolean;
   conflict: boolean;
@@ -29,7 +30,9 @@ export function PlannerDraftControls({ dirty, saving, conflict, error, changeCou
       )}
       <div className="planner-save-bar">
         <span role="status" className="planner-save-bar__status text-sm text-muted">
-          {saving ? t('planner.savingRevisedPlan') : dirty ? t('counts.unsaved_change', { count: changeCount }) : t('planner.allChangesSaved')}
+          {saving ? t('planner.savingRevisedPlan') : dirty ?
+            <button type="button" className="text-left underline underline-offset-4" onClick={onInspect} title={t('inspect.title')}
+              aria-haspopup="dialog">{t('counts.unsaved_change', { count: changeCount })}</button> : t('planner.allChangesSaved')}
         </span>
         {dirty && onUndo && (
           <Button variant="ghost" size="sm" onClick={onUndo} disabled={saving} aria-label={t('planner.undoEdit')} title={t('planner.undoEdit')} aria-keyshortcuts="Control+Z Meta+Z">

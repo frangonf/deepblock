@@ -914,5 +914,11 @@
   "quick": {
     "example": "Escribir propuesta 9–11",
     "use": "Usar {{start}} durante {{duration}} min"
+  },
+  "inspect": {
+    "title": "Revisar cambios",
+    "draft": "Borrador sin guardar",
+    "hint": "Elige una versión para ver qué cambió desde un plan anterior.",
+    "from": "Basado en la revisión {{id}}"
   }
 }

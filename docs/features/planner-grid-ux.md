@@ -183,3 +183,7 @@ Use Fit day for a chronological overview of live commitments and gaps. Each bar 
 ## Quick entry
 
 Add block suggests the next gap that fits the default duration, from the current minute today or 09:00 on future dates. It considers the local draft within configured hours. When no gap fits, choose the time manually. Type a label with a trailing 24-hour range such as `Write proposal 9–11` or `Leer 14:15-15:00`. Select the time suggestion to use the range or leave the label literal. Block details contains status, rating, artifact path and next action. Apply to draft and save separately.
+
+## Inspect a revision
+
+Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Compare still defaults to the first nonempty version and latest saved plan. Both inspections are read-only.
