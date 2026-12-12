@@ -759,5 +759,11 @@
     "show": "Pin for 15 minutes",
     "hint": "Keep this saved intention and next action above other windows until the block changes or ends, for up to 15 minutes.",
     "undo": "Unpin intention"
+  },
+  "guide": {
+    "title": "Choose one intention",
+    "hint": "Leave room for the unexpected. Edit your draft, then save a revision. You can change your mind later. Recording is optional.",
+    "start": "Plan a first step",
+    "dismiss": "Hide guide"
   }
 }

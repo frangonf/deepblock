@@ -1,3 +1,4 @@
+import { FirstPlan } from "@/components/planner/FirstPlan";
 import { DayTemplate } from "@/components/planner/DayTemplate";
 import { FocusSummary } from "@/components/planner/FocusSummary";
 import { useTranslation } from 'react-i18next';
@@ -652,6 +653,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           </Card>
         )}
 
+        {activeRevision && canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
         <PlannerContext blocks={currentDraftBlocks} onUpdate={stageDraftUpdate} disabled={!canEdit || isCommittingDraft} />
       </div>
 

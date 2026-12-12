@@ -759,5 +759,11 @@
     "show": "Fijar 15 minutos",
     "hint": "Mantén esta intención guardada y la siguiente acción sobre las demás ventanas hasta que el bloque cambie o termine, durante un máximo de 15 minutos.",
     "undo": "Dejar de fijar la intención"
+  },
+  "guide": {
+    "title": "Elige una intención",
+    "hint": "Deja margen para imprevistos. Edita el borrador y guarda una revisión. Puedes cambiar de idea después. El registro es opcional.",
+    "start": "Planificar un primer paso",
+    "dismiss": "Ocultar guía"
   }
 }
