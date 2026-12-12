@@ -1,6 +1,8 @@
 # Calendar Ingestion (`.ics` / WebCal)
 
-**Status: proposal.** Calendar feeds are optional context for the integrated planner. Apply the [product principles](../project-analysis/mindful-self-direction.md); connecting an external calendar is not required to plan or reflect.
+**Status: local files implemented in Week.** Open a local .ics file up to 2 MiB. A short-lived worker uses ical.js to expand the visible week, with a five-second timeout and limits on iterations and output. Floating local times, UTC, embedded timezone definitions, all-day dates, recurrence rules and exclusions are supported. Include VTIMEZONE for named zones. Leaving Week drops the file. A user can explicitly copy an occurrence into a new planner form, review it and save a separate draft. The file is never uploaded.
+
+The remaining sections describe the proposed subscription and grid workflow. Calendar feeds are optional context for the integrated planner. Apply the [product principles](../project-analysis/mindful-self-direction.md); connecting an external calendar is not required to plan or reflect.
 
 ## Why this document exists
 

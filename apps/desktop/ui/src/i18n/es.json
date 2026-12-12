@@ -699,5 +699,17 @@
     "carry": "¿Qué podría retomar?",
     "lesson": "¿Qué aprendí?",
     "move": "Planificar {{label}} el {{date}}"
+  },
+  "calendar": {
+    "title": "Contexto de calendario",
+    "hint": "Abre un archivo .ics local (hasta 2 MB). Los eventos se quedan en esta vista. Solo los bloques que copies, apliques y guardes formarán parte del plan.",
+    "file": "Archivo de calendario",
+    "clear": "Quitar calendario",
+    "loading": "Leyendo calendario…",
+    "failed": "No se puede leer el calendario. Revisa el tamaño, las zonas horarias y las repeticiones.",
+    "empty": "No hay eventos esta semana.",
+    "allDay": "Todo el día",
+    "untitled": "Evento sin título",
+    "copy": "Copiar al planificador"
   }
 }

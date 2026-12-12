@@ -699,5 +699,17 @@
     "carry": "What might I carry forward?",
     "lesson": "What did I learn?",
     "move": "Plan {{label}} on {{date}}"
+  },
+  "calendar": {
+    "title": "Calendar context",
+    "hint": "Open a local .ics file (up to 2 MB). Events stay in this view. Only a block you choose to copy, apply and save becomes part of a plan.",
+    "file": "Calendar file",
+    "clear": "Remove calendar",
+    "loading": "Reading calendar…",
+    "failed": "Unable to read this calendar. Check the file size, time zones and recurrence rules.",
+    "empty": "No events this week.",
+    "allDay": "All day",
+    "untitled": "Untitled event",
+    "copy": "Copy to planner"
   }
 }
