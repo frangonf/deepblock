@@ -121,7 +121,7 @@ export function ReviewPage() {
       {isTauriRuntime() && <EvidenceReflection date={date} />}
       <IntentHistory key={`intent-${date}`} date={date} />
       <ReviewOutcomes key={date} date={date} />
-      <PlanningInsights key={date} date={date}/>
+      <PlanningInsights key={`patterns-${date}`} date={date}/>
       <MultiDayReview key={`range-${date}`} date={date} />
       <div className="grid gap-4">
         {review.reports.length === 0 ? (
