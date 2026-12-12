@@ -1,0 +1,399 @@
+//! Dormant until local desktop consent. No HTTP endpoint or planning connection.
+use chrono::Utc;
+use rusqlite::{Connection, params};
+use serde::{Deserialize, Serialize};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tauri::{Manager, State};
+use uuid::Uuid;
+
+const ERROR: &str = "recordingFailed";
+const INTERVAL: Duration = Duration::from_secs(15);
+type Result<T> = std::result::Result<T, &'static str>;
+
+#[derive(Clone, Default)]
+pub struct Recorder(Arc<Mutex<Inner>>);
+
+#[derive(Default)]
+struct Inner {
+    session: Option<Session>,
+    fault: bool,
+}
+
+struct Session {
+    id: String,
+    generation: String,
+    excluded: Vec<String>,
+    started: Instant,
+    sequence: i64,
+    paused: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Control {
+    Start { excluded: Vec<String> },
+    Pause,
+    Resume,
+    Stop,
+    Erase,
+}
+
+#[derive(Serialize)]
+pub struct Status {
+    supported: bool,
+    state: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct Sample {
+    id: i64,
+    session: String,
+    sequence: i64,
+    elapsed: i64,
+    at: i64,
+    app: Option<String>,
+}
+
+fn supported() -> bool {
+    cfg!(target_os = "macos")
+        || (cfg!(target_os = "linux")
+            && std::env::var_os("DISPLAY").is_some()
+            && std::env::var_os("WAYLAND_DISPLAY").is_none()
+            && std::path::Path::new("/usr/bin/xprop").is_file())
+}
+
+fn database(path: &std::path::Path) -> Result<Connection> {
+    std::fs::create_dir_all(path).map_err(|_| ERROR)?;
+    let file = path.join("observations.sqlite3");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .open(&file)
+            .map_err(|_| ERROR)?;
+    }
+    let db = Connection::open(file).map_err(|_| ERROR)?;
+    db.busy_timeout(Duration::from_millis(250))
+        .map_err(|_| ERROR)?;
+    db.execute_batch(
+        "PRAGMA secure_delete=ON;
+        CREATE TABLE IF NOT EXISTS samples(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, generation TEXT NOT NULL, session TEXT NOT NULL,
+          sequence INTEGER NOT NULL, elapsed INTEGER NOT NULL, at INTEGER NOT NULL, app TEXT,
+          UNIQUE(session,sequence));
+        CREATE INDEX IF NOT EXISTS samples_time ON samples(at);",
+    )
+    .map_err(|_| ERROR)?;
+    db.execute(
+        "DELETE FROM samples WHERE at < ?1",
+        [Utc::now().timestamp_millis() - 7 * 86400000],
+    )
+    .map_err(|_| ERROR)?;
+    Ok(db)
+}
+
+fn read(db: &Connection, generation: &str, from: i64, until: i64) -> Result<Vec<Sample>> {
+    if !(1..=26 * 3600000).contains(&until.saturating_sub(from)) {
+        return Err(ERROR);
+    }
+    let mut statement = db
+        .prepare(
+            "SELECT id,session,sequence,elapsed,at,app FROM samples
+        WHERE generation=?1 AND at>=?2 AND at<?3 ORDER BY at,id LIMIT 6500",
+        )
+        .map_err(|_| ERROR)?;
+    statement
+        .query_map(params![generation, from, until], |row| {
+            Ok(Sample {
+                id: row.get(0)?,
+                session: row.get(1)?,
+                sequence: row.get(2)?,
+                elapsed: row.get(3)?,
+                at: row.get(4)?,
+                app: row.get(5)?,
+            })
+        })
+        .map_err(|_| ERROR)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(|_| ERROR)
+}
+
+impl Inner {
+    fn status(&self) -> Status {
+        let state = match &self.session {
+            _ if self.fault => "unavailable",
+            None => "off",
+            Some(session) if session.paused => "paused",
+            Some(session) if session.sequence == 0 => "starting",
+            Some(_) => "recording",
+        };
+        Status {
+            supported: supported(),
+            state,
+        }
+    }
+
+    fn apply(
+        &mut self,
+        control: Control,
+        generation: String,
+        path: &std::path::Path,
+    ) -> Result<()> {
+        self.fault = false;
+        match control {
+            Control::Start { excluded } => {
+                if generation.is_empty()
+                    || self.session.is_some()
+                    || excluded.len() > 100
+                    || excluded.iter().any(|name| name.len() > 256)
+                {
+                    return Err(ERROR);
+                }
+                database(path)?;
+                self.session = Some(Session {
+                    id: Uuid::new_v4().to_string(),
+                    generation,
+                    started: Instant::now(),
+                    sequence: 0,
+                    paused: false,
+                    excluded: excluded
+                        .into_iter()
+                        .map(|name| name.trim().to_lowercase())
+                        .collect(),
+                });
+            }
+            Control::Pause | Control::Resume => {
+                let session = self
+                    .session
+                    .as_mut()
+                    .filter(|s| s.generation == generation)
+                    .ok_or(ERROR)?;
+                session.paused = matches!(control, Control::Pause);
+                // Changing the epoch invalidates any in-flight observation.
+                session.id = Uuid::new_v4().to_string();
+                session.started = Instant::now();
+                session.sequence = 0;
+            }
+            Control::Stop => self.session = None,
+            Control::Erase => {
+                self.session = None;
+                database(path)?
+                    .execute("DELETE FROM samples", [])
+                    .map_err(|_| ERROR)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn append(&mut self, path: &std::path::Path, epoch: &str, app: Option<String>) -> Result<()> {
+        let Some(session) = self.session.as_mut().filter(|s| !s.paused && s.id == epoch) else {
+            return Ok(());
+        };
+        session.sequence += 1;
+        self.fault = app.is_none();
+        let name = app.filter(|name| !session.excluded.contains(&name.to_lowercase()));
+        database(path)?
+            .execute(
+                "INSERT INTO samples(generation,session,sequence,elapsed,at,app)
+          VALUES (?1,?2,?3,?4,?5,?6)",
+                params![
+                    session.generation,
+                    session.id,
+                    session.sequence,
+                    session.started.elapsed().as_millis() as i64,
+                    Utc::now().timestamp_millis(),
+                    name
+                ],
+            )
+            .map_err(|_| ERROR)?;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn recording_status(recorder: State<'_, Recorder>) -> Result<Status> {
+    Ok(recorder.0.lock().map_err(|_| ERROR)?.status())
+}
+
+#[tauri::command]
+pub async fn recording_samples(
+    app: tauri::AppHandle,
+    generation: String,
+    from: i64,
+    until: i64,
+) -> Result<Vec<Sample>> {
+    let path = app.path().app_local_data_dir().map_err(|_| ERROR)?;
+    tokio::task::spawn_blocking(move || read(&database(&path)?, &generation, from, until))
+        .await
+        .map_err(|_| ERROR)?
+}
+
+#[tauri::command]
+pub async fn recording_control(
+    app: tauri::AppHandle,
+    recorder: State<'_, Recorder>,
+    control: Control,
+    generation: String,
+) -> Result<Status> {
+    let path = app.path().app_local_data_dir().map_err(|_| ERROR)?;
+    let recorder = recorder.inner().clone();
+    let start = matches!(control, Control::Start { .. } | Control::Resume);
+    if start && !supported() {
+        return Err(ERROR);
+    }
+    tokio::task::spawn_blocking(move || {
+        let mut inner = recorder.0.lock().map_err(|_| ERROR)?;
+        inner.apply(control, generation, &path)?;
+        if let Some(session) = inner.session.as_ref().filter(|_| start) {
+            tauri::async_runtime::spawn(sample_loop(recorder.clone(), path, session.id.clone()));
+        }
+        Ok(inner.status())
+    })
+    .await
+    .map_err(|_| ERROR)?
+}
+
+async fn sample_loop(recorder: Recorder, path: PathBuf, epoch: String) {
+    loop {
+        let active = recorder.0.lock().is_ok_and(|inner| {
+            inner
+                .session
+                .as_ref()
+                .is_some_and(|s| !s.paused && s.id == epoch)
+        });
+        if !active {
+            return;
+        }
+        let name = tokio::time::timeout(Duration::from_secs(3), foreground())
+            .await
+            .ok()
+            .flatten();
+        let shared = recorder.clone();
+        let key = epoch.clone();
+        let root = path.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            if let Ok(mut inner) = shared.0.lock()
+                && inner.append(&root, &key, name).is_err()
+            {
+                inner.fault = true;
+                inner.session = None;
+                return false;
+            }
+            true
+        })
+        .await;
+        if !matches!(result, Ok(true)) {
+            return;
+        }
+        tokio::time::sleep(INTERVAL).await;
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+async fn output(program: &str, args: &[&str]) -> Option<String> {
+    let result = tokio::process::Command::new(program)
+        .args(args)
+        .kill_on_drop(true)
+        .output()
+        .await
+        .ok()?;
+    if !result.status.success() || result.stdout.len() > 4096 {
+        return None;
+    }
+    Some(String::from_utf8(result.stdout).ok()?.trim().to_owned())
+}
+
+#[cfg(target_os = "linux")]
+async fn foreground() -> Option<String> {
+    let root = output(
+        "/usr/bin/xprop",
+        &[
+            "-root",
+            "-f",
+            "_NET_ACTIVE_WINDOW",
+            "32x",
+            "_NET_ACTIVE_WINDOW",
+        ],
+    )
+    .await?;
+    let id = root.split_whitespace().last()?;
+    u32::from_str_radix(id.strip_prefix("0x")?, 16)
+        .ok()
+        .filter(|value| *value != 0)?;
+    let value = output("/usr/bin/xprop", &["-id", id, "WM_CLASS"]).await?;
+    let class = value.rsplit_once(", \"")?.1.strip_suffix('"')?;
+    (!class.is_empty() && class.len() <= 256).then(|| class.to_string())
+}
+
+#[cfg(target_os = "macos")]
+async fn foreground() -> Option<String> {
+    let name=output("/usr/bin/osascript",&["-l","JavaScript","-e",
+        "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier.js"]).await?;
+    (!name.is_empty() && name.len() <= 256 && name != "undefined").then_some(name)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+async fn foreground() -> Option<String> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    #[ignore = "requires an isolated Xvfb display with the DeepBlock test window"]
+    async fn synthetic_x11_foreground() {
+        assert_eq!(foreground().await.as_deref(), Some("Xmessage"));
+    }
+
+    #[test]
+    fn consent_exclusion_epoch_and_deletion() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_path_buf();
+        let mut state = Inner::default();
+        assert_eq!(state.status().state, "off");
+        state
+            .apply(
+                Control::Start {
+                    excluded: vec!["Private".into()],
+                },
+                "one".into(),
+                &path,
+            )
+            .unwrap();
+        let old = state.session.as_ref().unwrap().id.clone();
+        state.append(&path, &old, Some("private".into())).unwrap();
+        state.apply(Control::Pause, "one".into(), &path).unwrap();
+        state.append(&path, &old, Some("hidden".into())).unwrap();
+        state.apply(Control::Resume, "one".into(), &path).unwrap();
+        state.append(&path, &old, Some("late".into())).unwrap();
+        let new = state.session.as_ref().unwrap().id.clone();
+        state.append(&path, &new, Some("Editor".into())).unwrap();
+        let now = Utc::now().timestamp_millis();
+        let samples = |generation| {
+            read(
+                &database(&path).unwrap(),
+                generation,
+                now - 10000,
+                now + 10000,
+            )
+            .unwrap()
+        };
+        let rows = samples("one");
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].app.is_none());
+        assert_eq!(rows[1].app.as_deref(), Some("Editor"));
+        assert!(samples("two").is_empty());
+        state.apply(Control::Erase, "one".into(), &path).unwrap();
+        state.append(&path, &new, Some("late".into())).unwrap();
+        assert!(samples("one").is_empty());
+    }
+}

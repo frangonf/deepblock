@@ -654,7 +654,8 @@
     "homeMissing": "No se ha definido HOME.",
     "runtimeLock": "No se pudo acceder al proceso de ActivityWatch.",
     "binaryMissing": "No se encontró el ejecutable incluido.",
-    "launchFailed": "No se pudo abrir la instalación de ActivityWatch."
+    "launchFailed": "No se pudo abrir la instalación de ActivityWatch.",
+    "recordingFailed": "No se pudo acceder al registro local. Comprueba el almacenamiento y el acceso al escritorio."
   },
   "suggestions": {
     "adjust_estimate": "Ajusta la próxima versión o revisa tus estimaciones para este tipo de trabajo.",
@@ -711,5 +712,27 @@
     "allDay": "Todo el día",
     "untitled": "Evento sin título",
     "copy": "Copiar al planificador"
+  },
+  "record": {
+    "title": "Registro",
+    "privacy": "Solo si activas el registro, DeepBlock observa el identificador de la aplicación activa cada 15 segundos, incluso en segundo plano. No guarda títulos, URL, teclas ni capturas. Las muestras quedan en este dispositivo fuera de las copias de seguridad. Al acceder se eliminan los datos de más de siete días. Sal o detén el registro para terminar.",
+    "off": "Registro desactivado",
+    "starting": "Esperando la primera muestra",
+    "paused": "Registro en pausa",
+    "recording": "Registrando aplicaciones activas",
+    "unavailable": "Se solicitó el registro, pero no se pudo obtener una muestra. Detén el registro para finalizar.",
+    "unsupported": "Requiere macOS o Linux X11 con xprop.",
+    "exclusions": "Excluir identificadores exactos de aplicaciones, separados por comas",
+    "start": "Iniciar registro local",
+    "stop": "Detener",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "erase": "Eliminar observaciones",
+    "confirm": "Detener y borrar todas las observaciones locales",
+    "cancel": "Cancelar",
+    "timeline": "Cronología de aplicaciones",
+    "coverage": "Una ventana activa no implica atención. Los cambios, las exclusiones y los intervalos sin datos son desconocidos. No se mide el tiempo fuera de las observaciones.",
+    "empty": "No hay intervalos observados para este día.",
+    "unknown": "Desconocido"
   }
 }
