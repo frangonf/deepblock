@@ -390,8 +390,8 @@ portable recovery, explicit intentions and dated feedback, multi-day review,
 optional module boundaries, and data-management workflows.
 
 Build new capabilities on those contracts and preserve the existing design,
-future-day planning, draft recovery, and outcome behavior. A focused current/next-block
-view, full Kanban, calendar ingestion, complete cross-client mutation convergence,
+future-day planning, draft recovery, and outcome behavior. Focus now includes the current and next blocks.
+Full Kanban, calendar ingestion, complete cross-client mutation convergence,
 and additional distribution platforms remain separate product decisions.
 
 Observation-envelope research, macOS 27 capability investigation, and disposable

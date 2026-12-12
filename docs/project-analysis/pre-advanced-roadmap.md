@@ -77,7 +77,7 @@ Build on the completed foundations in this order: independent native recording,
 automatic application/remote project context, calibrated intent assessment, then
 reversible workspace assistance. Each new capability needs its own technical and
 ordinary-use evidence before production use. Research prototypes can proceed
-independently. A dedicated current/next-block view, full Kanban, calendar ingestion,
+independently. The current and next block summary is part of Focus. Full Kanban, calendar ingestion,
 broad MCP integration, and mobile support remain separate product decisions.
 
 See [Advanced implementation phases](advanced-deepblock-vision.md#implementation-phases-and-acceptance-criteria)

@@ -155,8 +155,16 @@ nonempty revision, while legacy empty revisions stay selectable. Review shows
 autosaves with date-scoped status, serialized writes, retry/recovery buffers,
 and unload protection that remains active after leaving the editor;
 Backlog offers capture, scheduling and completion actions. Help describes these
-flows and the shared focus/reflect intent marker. The marker records intent
-across clients but does not alter editing or notifications.
+flows and the shared Focus/Reflect switch. On today's plan, Focus shows
+current blocks, remaining time and the next commitment. Gaps show open time.
+Completed and cancelled blocks are excluded. Completing or rescheduling uses
+the existing draft, with the same explicit save and discard actions.
+Reflect hides the summary. Reminder preferences stay independent.
+
+The client refreshes the clock at local minute boundaries and on wake.
+An undated planner follows midnight. Explicitly selected dates stay selected.
+The plan cache uses calendar dates so yesterday's blocks cannot appear under
+today's date while loading.
 
 See [Planner grid UX](features/planner-grid-ux.md) for current behavior and the
 [October UI/UX audit](project-analysis/ui-ux-audit-2026-10-01.md) for resolutions,
