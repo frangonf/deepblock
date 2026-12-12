@@ -949,5 +949,13 @@
     "changed": "{{label}} en el borrador a las {{start}} durante {{duration}}",
     "value": "{{start}} · {{duration}} min",
     "help": "Con el foco en un bloque del calendario, pulsa Alt+↑ o Alt+↓ para moverlo. Añade Mayús para acortarlo o alargarlo. Abre el bloque y elige Ajustar hora para usar los mismos controles sin arrastrar. Todos los cambios quedan en el borrador."
+  },
+  "restore": {
+    "hint": "Vista previa. Al guardar se añade una versión y se conservan las anteriores. Los bloques comunes mantienen sus resultados y adjuntos actuales.",
+    "preview": "Previsualizar restauración",
+    "save": "Guardar como nueva versión",
+    "back": "Volver al historial",
+    "dirty": "Guarda o descarta tu borrador antes de restaurar una versión.",
+    "stale": "El plan cambió. Vuelve al historial y repite la vista previa."
   }
 }
