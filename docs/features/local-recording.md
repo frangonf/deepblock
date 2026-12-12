@@ -58,3 +58,27 @@ In desktop Focus mode, expand Switch workspace under a saved current block. The 
 The adapter checks the saved block, dataset and current workspace before switching. It verifies the destination afterward. It never relocates windows, executes project commands or closes documents. A switch may hide DeepBlock. Use the window manager to bring it to the target workspace if needed. Review the last ten switches under Settings during this session. Undo can restore the most recent source for 15 minutes while the destination is focused. An intervening manual switch away prevents undo while elsewhere. New requests have a 30-second cooldown.
 
 No automated interventions are enabled. A manager timeout may leave the change unconfirmed. In that case use native workspace controls. Physical validation on both managers is outstanding.
+
+## Neovim and a dedicated tmux client
+
+An optional Lua adapter identifies a buffer's repository by the nearest .git marker and an exact canonical-path allowlist. It writes one private alias file per pane, containing a timestamp and the alias. Other buffers and [focus loss](https://neovim.io/doc/user/autocmd/) clear the hint. The file stays local to the editor host. You can try it from a trusted checkout in a fresh Neovim session.
+
+```lua
+local start = dofile("/absolute/path/to/deepblock/scripts/editor-context.lua")
+local stop = start("/absolute/private/hints", {
+  ["/absolute/path/to/first-repo"] = "home",
+  ["/absolute/path/to/second-repo"] = "office",
+})
+-- Call stop() to end the adapter before closing the session.
+```
+
+Choose the same directory for the producer. With Node from the locked toolchain, run this pipeline on a single machine. Use one producer at a time for the configured foreground application.
+
+```sh
+node scripts/editor-context.ts emit /absolute/private/hints tmux |
+  node scripts/editor-context.ts receive kitty home office
+```
+
+For a standalone editor outside tmux replace tmux with direct. For a remote editor run the emit command on the editor host and pipe its stdout over an existing trusted authenticated SSH connection to the local receive command. Routes, working directories and the connection itself remain under your control. This assumes aligned clocks and a single dedicated visible terminal. The receiver takes a local app identifier and a second allowlist of approved aliases. Configure that app in Recording, then associate the resulting sources with projects.
+
+The tmux mode requires one client and an active pane running nvim. Multiple clients, unknown aliases, stale hints and disconnection invalidate context. DeepBlock uses the original timestamp, so a delayed packet cannot extend the measured interval. The transport carries only alias, timestamp and pane alias. Stop the pipeline and editor adapter when finished. Do not mix multiple tmux servers or editors sharing the same hint path. This adapter cannot prove that a particular Kitty tab or remote client is visible. Desktop sampling still requires explicit consent.

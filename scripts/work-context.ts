@@ -9,14 +9,21 @@ export type Signal = {
   app: string; surface: string; alias: string;
 };
 
-export function publish(signal: Signal, directory: string) {
+export function publish(signal: Signal, directory: string, at=Date.now()) {
   const {source,app,surface,alias} = signal;
   if (!app || app.length>256 || ![surface,alias].every(s => /^[a-zA-Z0-9._-]{1,48}$/.test(s))) {
     throw new TypeError('Expected an app identifier and short aliases');
   }
   mkdirSync(directory,{recursive:true,mode:0o700});
   const tmp = join(directory,randomUUID());
-  writeFileSync(tmp,JSON.stringify({at:Date.now(),source,app,surface,alias}),{flag:'wx',mode:0o600});
+  writeFileSync(tmp,JSON.stringify({at,source,app,surface,alias}),{flag:'wx',mode:0o600});
+  renameSync(tmp,join(directory,'context.json'));
+}
+
+export function clearHint(directory:string) {
+  mkdirSync(directory,{recursive:true,mode:0o700});
+  const tmp=join(directory,randomUUID());
+  writeFileSync(tmp,'{}',{flag:'wx',mode:0o600});
   renameSync(tmp,join(directory,'context.json'));
 }
 
@@ -53,9 +60,7 @@ if (import.meta.main) {
     try { currentView = current(source,rules); } catch { currentView = undefined; }
     // A missing match immediately invalidates the last hint.
     if (!currentView?.alias) {
-      const tmp = join(desktopDirectory(),randomUUID());
-      writeFileSync(tmp,'{}',{flag:'wx',mode:0o600});
-      renameSync(tmp,join(desktopDirectory(),'context.json'));
+      clearHint(desktopDirectory());
       return;
     }
     publish({source,app,surface:currentView.surface,alias:currentView.alias},desktopDirectory());
