@@ -399,7 +399,12 @@
     "scheduleToday": "Programar para hoy",
     "startTask": "Empezar tarea",
     "completeTask": "Completar tarea",
-    "noTasksHereYet": "Aún no hay tareas aquí."
+    "noTasksHereYet": "Aún no hay tareas aquí.",
+    "taskUnavailable": "La tarea vinculada no está disponible.",
+    "sourceTask": "Abrir tarea pendiente",
+    "scheduled": "Programada a las {{time}} · {{label}}",
+    "scheduleDay": "Programar para este día",
+    "completeLinked": "Completar tarea vinculada"
   },
   "compare": {
     "nothingToCompareYet": "Aún no hay nada que comparar",
@@ -430,7 +435,7 @@
     "recordWhatHappened": "Registra lo que ocurrió",
     "recordHint": "Edita un bloque para indicar tu concentración o adjuntar entregables. En Realidad puedes analizar la actividad local de hoy con ActivityWatch. En Revisión puedes ver los resultados y los datos disponibles. La actividad y las categorías describen el tiempo ante el equipo. No miden la atención ni la duración de las tareas.",
     "captureAndReflect": "Anota y reflexiona",
-    "captureHint": "En Tareas puedes guardar trabajo sin programar. «Programar para hoy» abre un bloque con los datos de la tarea. Notas guarda texto Markdown para el día seleccionado.",
+    "captureHint": "Elige una fecha en Pendientes para programar una tarea. Abre un bloque guardado desde su tarea o vuelve a ella desde Lista. Notas guarda Markdown para el día seleccionado.",
     "gettingStarted": "Primeros pasos",
     "description": "Un plan diario que puedes adaptar a medida que cambia el día.",
     "openPlanner": "Abrir planificador",

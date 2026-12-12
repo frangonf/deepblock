@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import {
+  useQuery,
   useIsMutating,
   useMutation,
   useQueryClient,
@@ -24,6 +25,7 @@ import {
 import { toast } from "sonner";
 
 import {
+  getBacklog,
   addArtifact,
   auditPlan,
   redoPlan,
@@ -59,7 +61,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
-  const [plannerView, setPlannerView] = useState<PlannerViewMode>("calendar");
+  const [plannerView, setPlannerView] = useState<PlannerViewMode>(searchParams.has("block") ? "list" : "calendar");
   const [showHistory, setShowHistory] = useState(false);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const [blockDialogInitialValues, setBlockDialogInitialValues] = useState<
@@ -193,6 +195,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
               // this block; the server resolves it to a generated id.
               block_id: operation.block.id,
               label: operation.block.label,
+              metadata: operation.block.metadata,
               start: operation.block.start,
               duration: operation.block.duration,
               type: operation.block.type,
@@ -312,9 +315,12 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const queuedLabel = searchParams.get("schedule");
+  const taskId = searchParams.get("scheduleTask");
+  const source = useQuery({ queryKey: ['backlog'], queryFn: getBacklog, enabled: !!taskId });
+  const task = source.data?.find(item => item.id === taskId);
+  const queuedLabel = taskId ? task?.label : searchParams.get("schedule");
   const queuedInitialValues =
-    queuedLabel && isToday
+    queuedLabel && canEdit
       ? {
           label: queuedLabel,
           duration: configQuery.data?.default_duration ?? 60,
@@ -450,6 +456,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
             </details>
           </div>
         </div>
+        {taskId && !source.isLoading && !task && <p role="alert">{t('backlog.taskUnavailable')}</p>}
         {focusTime && isToday && activeRevision && !planQuery.error && (
           <FocusSummary
             now={focusTime}
@@ -584,6 +591,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
 
                 <TabsContent value="list">
                   <PlannerListView
+                    date={selectedDate}
+                    linkedBlock={searchParams.get("block")}
                     showHistory={showHistory}
                     revisions={plan.revisions.map((revision) =>
                       revision.id === activeRevision?.id &&
@@ -649,11 +658,12 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           if (!open) {
             setEditingBlock(null);
             setBlockDialogInitialValues(undefined);
-            if (queuedLabel) {
+            if (queuedLabel || taskId) {
               setSearchParams(
                 (current) => {
                   const next = new URLSearchParams(current);
                   next.delete("schedule");
+                  next.delete("scheduleTask");
                   return next;
                 },
                 { replace: true },
@@ -677,7 +687,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           };
 
           if (editingBlock) draft.update(editingBlock.id, nextDraftPayload);
-          else stageDraftCreate(nextDraftPayload);
+          else stageDraftCreate({ ...nextDraftPayload, backlog_task_id: task?.id });
         }}
         onDelete={
           editingBlock

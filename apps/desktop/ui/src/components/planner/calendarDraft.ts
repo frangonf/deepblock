@@ -13,6 +13,7 @@ export type DraftBlockInput = {
   focus_rating?: number | null;
   next_action?: string | null;
   content_path?: string | null;
+  backlog_task_id?: string;
 };
 
 export type DraftOperation =
@@ -44,7 +45,7 @@ export function createDraftBlock(input: DraftBlockInput): Block {
     type: input.type,
     status: input.status ?? 'proposed',
     created_at: new Date().toISOString(),
-    metadata: {},
+    metadata: input.backlog_task_id ? { backlog_task_id: input.backlog_task_id } : {},
     content_path: input.content_path ?? null,
     focus_rating: input.focus_rating ?? null,
     actual_duration: null,
