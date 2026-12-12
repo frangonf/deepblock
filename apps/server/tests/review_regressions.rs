@@ -314,8 +314,18 @@ async fn audit_does_not_hold_the_plan_lock_while_waiting_for_upstream() {
         ),
     )
     .await;
+    let events = state.events.subscribe();
     release.notify_one();
-    audit.await.expect("audit");
+    let (status, response) = audit.await.expect("audit");
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        response["revisions"][0]["blocks"][0]["label"],
+        "During audit"
+    );
+    assert!(
+        events.is_empty(),
+        "a failed lookup must not publish a plan change"
+    );
     server.abort();
     assert_eq!(
         mutation

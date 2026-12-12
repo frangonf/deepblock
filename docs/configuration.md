@@ -148,7 +148,7 @@ deepb config set --notifications-enabled true --notify-minutes-before 5 --notify
 
 - `deepb aw status` shows whether the configured ActivityWatch endpoint is reachable
 - `deepb aw doctor` prints OS-specific setup guidance
-- `deepb check` runs the audit and writes `reality` data onto completed blocks
+- `deepb check` audits elapsed, non-cancelled blocks on today's active revision. Active seconds, category mix and top app use the same intervals when ActivityWatch reported the user present. Existing evidence and voluntary outcomes stay intact. An audit with no new evidence skips the SQLite write and change notification.
 - `deepb review` generates variance reports from the active revision: self-reported minutes supply duration/overrun findings; self-rated focus takes precedence over ActivityWatch category mix
 - without `--server`, HTTP commands prefer a healthy recorded storage owner before probing the configured port or `127.0.0.1:8000`; an unavailable owner blocks fallback
 - `deepb stop`, `deepb serve`, and `deepb aw` do not depend on DeepBlock HTTP discovery. Stop uses matching local PID/runtime records and storage ownership, not `--server`.
