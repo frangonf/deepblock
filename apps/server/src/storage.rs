@@ -348,6 +348,25 @@ impl PlanningStore {
         Ok(())
     }
 
+    pub(crate) fn visit_active_blocks(
+        &self,
+        mut visit: impl FnMut(&str, &crate::models::Block) -> bool,
+    ) -> AppResult<()> {
+        let connection = self.lock()?;
+        let mut statement = connection.prepare("SELECT document FROM days ORDER BY date DESC")?;
+        for row in statement.query_map([], |r| r.get::<_, String>(0))? {
+            let day: StoredDayPlan = serde_json::from_str(&row?)?;
+            if let Some(revision) = day.plan.active_revision() {
+                for block in &revision.blocks {
+                    if !visit(&day.plan.date, block) {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn days_between(&self, start: &str, end: &str) -> AppResult<Vec<DayPlan>> {
         crate::range_review::validate_range(start, end)?;
         let connection = self.lock()?;
@@ -525,7 +544,7 @@ fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
     Ok((days, resources, intents))
 }
 
-fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
+pub(crate) fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
     let mut notes = BTreeMap::new();
     if paths.notes_dir().exists() {
         for entry in fs::read_dir(paths.notes_dir())? {
