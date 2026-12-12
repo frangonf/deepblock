@@ -629,6 +629,8 @@ pub struct VarianceReport {
     pub variance_type: VarianceType,
     pub severity: VarianceSeverity,
     pub suggestion: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion_code: Option<String>,
     #[serde(default)]
     pub data: BTreeMap<String, Value>,
 }

@@ -35,10 +35,12 @@ pub enum AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, detail) = match self {
-            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, json!(message)),
-            Self::NotFound(message) => (StatusCode::NOT_FOUND, json!(message)),
-            Self::Conflict(message) => (StatusCode::CONFLICT, json!(message)),
+        let (status, code, detail) = match self {
+            Self::BadRequest(message) => {
+                (StatusCode::BAD_REQUEST, "invalid_request", json!(message))
+            }
+            Self::NotFound(message) => (StatusCode::NOT_FOUND, "not_found", json!(message)),
+            Self::Conflict(message) => (StatusCode::CONFLICT, "conflict", json!(message)),
             other => {
                 // Never leak internal failure details (filesystem paths,
                 // upstream hosts, parse internals) to clients; log them for
@@ -46,12 +48,13 @@ impl IntoResponse for AppError {
                 error!(error = %other, "internal error while handling request");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
                     json!("Internal server error"),
                 )
             }
         };
 
-        (status, Json(json!({ "detail": detail }))).into_response()
+        (status, Json(json!({ "code": code, "detail": detail }))).into_response()
     }
 }
 
@@ -73,7 +76,10 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         let body = response_body(response).await;
-        assert_eq!(body, "{\"detail\":\"Internal server error\"}");
+        assert_eq!(
+            body,
+            "{\"code\":\"internal_error\",\"detail\":\"Internal server error\"}"
+        );
     }
 
     #[tokio::test]
@@ -82,7 +88,18 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let body = response_body(response).await;
-        assert_eq!(body, "{\"detail\":\"Invalid time '99:99'\"}");
+        assert_eq!(
+            body,
+            "{\"code\":\"invalid_request\",\"detail\":\"Invalid time '99:99'\"}"
+        );
+    }
+
+    #[tokio::test]
+    async fn conflict_includes_code_and_detail() {
+        let response = AppError::Conflict("Plan changed".into()).into_response();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = response_body(response).await;
+        assert_eq!(body, r#"{"code":"conflict","detail":"Plan changed"}"#);
     }
 
     #[tokio::test]
@@ -91,6 +108,9 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         let body = response_body(response).await;
-        assert_eq!(body, "{\"detail\":\"Block 'x' was not found\"}");
+        assert_eq!(
+            body,
+            "{\"code\":\"not_found\",\"detail\":\"Block 'x' was not found\"}"
+        );
     }
 }
