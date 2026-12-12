@@ -15,19 +15,19 @@ test('keyboard moves and resizes keep focus and respect protected time', async (
     ).ok(),
   ).toBe(true);
   await page.goto('/planner?date=' + date);
-  const event = page.getByRole('button', { name: /^Study,/ });
+  const event = page.getByRole('button', { name: /^Study \d{2}:\d{2} / });
   await event.focus();
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(event).toHaveAccessibleName(/09:15 to 09:45/);
+  await expect(event).toHaveAccessibleName(/09:15 – 09:45/);
   await expect(event).toBeFocused();
   await page.keyboard.press('Shift+Alt+ArrowDown');
-  await expect(event).toHaveAccessibleName(/09:15 to 10:00/);
+  await expect(event).toHaveAccessibleName(/09:15 – 10:00/);
   await expect(event).toBeFocused();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(page.getByText('Class is fixed', { exact: false }).first()).toBeAttached();
-  await expect(event).toHaveAccessibleName(/09:15 to 10:00/);
+  await expect(event).toHaveAccessibleName(/09:15 – 10:00/);
   await page.keyboard.press('Control+z');
-  await expect(event).toHaveAccessibleName(/09:15 to 09:45/);
+  await expect(event).toHaveAccessibleName(/09:15 – 09:45/);
   expect((await (await request.get(api + date)).json()).revisions).toHaveLength(1);
 });
 
@@ -43,6 +43,6 @@ test.describe('touch planner', () => {
     await expect(page.getByLabel('Start', { exact: true })).toHaveValue('09:15');
     await expect(page.getByLabel('Duration (minutes)', { exact: true })).toHaveValue('45');
     await page.getByText('Apply to draft').tap();
-    await expect(page.getByRole('button', { name: /^Swim,/ })).toHaveAccessibleName(/09:15 to 10:00/);
+    await expect(page.getByRole('button', { name: /^Swim \d{2}:\d{2} / })).toHaveAccessibleName(/09:15 – 10:00/);
   });
 });
