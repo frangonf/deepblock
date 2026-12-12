@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { revisionReason } from '@/i18n';
 import type { Block, Revision } from '@/lib/api';
 import { describeBlockChanges } from '@/lib/comparison';
-import { parseTime } from '@/lib/utils';
+import { formatMinutes, parseTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -73,6 +73,19 @@ export function RevisionInspector({ revisions, draft, reason, timeFormat, close 
     const start = parseTime(b.start);
     return blockTime(start, timeFormat) + ' – ' + blockTime(start + b.duration, timeFormat);
   };
+  const summary = (from: Block, to: Block) => {
+    const shift = parseTime(to.start) - parseTime(from.start);
+    const length = to.duration - from.duration;
+    return (
+      [
+        shift && t(shift > 0 ? 'inspect.later' : 'inspect.earlier', { time: formatMinutes(Math.abs(shift)) }),
+        length &&
+          t(length > 0 ? 'inspect.longer' : 'inspect.shorter', { time: formatMinutes(Math.abs(length)) }),
+      ]
+        .filter(Boolean)
+        .join(' · ') || t('compare.modified')
+    );
+  };
   const title = (item: Revision) =>
     item.id === 'draft' ? t('inspect.draft') : t('planner.revision') + ' ' + item.id;
   const caption = (item: Revision) => revisionReason(item.reason, item.id) || t('planner.noReasonRecorded');
@@ -124,13 +137,13 @@ export function RevisionInspector({ revisions, draft, reason, timeFormat, close 
         </h3>
         <p className="mb-4 break-words text-sm text-muted">{caption(target)}</p>
         {rows.length === 0 && <p>{t('compare.noChanges')}</p>}
-        <ol className="grid gap-2">
+        <ol className="grid grid-cols-1 gap-2">
           {rows.map(({ block, from, to, details }) => (
             <li key={block.id} className="min-w-0 break-words rounded border border-line p-3 text-sm">
               <div className="flex flex-wrap justify-between gap-1">
-                <strong>{block.label}</strong>
+                <strong className="min-w-0 break-words">{block.label}</strong>
                 <span className={!from ? 'text-success' : !to ? 'text-danger' : 'text-warning'}>
-                  {!from ? t('compare.added') : !to ? t('compare.removed') : t('compare.modified')}
+                  {!from ? t('compare.added') : !to ? t('compare.removed') : summary(from, to)}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2 tabular-nums">
