@@ -329,11 +329,16 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const task = source.data?.find(item => item.id === taskId);
   const queuedLabel = taskId ? task?.label : searchParams.get("schedule");
   const newBlock = searchParams.has('new');
+  const start = searchParams.get('start');
+  const duration = Number(searchParams.get('duration'));
+  const scheduled = queuedLabel && !taskId && start && /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
+    Number.isInteger(duration) && duration > 0 && duration + parseTime(start) <= 1440 ? { start, duration } : {};
   const queuedInitialValues =
     (queuedLabel || newBlock) && canEdit
       ? {
           label: queuedLabel || "",
           duration: configQuery.data?.default_duration ?? 60,
+          ...scheduled,
           type: configQuery.data?.default_type ?? "focus",
         }
       : undefined;
@@ -699,6 +704,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
               setSearchParams(
                 (current) => {
                   const next = new URLSearchParams(current);
+                  next.delete("start");
+                  next.delete("duration");
                   next.delete("new");
                   next.delete("schedule");
                   next.delete("scheduleTask");

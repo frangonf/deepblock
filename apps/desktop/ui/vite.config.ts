@@ -18,6 +18,9 @@ const apiProxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The calendar worker is loaded after file selection. Discovering its
+  // dependency then triggers a dev reload and discards the selected file.
+  optimizeDeps: { include: ['ical.js'] },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

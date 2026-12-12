@@ -1,3 +1,4 @@
+import { CalendarContext } from '@/components/CalendarContext';
 import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +28,7 @@ export function WeekPage() {
       <Button variant="ghost" onClick={() => select(todayString())}>{t('week.current')}</Button>
       <Button variant="outline" onClick={() => select(shiftDate(selected, 7))}>{t('week.next')}</Button>
     </div>
+    <CalendarContext first={monday} last={dates[6]} />
     <p role="status" className="text-sm text-muted">{plans.some(plan => !plan.data || plan.error)
       ? t('week.partial') : t('week.total', { time: formatMinutes(minutes(days.flatMap(day => day.blocks))) })}</p>
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
