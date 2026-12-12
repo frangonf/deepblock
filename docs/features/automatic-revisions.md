@@ -39,7 +39,7 @@ The Rust server enforces four revision strategies for individual block edits, de
 
 ### Scope: explicit drafts versus individual mutations
 
-The strategies and CLI/API examples below apply to individual active-head mutations, not to shared-UI draft gestures. Calendar/list edits stay local until **Save revised plan**. That explicit batch commitment fills an untouched bootstrap A on the first plan; otherwise it appends one revision for the complete batch, regardless of the automatic strategy. An optional reason is retained with the draft; blank reasons use `Replanned from <base id>`.
+The strategies and CLI/API examples below apply to individual active-head mutations, not to shared-UI draft gestures. Calendar/list edits stay local until **Save revised plan**. That explicit batch commitment fills an untouched bootstrap A on the first plan; otherwise it appends one revision for the complete batch, regardless of the automatic strategy. An optional reason is retained with the draft; a blank first reason keeps the initial plan label. Later blank reasons use `Replanned from <base id>`.
 
 Notes autosave independently and never create plan revisions. `PATCH /blocks/{id}/outcome` explicitly saves voluntary feedback for today or past days without applying revision policy, including under `every_change`; it cannot change planned scheduling fields. These deliberately different contracts preserve existing CLI/API behavior rather than silently converging it. See [Core planning trust](core-planning-trust.md) for the decisions and limits.
 

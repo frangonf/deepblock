@@ -2,6 +2,7 @@ import { suggestStart } from '@/lib/quick-block';
 import { sessionDuration } from '@/lib/capacity';
 import { Briefs } from '@/components/planner/Briefs';
 import { ShiftProposal } from "@/components/planner/ShiftProposal";
+import { RevisionInspector } from "@/components/planner/RevisionInspector";
 import { DayOverview } from "@/components/planner/DayOverview";
 import { FirstPlan } from "@/components/planner/FirstPlan";
 import { DayTemplate } from "@/components/planner/DayTemplate";
@@ -70,6 +71,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
+  const [inspect, setInspect] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [plannerView, setPlannerView] = useState<PlannerViewMode>(searchParams.has("block") ? "list" : "calendar");
   const [showTemplate, setShowTemplate] = useState(false);
@@ -229,9 +231,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         },
       );
 
+      const firstPlan = submittedDraft.baseRevision.id === 'A' && !submittedDraft.baseRevision.blocks.length &&
+        plan?.date === date && !plan.change_log.length && plan.revisions.length === 1;
       return replanBatch(
         {
-          reason: submittedDraft.reason.trim() || t('planner.defaultReason', { revision: submittedDraft.baseRevision.id }),
+          reason: submittedDraft.reason.trim() || (firstPlan ? null : t('planner.defaultReason', { revision: submittedDraft.baseRevision.id })),
           base_revision: submittedDraft.baseRevision,
           copy_mode: "all",
           operations,
@@ -272,12 +276,13 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     };
   }, [activeRevision, currentDraftBlocks, canEdit]);
 
+  const sideBySide = plannerView === "calendar" && isDraftDirty;
   const historyRevisions = useMemo(
     () =>
       plan?.revisions.filter(
-        (revision) => revision.id !== activeRevision?.id,
+        (revision) => sideBySide || revision.id !== activeRevision?.id,
       ) ?? [],
-    [plan?.revisions, activeRevision?.id],
+    [plan?.revisions, activeRevision?.id, sideBySide],
   );
 
   const openNewBlockDialog = (initialValues?: BlockDialogInitialValues) => {
@@ -591,6 +596,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   >
                     {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
                   </Button>}
+                  {showHistory && plannerView !== "overview" && (isDraftDirty || plan.revisions.length > 1) &&
+                    <Button variant="outline" size="sm" onClick={()=>setInspect(true)}>{t('inspect.title')}</Button>}
                   {plannerView === "calendar" && (
                   <div role="group" aria-label={t('planner.calendarZoom')} className="planner-zoom ml-auto flex items-center gap-1">
                       <Button variant="outline" size="sm" aria-label={t('planner.zoomOut')} title={t('planner.zoomOut')} disabled={calendarScale <= 0.5} onClick={() => setCalendarScale(calendarScale - 0.25)}>
@@ -614,6 +621,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                 </TabsContent>
                 <TabsContent value="calendar">
                   <PlannerCalendarView
+                    draftReason={isDraftDirty ? draft.reason : undefined}
                     historyRevisions={historyRevisions}
                     showHistory={showHistory}
                     onCloseHistory={() => {
@@ -683,8 +691,13 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         </div>
       </div>
 
+      {inspect && plan && (
+        <RevisionInspector key={selectedDate} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}
+          reason={draft.reason} timeFormat={configQuery.data?.time_format ?? '24h'} close={()=>setInspect(false)} />
+      )}
       {canEdit && activeRevision && (
         <PlannerDraftControls
+          onInspect={()=>setInspect(true)}
           dirty={isDraftDirty}
           saving={isCommittingDraft}
           conflict={draft.conflict}

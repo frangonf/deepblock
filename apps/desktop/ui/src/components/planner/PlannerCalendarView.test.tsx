@@ -76,7 +76,7 @@ function renderPlannerCalendarView({
 
   render(
     <>
-    <PlannerDraftControls dirty={isDraftDirty} saving={isCommittingDraft} conflict={false} changeCount={1} reason="" onReasonChange={vi.fn()} onSave={onCommitDraft} onDiscard={onDiscardDraft} onRebase={() => {}} />
+    <PlannerDraftControls onInspect={vi.fn()} dirty={isDraftDirty} saving={isCommittingDraft} conflict={false} changeCount={1} reason="" onReasonChange={vi.fn()} onSave={onCommitDraft} onDiscard={onDiscardDraft} onRebase={() => {}} />
     <PlannerCalendarView
       historyRevisions={historyRevisions}
       showHistory={showHistory}

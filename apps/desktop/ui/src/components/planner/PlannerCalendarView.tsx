@@ -283,13 +283,17 @@ function PlannerTimeGridEvent({
 }
 
 function RevisionHeader({
+  draftReason,
   revision,
   isActive,
 }: {
   revision: Revision;
   isActive: boolean;
+  draftReason?: string;
 }) {
   const { t } = useTranslation();
+  const caption = draftReason !== undefined ? draftReason.trim() || t('inspect.from', {id:revision.id})
+    : revisionReason(revision.reason, revision.id) ?? t('planner.noReasonRecorded');
   return (
     <div
       data-testid="calendar-resource-header"
@@ -303,11 +307,11 @@ function RevisionHeader({
     >
       <div className="flex shrink-0 items-center gap-2">
         <span className="whitespace-nowrap text-sm font-semibold text-ink">
-          {t('planner.revision')} {revision.id}
+          {draftReason === undefined ? t('planner.revision') + ' ' + revision.id : t('inspect.draft')}
         </span>
       </div>
-      <span className="truncate text-xs text-muted" title={revisionReason(revision.reason, revision.id) ?? undefined}>
-        {revisionReason(revision.reason, revision.id) ?? t('planner.noReasonRecorded')}
+      <span className="truncate text-xs text-muted" title={caption}>
+        {caption}
       </span>
     </div>
   );
@@ -1131,6 +1135,7 @@ function RevisionCalendarRuntime({
 }
 
 export function PlannerCalendarView({
+  draftReason,
   historyRevisions,
   showHistory,
   onCloseHistory,
@@ -1146,6 +1151,7 @@ export function PlannerCalendarView({
   onDraftUpdate,
   onDraftDelete,
 }: {
+  draftReason?: string;
   historyRevisions: Revision[];
   showHistory: boolean;
   onCloseHistory: () => void;
@@ -1257,13 +1263,13 @@ export function PlannerCalendarView({
           </section>
         ))}
         <section
-          aria-label={currentRevisionId ? `${t('planner.revision')} ${currentRevisionId}` : undefined}
+          aria-label={draftReason !== undefined ? t('inspect.draft') : currentRevisionId ? `${t('planner.revision')} ${currentRevisionId}` : undefined}
           className="planner-calendar__revision grid min-w-0 gap-3"
           data-testid="planner-calendar"
         >
           {currentRevision ? (
             <>
-              <RevisionHeader revision={currentRevision} isActive />
+              <RevisionHeader revision={currentRevision} isActive draftReason={draftReason} />
               <RevisionCalendarColumn
                 key={selectedDate}
                 revision={currentRevision}
