@@ -99,7 +99,7 @@ export function ComparePage() {
                   <div className="text-sm text-muted">{t('compare.noChanges')}</div>
                 ) : (
                   items.map((item) => (
-                    <div key={item.block_id} className="rounded-[var(--db-radius)] border border-line p-3 text-sm">
+                    <div key={item.block_id} className="border-t border-line pt-3 text-sm">
                       <div className="font-medium text-ink">{item.label}</div>
                       <ul className="mt-2 grid gap-1 text-sm text-muted">{describeBlockChanges(item.details).map((detail) => <li key={detail}>{detail}</li>)}</ul>
                     </div>

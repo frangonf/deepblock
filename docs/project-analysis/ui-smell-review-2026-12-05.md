@@ -1,6 +1,6 @@
 # DeepBlock UI review: LLM UI smells — 2026-12-05
 
-**Status: implementation pass recorded below.** Steps 1–3 of the suggested order and the section-title override defect are fixed in this branch. The containers-and-hierarchy pass (step 4), the AdvancedModulesStatus card and the graded Category match pills remain open, with decisions noted in the resolution record. This record reviews the shared React UI against a checklist of interface patterns that language models over-produce. It follows the [2026-10-01 interface audit](ui-ux-audit-2026-10-01.md) and is written against [Design System v1](../design-system.md), which several findings cite directly. Source references give paths relative to `apps/desktop/ui/src/`, with line numbers at commit `766fda9`. Playwright specs are under `apps/desktop/ui/e2e/`.
+**Status: implementation pass recorded below.** All four steps are implemented, including the layout and module visibility decisions recorded below. This record reviews the shared React UI against a checklist of interface patterns that language models over-produce. It follows the [2026-10-01 interface audit](ui-ux-audit-2026-10-01.md) and is written against [Design System v1](../design-system.md), which several findings cite directly. Source references give paths relative to `apps/desktop/ui/src/`, with line numbers at commit `766fda9`. Playwright specs are under `apps/desktop/ui/e2e/`.
 
 ## Scope and method
 
@@ -224,7 +224,7 @@ One row per finding item, following the 2026-10-01 audit. Steps 1–3 were fixed
 | api/runtime: “Tauri” wording                         | “desktop app”; command names omitted from messages                                                                            | —                                                           |
 | App.tsx: “manual refreshes”                          | “Live updates paused. Reload the page if the data looks stale.”                                                               | —                                                           |
 | use-planner-draft: “deleted remotely”                | “removed in another window or by the CLI”                                                                                     | `src/hooks/use-planner-draft.test.ts`                       |
-| AdvancedModulesStatus card                           | **Open** — kept pending the product decision recorded below                                                                   | —                                                           |
+| AdvancedModulesStatus card                           | Collapsed under optional diagnostics                                                                                          | —                                                           |
 | Badge: “Active revision N”                           | Removed; the e2e flow anchors revision identity on `data-revision-id`                                                         | `e2e/planner.spec.ts`                                       |
 | Badge: `editable` / “Current plan”                   | Removed; read-only guidance remains a page sentence                                                                           | —                                                           |
 | Badge: `history` and block-count                     | Removed                                                                                                                       | —                                                           |
@@ -249,7 +249,7 @@ One row per finding item, following the 2026-10-01 audit. Steps 1–3 were fixed
 | DS: decorative metadata                              | Backlog identifiers and the server version removed                                                                            | —                                                           |
 | Graded “Category match” pills                        | **Open** — left for the experience review; decision recorded below                                                            | —                                                           |
 | Section-title override defect                        | `.db-section-title` moved into `@layer components`; verified in Chromium (26px → theme `text-base`) with `.planner-plan` kept | —                                                           |
-| Card hierarchy, nested borders, seven block buttons  | **Open** — step 4 layout pass, planned with before/after screenshots                                                          | —                                                           |
+| Card hierarchy, nested borders, seven block buttons  | Simpler Help, quieter settings and comparison rows, secondary block actions under More actions                                | —                                                           |
 | Copy: “Saving…” on Apply to draft                    | “Applying…”                                                                                                                   | —                                                           |
 | Copy: inline editor type badge                       | Reads the form value instead of the saved block                                                                               | —                                                           |
 | Copy: audit toast disagreement                       | Single “Activity audit updated” from both entry points                                                                        | —                                                           |
@@ -260,7 +260,8 @@ One row per finding item, following the 2026-10-01 audit. Steps 1–3 were fixed
 | Copy: NotesPage date wording                         | “Create today’s note” with “Available for today only.”; creation stays today-only because the API takes no date               | —                                                           |
 | Repeated caveats                                     | Stated once on the Reality audit card and once in Help                                                                        | —                                                           |
 
-### Open decisions
+### Layout decisions
 
-- **AdvancedModulesStatus card.** Keep, remove, or move to a diagnostics surface. Removal deletes the only visible statement that planning works while optional modules are off or broken; the string is pinned by `pages/audit-regressions.test.tsx` and `e2e/module-independence.spec.ts`. Kept as-is until decided.
-- **Graded “Category match” pills.** The [feature gap analysis](feature-gap-analysis.md) assigns the coloured percentage badges to an experience review. Neutralising now would drop the colour grading (keep the number) and avoid presenting a heuristic as a verdict; leaving it keeps at-a-glance scanning until the review decides thresholds. Left as-is until decided.
+- Keep optional module diagnostics under a disclosure in Settings. Opening it explains that planning still works if modules are unavailable.
+- Use a neutral number for category match. Computer activity alone cannot establish attention or task completion.
+- Chromium comparison at 1450 × 1000 showed four visible controls per editable list row instead of seven. Secondary actions remain available through the keyboard-accessible disclosure.

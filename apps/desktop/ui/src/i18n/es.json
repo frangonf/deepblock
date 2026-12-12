@@ -103,7 +103,7 @@
     "label": "Nombre",
     "start": "Inicio",
     "durationMinutes": "Duración (minutos)",
-    "durationHint": "De 15 a 480 minutos. Debe terminar antes de medianoche.",
+    "durationHint": "De 15 a 480 minutos, hasta la medianoche inclusive.",
     "type": "Tipo",
     "status": "Estado",
     "focusRating": "Concentración",
@@ -211,7 +211,8 @@
     "unsavedSuffix": ", sin guardar",
     "completed_one": "{{count}} completado",
     "completed_other": "{{count}} completados",
-    "defaultReason": "Plan revisado a partir de {{revision}}"
+    "defaultReason": "Plan revisado a partir de {{revision}}",
+    "moreActions": "Más acciones"
   },
   "review": {
     "intentHistory": "Historial de intenciones",

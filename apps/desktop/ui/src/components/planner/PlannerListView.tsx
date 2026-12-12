@@ -167,7 +167,7 @@ export function PlannerListView({
                       }}
                     />
                     <div
-                      className={`rounded-[var(--db-radius)] border border-line bg-raised p-4 transition ${
+                      className={`border-t border-line py-3 transition ${
                         isDragging
                           ? "border-dashed border-accent/70 bg-accent/10 opacity-60"
                           : ""
@@ -203,7 +203,7 @@ export function PlannerListView({
                               {block.artifacts.map((artifact) => (
                                 <span
                                   key={artifact}
-                                  className="rounded-full border border-line px-2 py-1"
+                                  className="break-all"
                                 >
                                   {artifact}
                                 </span>
@@ -263,53 +263,58 @@ export function PlannerListView({
                             <PencilLine className="h-3.5 w-3.5" />
                             {t('contextSettings.edit')}
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onOpenArtifacts(block)}
-                            disabled={!canManageArtifacts}
-                            title={
-                              !canManageArtifacts
-                                ? t('planner.saveBeforeArtifacts')
-                                : undefined
-                            }
-                          >
-                            <ClipboardPenLine className="h-3.5 w-3.5" />
-                            {t('planner.artifacts')}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onMoveBlock(block.id, -1)}
-                            disabled={
-                              !canEdit || !isActiveRevision || blockIndex === 0
-                            }
-                          >
-                            <ChevronUp className="h-3.5 w-3.5" />
-                            {t('planner.up')}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onMoveBlock(block.id, 1)}
-                            disabled={
-                              !canEdit ||
-                              !isActiveRevision ||
-                              blockIndex === revision.blocks.length - 1
-                            }
-                          >
-                            <ChevronDown className="h-3.5 w-3.5" />
-                            {t('planner.down')}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onDeleteBlock(block.id)}
-                            disabled={!canEdit || !isActiveRevision}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            {t('planner.delete')}
-                          </Button>
+                          <details>
+                            <summary className="cursor-pointer px-2 py-1.5 text-sm text-muted">{t('planner.moreActions')}</summary>
+                            <div className="grid gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onOpenArtifacts(block)}
+                                disabled={!canManageArtifacts || !isActiveRevision}
+                                title={
+                                  !canManageArtifacts
+                                    ? t('planner.saveBeforeArtifacts')
+                                    : undefined
+                                }
+                              >
+                                <ClipboardPenLine className="h-3.5 w-3.5" />
+                                {t('planner.artifacts')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onMoveBlock(block.id, -1)}
+                                disabled={
+                                  !canEdit || !isActiveRevision || blockIndex === 0
+                                }
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                                {t('planner.up')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onMoveBlock(block.id, 1)}
+                                disabled={
+                                  !canEdit ||
+                                  !isActiveRevision ||
+                                  blockIndex === revision.blocks.length - 1
+                                }
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                                {t('planner.down')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onDeleteBlock(block.id)}
+                                disabled={!canEdit || !isActiveRevision}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {t('planner.delete')}
+                              </Button>
+                            </div>
+                          </details>
                         </div>
                       </div>
                     </div>

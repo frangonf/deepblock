@@ -49,19 +49,6 @@ export function formatMinutes(minutes: number) {
   return translate('utils.hoursMinutes', { hours, minutes: remainder });
 }
 
-export function getScoreTone(score: number) {
-  if (score >= 80) {
-    return 'status-success';
-  }
-  if (score >= 60) {
-    return 'status-info';
-  }
-  if (score >= 40) {
-    return 'status-warning';
-  }
-  return 'status-danger';
-}
-
 export function formatNumber(value: number, digits = 0) {
   return new Intl.NumberFormat(locale(), {
     minimumFractionDigits: digits,

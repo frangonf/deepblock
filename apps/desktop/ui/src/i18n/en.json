@@ -103,7 +103,7 @@
     "label": "Label",
     "start": "Start",
     "durationMinutes": "Duration (minutes)",
-    "durationHint": "15–480 minutes; must finish before midnight.",
+    "durationHint": "15–480 minutes, ending by midnight.",
     "type": "Type",
     "status": "Status",
     "focusRating": "Focus rating",
@@ -211,7 +211,8 @@
     "unsavedSuffix": ", unsaved",
     "completed_one": "{{count}} completed",
     "completed_other": "{{count}} completed",
-    "defaultReason": "Replanned from {{revision}}"
+    "defaultReason": "Replanned from {{revision}}",
+    "moreActions": "More actions"
   },
   "review": {
     "intentHistory": "Intent history",

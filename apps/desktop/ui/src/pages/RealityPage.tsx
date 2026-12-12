@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 import { auditPlan } from '@/lib/api';
 import { useDayPlan } from '@/hooks/use-day-plan';
-import { formatMinutes, getScoreTone, parseTime } from '@/lib/utils';
+import { formatMinutes, parseTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -83,7 +83,7 @@ export function RealityPage() {
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className={`rounded-full border px-3 py-1 text-sm ${getScoreTone(block.reality!.focus_score)}`}>
+                  <div className="text-sm font-medium text-ink">
                     {t('reality.categoryMatch')} {block.reality!.focus_score}%
                   </div>
                   <div className="rounded-full border border-line bg-raised px-3 py-1 text-sm text-muted">

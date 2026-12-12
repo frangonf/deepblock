@@ -138,16 +138,15 @@ export function SettingsPage() {
       </label>
       <DataSettings />
       <ContextSettings />
-      <AdvancedModulesStatus />
       <Card>
-        <CardHeader><CardTitle>{t('settings.aboutDeepBlock')}</CardTitle><CardDescription>{t('settings.aboutDescription')}</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="text-lg">{t('settings.aboutDeepBlock')}</CardTitle><CardDescription>{t('settings.aboutDescription')}</CardDescription></CardHeader>
         <CardContent className="text-sm text-muted">
           {metadataQuery.data ? t('settings.version', { version: metadataQuery.data.version }) : t('settings.loading')}
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t('settings.planningDefaults')}</CardTitle>
+          <CardTitle className="text-lg">{t('settings.planningDefaults')}</CardTitle>
           <CardDescription>{t('settings.defaultsHint')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -222,13 +221,13 @@ export function SettingsPage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t('settings.reminders')}</CardTitle>
+          <CardTitle className="text-lg">{t('settings.reminders')}</CardTitle>
           <CardDescription>
             {t('settings.reminderHint')}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
-          <label className="flex items-center gap-3 rounded-[var(--db-radius)] border border-line bg-raised px-4 py-3 text-sm text-ink">
+          <label className="flex items-center gap-3 py-2 text-sm text-ink">
             <Switch
               checked={values?.notifications_enabled ?? true}
               onCheckedChange={(checked) => updateDraft('notifications_enabled', checked)}
@@ -244,14 +243,14 @@ export function SettingsPage() {
               onChange={(event) => updateDraft('notify_minutes_before', Number(event.target.value))}
             />
           </label>
-          <label className="flex items-center gap-3 rounded-[var(--db-radius)] border border-line bg-raised px-4 py-3 text-sm text-ink">
+          <label className="flex items-center gap-3 py-2 text-sm text-ink">
             <Switch
               checked={values?.notify_on_block_start ?? true}
               onCheckedChange={(checked) => updateDraft('notify_on_block_start', checked)}
             />
             {t('settings.remindStart')}
           </label>
-          <label className="flex items-center gap-3 rounded-[var(--db-radius)] border border-line bg-raised px-4 py-3 text-sm text-ink">
+          <label className="flex items-center gap-3 py-2 text-sm text-ink">
             <Switch
               checked={values?.notify_on_block_end ?? true}
               onCheckedChange={(checked) => updateDraft('notify_on_block_end', checked)}
@@ -262,7 +261,7 @@ export function SettingsPage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t('settings.bundledDesktopTools')}</CardTitle>
+          <CardTitle className="text-lg">{t('settings.bundledDesktopTools')}</CardTitle>
           <CardDescription>
             {t('settings.bundledToolsHint')}
           </CardDescription>
@@ -326,6 +325,7 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+      <AdvancedModulesStatus />
       <div className="flex justify-end">
         <Button onClick={() => values && saveMutation.mutate(values)} disabled={saveMutation.isPending || !values} data-testid="save-settings">
           <Save className="h-4 w-4" />

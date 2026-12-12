@@ -57,7 +57,7 @@ function RankedList({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle className="text-lg">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -65,7 +65,7 @@ function RankedList({
           <div className="rounded-[var(--db-radius)] border border-dashed border-line bg-raised p-4 text-sm text-muted">{emptyLabel}</div>
         ) : (
           items.map((item) => (
-            <div key={item.label} className="space-y-2 rounded-[var(--db-radius)] border border-line bg-raised p-4">
+            <div key={item.label} className="space-y-2 border-t border-line py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-ink">{item.label === 'Unknown' ? t('activityWatch.unknownApp') : item.label}</div>
@@ -224,7 +224,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
             </div>
           ) : (
             recentWindows.map((event, index) => (
-              <div key={`${event.timestamp}-${index}`} className="flex flex-col gap-2 rounded-[var(--db-radius)] border border-line bg-raised p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div key={`${event.timestamp}-${index}`} className="flex flex-col gap-2 border-t border-line py-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-ink">{event.app ?? t('activityWatch.unknownApp')}</div>
                   <div className="truncate text-xs text-muted">{event.title ?? t('activityWatch.untitledWindow')}</div>
@@ -246,7 +246,7 @@ export function ActivityWatchPage({ available }: { available: boolean }) {
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {summary.watchers.map((watcher) => (
-            <div key={watcher.bucket_id} className="rounded-[var(--db-radius)] border border-line bg-raised p-4 text-sm">
+            <div key={watcher.bucket_id} className="border-t border-line py-3 text-sm">
               <div className="font-medium text-ink">{watcher.kind === 'other' ? t('activityWatch.otherWatcher') : t('activityWatch.watcher', { kind: displayValue(watcher.kind) })}</div>
               <div className="mt-1 text-muted">{watcher.client}</div>
               <div className="mt-2 text-xs text-muted">
