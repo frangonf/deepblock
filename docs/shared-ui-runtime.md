@@ -26,7 +26,8 @@ language change updates the view without remounting forms. Use `translate` in
 helpers at the point a message is needed. Keep API values and user text intact.
 Use named interpolation variables and i18next plural forms for counts.
 The English catalog defines the TypeScript keys. Vitest checks that the Spanish
-catalog has the same keys and interpolation variables.
+catalog has the same keys and interpolation variables. Vite preloads the two
+catalogs together as a separately cached translations chunk.
 ESLint flags literal JSX text, common accessibility attributes and literal
 toast messages. Check dynamic strings and formatting in both languages too.
 The desktop shell returns the CLI directory in `shell_path_directory` so the
@@ -109,7 +110,7 @@ Desktop-only capabilities still remain desktop-only:
 
 Everything else should be implemented in the shared app first. Browser ActivityWatch availability is fetched from the Rust backend; it does not require the native distribution bridge.
 
-Routes load lazily behind a shared Suspense boundary, keeping calendar dependencies out of the initial shell bundle. Planner drafts survive refreshes and navigation through per-tab session storage, with explicit conflict/rebase handling and server-side optimistic preconditions. See [Storage and request safety](storage-and-request-safety.md).
+Routes load lazily behind a shared Suspense boundary, keeping the calendar and its Temporal polyfill out of the initial shell bundle. Load the global polyfill before Schedule-X in the lazy planner module. Planner drafts survive refreshes and navigation through per-tab session storage, with explicit conflict/rebase handling and server-side optimistic preconditions. See [Storage and request safety](storage-and-request-safety.md).
 
 The planner shell uses a compact header and shared visual tokens. Calendar and
 list views stage edits into the same draft. **Save revised plan** fills untouched
