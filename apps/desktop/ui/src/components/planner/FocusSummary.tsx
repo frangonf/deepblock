@@ -1,3 +1,5 @@
+import { FocusPin } from './FocusPin';
+import { isTauriRuntime } from '@/lib/runtime';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -21,11 +23,12 @@ type Props = {
   timeFormat: ClientConfig['time_format'];
   now: Date;
   disabled: boolean;
+  unsaved?: boolean;
   onEdit: (block: Block) => void;
   onComplete: (id: string) => void;
 };
 
-export function FocusSummary({ blocks, date, timeFormat, now, disabled, onEdit, onComplete }: Props) {
+export function FocusSummary({ blocks, date, timeFormat, now, disabled, unsaved, onEdit, onComplete }: Props) {
   const { t } = useTranslation();
   const minute = now.getHours() * 60 + now.getMinutes();
   const { current, next } = focusBlocks(blocks, minute);
@@ -41,6 +44,7 @@ export function FocusSummary({ blocks, date, timeFormat, now, disabled, onEdit, 
             <span className="text-muted"> · {t('focusView.remaining', { time: formatMinutes(start + block.duration - minute) })}</span>
             {block.next_action && <p>{block.next_action}</p>}
           </div>
+          {isTauriRuntime() && <FocusPin block={block} disabled={disabled || !!unsaved} />}
           <Button size="sm" variant="outline" disabled={disabled} onClick={() => onComplete(block.id)}>{t('planner.markDone')}</Button>
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onEdit(block)}>{t('focusView.reschedule')}</Button>
         </div>

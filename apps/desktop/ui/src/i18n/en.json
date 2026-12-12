@@ -655,7 +655,8 @@
     "runtimeLock": "Could not access the ActivityWatch process.",
     "binaryMissing": "Bundled binary path not found.",
     "launchFailed": "Could not open the installed ActivityWatch app.",
-    "recordingFailed": "Could not access local recording. Check storage and desktop access."
+    "recordingFailed": "Could not access local recording. Check storage and desktop access.",
+    "pinFailed": "Cannot change the focus card. Check the current saved block and try again."
   },
   "suggestions": {
     "adjust_estimate": "Adjust the next revision or update your estimates for this kind of work.",
@@ -753,5 +754,10 @@
     "support": "What helped you make space for the project?",
     "limits": "There is too little context to compare projects.",
     "correct": "Review project mappings"
+  },
+  "pin": {
+    "show": "Pin for 15 minutes",
+    "hint": "Keep this saved intention and next action above other windows until the block changes or ends, for up to 15 minutes.",
+    "undo": "Unpin intention"
   }
 }

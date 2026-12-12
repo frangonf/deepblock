@@ -481,6 +481,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         {focusTime && isToday && activeRevision && !planQuery.error && (
           <FocusSummary
             now={focusTime}
+            unsaved={isDraftDirty}
             blocks={currentDraftBlocks}
             date={selectedDate}
             timeFormat={configQuery.data?.time_format ?? '24h'}

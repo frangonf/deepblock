@@ -655,7 +655,8 @@
     "runtimeLock": "No se pudo acceder al proceso de ActivityWatch.",
     "binaryMissing": "No se encontró el ejecutable incluido.",
     "launchFailed": "No se pudo abrir la instalación de ActivityWatch.",
-    "recordingFailed": "No se pudo acceder al registro local. Comprueba el almacenamiento y el acceso al escritorio."
+    "recordingFailed": "No se pudo acceder al registro local. Comprueba el almacenamiento y el acceso al escritorio.",
+    "pinFailed": "No se puede cambiar la tarjeta de concentración. Comprueba el bloque actual guardado y vuelve a intentarlo."
   },
   "suggestions": {
     "adjust_estimate": "Ajusta la próxima versión o revisa tus estimaciones para este tipo de trabajo.",
@@ -753,5 +754,10 @@
     "support": "¿Qué te ayudó a reservar tiempo para el proyecto?",
     "limits": "Falta contexto para comparar los proyectos.",
     "correct": "Revisar reglas de proyectos"
+  },
+  "pin": {
+    "show": "Fijar 15 minutos",
+    "hint": "Mantén esta intención guardada y la siguiente acción sobre las demás ventanas hasta que el bloque cambie o termine, durante un máximo de 15 minutos.",
+    "undo": "Dejar de fijar la intención"
   }
 }

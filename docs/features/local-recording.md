@@ -23,3 +23,11 @@ In Automatic project context, associate a source with an existing project. Rules
 Desktop Review compares adjacent samples with the immutable intent effective at the time. A single planned project must cover the interval, with the same intent version and block at both ends. Competing blocks, switches, missing mappings, missing samples inside the observation window and changed intentions are unresolved. There is no extrapolation before the first or after the last sample.
 
 Inspect the samples and intent version behind each comparison. Correct the current app mapping in Recording to recompute the comparison or open a voluntary reflection in Notes. Project matches and differences are deterministic context clues. They cannot establish productivity, focus or task completion.
+
+## Optional workspace assistance
+
+In desktop Focus mode, choose Pin for 15 minutes on a current, saved block to show the intention and next action in a small always-on-top window. This manual action works independently of recording. The native executor checks the current dataset and saved block against the loopback server and refuses stale or unsaved targets. It never activates other applications, changes projects, closes documents or modifies the plan.
+
+Choose Unpin intention in either window or close the card to reverse the action. Only one card is allowed. Every ten seconds the executor rechecks the block, dataset, and elapsed time. It removes the card after a change, connection loss, block end or fifteen minutes. Closing a card is final until the next explicit request. Window manager support for always-on-top varies.
+
+On Linux, set DEEPBLOCK_TEST_FOCUS_CARD=1 when running the Tauri E2E suite to include a pin and undo check against an isolated embedded server. The extra fixture is opt-in so the base native smoke test remains compatible with older builds.

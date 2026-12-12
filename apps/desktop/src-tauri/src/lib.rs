@@ -1,3 +1,4 @@
+mod assistance;
 mod portability;
 mod recording;
 use portability::{desktop_export_bundle, desktop_export_drafts, desktop_import_preview};
@@ -249,13 +250,15 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(managed_children)
+        .manage(assistance::Pins::default())
         .manage(recording::Recorder::default())
         .manage(runtime_state.clone())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
-            #[cfg(not(target_os = "macos"))]
-            let _ = (window, event);
+            if window.label()=="main" && matches!(event,tauri::WindowEvent::Destroyed) {
+                assistance::close_all(window.app_handle());
+            }
 
             #[cfg(target_os = "macos")]
             if window.label() != "main" {
@@ -306,6 +309,9 @@ pub fn run() {
             recording::recording_status,
             recording::recording_control,
             recording::recording_samples,
+            assistance::focus_card,
+            assistance::pin_focus,
+            assistance::unpin_focus,
             desktop_metadata,
             desktop_distribution_status,
             desktop_install_bundled_cli,
