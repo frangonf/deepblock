@@ -904,5 +904,11 @@
     "id": "Identificador de tarea cifrada",
     "preview": "Descifrar para revisar",
     "error": "Comprueba el origen, el token, la conexión y la frase de acceso."
+  },
+  "canvas": {
+    "fit": "Ver día",
+    "quiet": "Planificador sin distracciones",
+    "open": "{{time}} libres",
+    "conflict": "Solapamiento"
   }
 }

@@ -175,3 +175,7 @@ Fast coverage lives in `src/pages/audit-regressions.test.tsx` and
 the planner regression mocks only the third-party calendar renderer, while
 exercising the real draft, dialog, and save flow. This is component coverage,
 not proof of calendar drag behavior or native desktop rendering.
+
+## Seeing the day
+
+Use Fit day for a chronological overview of live commitments and gaps. Each bar shares a scale from the earliest start to the latest end. Select a row to edit it in the same draft. The expand button beside the date hides navigation and supporting tools until toggled again. Calendar keeps the detailed timeline and List keeps reordering controls.
