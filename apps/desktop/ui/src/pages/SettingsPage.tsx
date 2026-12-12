@@ -77,11 +77,14 @@ export function SettingsPage() {
   const configQuery = useConfig();
   const metadataQuery = useQuery({ queryKey: ['desktop-metadata'], queryFn: getDesktopMetadata });
   const distributionQuery = useDesktopDistribution();
-  const [draft, setDraft] = useState<Partial<ClientConfig> | null>(null);
+  const [draft, setDraft] = useState<Partial<ClientConfig>>({});
   const saveMutation = useMutation({
     mutationFn: patchConfig,
-    onSuccess: async (response) => {
-      setDraft(response);
+    onSuccess: async (response, submitted) => {
+      // A slow response must not clear edits made after clicking Save.
+      setDraft((current) => Object.fromEntries(
+        Object.entries(current).filter(([key, value]) => submitted[key as keyof ClientConfig] !== value),
+      ));
       queryClient.setQueryData(['config'], response);
       await queryClient.invalidateQueries({ queryKey: ['config'] });
       toast.success(t('settings.settingsSaved'));
@@ -116,15 +119,20 @@ export function SettingsPage() {
     },
     onError: (error: Error) => toast.error(error.message),
   });
-  const values = draft ?? configQuery.data;
+  const values = { ...configQuery.data, ...draft };
+  const dirty = Object.keys(draft).length > 0;
   const distribution = distributionQuery.data;
   useEffect(() => {
-    setFormDirty('settings', draft != null && JSON.stringify(draft) !== JSON.stringify(configQuery.data));
+    setFormDirty('settings', dirty);
     return () => setFormDirty('settings', false);
-  }, [draft, configQuery.data]);
+  }, [dirty]);
 
   const updateDraft = <K extends keyof ClientConfig>(key: K, value: ClientConfig[K]) => {
-    setDraft((current) => ({ ...(current ?? configQuery.data ?? {}), [key]: value }));
+    setDraft((current) => {
+      const next = { ...current, [key]: value };
+      if (!saveMutation.isPending && value === configQuery.data?.[key]) delete next[key];
+      return next;
+    });
   };
 
   return (
@@ -203,11 +211,11 @@ export function SettingsPage() {
           </label>
           <label className="grid gap-2 text-sm text-muted">
             <span>{t('settings.defaultDurationMinutes')}</span>
-            <Input type="number" value={values?.default_duration ?? 60} onChange={(event) => updateDraft('default_duration', Number(event.target.value))} />
+            <Input type="number" min={15} max={480} value={values?.default_duration ?? 60} onChange={(event) => updateDraft('default_duration', Number(event.target.value))} />
           </label>
           <label className="grid gap-2 text-sm text-muted">
             <span>{t('settings.roundingInterval')}</span>
-            <Input type="number" value={values?.rounding_interval ?? 15} onChange={(event) => updateDraft('rounding_interval', Number(event.target.value))} />
+            <Input type="number" min={1} max={255} value={values?.rounding_interval ?? 15} onChange={(event) => updateDraft('rounding_interval', Number(event.target.value))} />
           </label>
           <label className="grid gap-2 text-sm text-muted">
             <span>{t('settings.startHour023')}</span>
@@ -327,7 +335,7 @@ export function SettingsPage() {
       </Card>
       <AdvancedModulesStatus />
       <div className="flex justify-end">
-        <Button onClick={() => values && saveMutation.mutate(values)} disabled={saveMutation.isPending || !values} data-testid="save-settings">
+        <Button onClick={() => saveMutation.mutate(draft)} disabled={saveMutation.isPending || !dirty || !configQuery.data} data-testid="save-settings">
           <Save className="h-4 w-4" />
           {t('settings.saveSettings')}
         </Button>

@@ -19,7 +19,7 @@ use crate::{
     state::AppState,
 };
 
-const MAX_BLOCK_DURATION_MINUTES: u16 = 480;
+use crate::config::MAX_BLOCK_DURATION_MINUTES;
 const MINUTES_PER_DAY: u16 = 24 * 60;
 
 /// Optional `?date=YYYY-MM-DD` scoping for plan mutations. Without it the

@@ -570,3 +570,14 @@ message!(
     "No free embedded backend port is available (5605–5609).",
     "No hay puertos libres para el servidor integrado (5605–5609)."
 );
+
+message!(
+    invalid_block_limits(),
+    "Set a default of 15–480 minutes within the configured block limits (1–480 minutes).",
+    "Elige una duración de 15 a 480 minutos dentro de los límites configurados (1 a 480 minutos)."
+);
+message!(
+    invalid_rounding(),
+    "The rounding interval must be at least one minute.",
+    "El intervalo de redondeo debe ser de al menos un minuto."
+);

@@ -32,6 +32,20 @@ export function RealityPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  if (planQuery.isLoading || planQuery.error) {
+    return (
+      <div className="grid gap-6">
+        <DayNavigation date={date} onChange={setDate} />
+        {planQuery.error ? (
+          <div role="alert">
+            <p>{t('compare.couldNotLoadThisDay')} {planQuery.error.message}</p>
+            <Button onClick={() => void planQuery.refetch()} disabled={planQuery.isFetching}>{t('app.retry')}</Button>
+          </div>
+        ) : <p role="status">{t('app.loadingPage')}</p>}
+      </div>
+    );
+  }
+
   const allBlocks = (planQuery.data?.revisions.at(-1)?.blocks ?? []).filter((block) => block.status !== 'cancelled');
   const blocks = allBlocks.filter((block) => (block.reality?.total_active_seconds ?? 0) > 0);
   const pendingBlocks = allBlocks.filter((block) => (block.reality?.total_active_seconds ?? 0) === 0);
