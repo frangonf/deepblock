@@ -30,6 +30,7 @@ export function HelpPage() {
       <section>
         <h2 className="mb-1 font-medium">{t('help.keyboardNavigation')}</h2>
         <p className="text-sm text-muted">{t('help.keyboardHint')}</p>
+        <p className="mt-2 text-sm text-muted">{t('adjust.help')}</p>
       </section>
     </article>
   );

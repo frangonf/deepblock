@@ -928,5 +928,16 @@
     "overlap": "Coincide con {{names}}.",
     "alternate": "Usar el próximo hueco a las {{start}}",
     "remaining": "Seleccionar bloques flexibles pendientes"
+  },
+  "adjust": {
+    "title": "Ajustar hora · pasos de {{step}} min",
+    "earlier": "Adelantar",
+    "later": "Retrasar",
+    "shorter": "Acortar",
+    "longer": "Alargar",
+    "limit": "Este cambio supera el horario visible o los límites de duración.",
+    "changed": "{{label}} en el borrador a las {{start}} durante {{duration}}",
+    "value": "{{start}} · {{duration}} min",
+    "help": "Con el foco en un bloque del calendario, pulsa Alt+↑ o Alt+↓ para moverlo. Añade Mayús para acortarlo o alargarlo. Abre el bloque y elige Ajustar hora para usar los mismos controles sin arrastrar. Todos los cambios quedan en el borrador."
   }
 }
