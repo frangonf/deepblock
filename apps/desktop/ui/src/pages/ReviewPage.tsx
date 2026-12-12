@@ -4,6 +4,7 @@ import { EvidenceReflection } from '@/components/review/EvidenceReflection';
 import { isTauriRuntime } from '@/lib/runtime';
 import { IntentHistory } from '@/components/review/IntentHistory';
 import { ReviewOutcomes } from '@/components/review/ReviewOutcomes';
+import { PlanningInsights } from '@/components/review/PlanningInsights';
 import { MultiDayReview } from '@/components/review/MultiDayReview';
 import { formatPlanDate, titleCase } from '@/lib/utils';
 import { DayNavigation } from '@/components/day-navigation';
@@ -120,6 +121,7 @@ export function ReviewPage() {
       {isTauriRuntime() && <EvidenceReflection date={date} />}
       <IntentHistory key={`intent-${date}`} date={date} />
       <ReviewOutcomes key={date} date={date} />
+      <PlanningInsights key={date} date={date}/>
       <MultiDayReview key={`range-${date}`} date={date} />
       <div className="grid gap-4">
         {review.reports.length === 0 ? (
