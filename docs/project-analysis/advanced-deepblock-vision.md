@@ -1,5 +1,7 @@
 # Advanced DeepBlock vision and implementation direction
 
+> The [1.0 candidate](../project-analysis/v1-readiness.md) adds opt-in desktop observations, local context rules, effective-intent comparisons and a manual focus card. The original analysis below records the earlier baseline and broader advanced goals.
+
 **Status: agreed product direction with proposed advanced implementation phases.** The Rust/Tauri runtime implements planning, review, manual project/goal context, intent history, SQLite storage, and portable recovery. First-party production recording, automatic project discovery/context enrichment, inferred intent assessment, and workspace assistance remain future capabilities. The delivered foundation is summarized in [Completed planning foundations](pre-advanced-roadmap.md#completed-work).
 
 **Decision date: 2026-10-07.** Preserve this direction as the basis for implementation proposals; record changes to settled decisions explicitly. Upstream capabilities and licenses must be checked against the exact versions selected for implementation.

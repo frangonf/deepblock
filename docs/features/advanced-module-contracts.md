@@ -1,5 +1,7 @@
 # Advanced module boundaries v1
 
+> The [1.0 candidate](../project-analysis/v1-readiness.md) adds opt-in desktop observations, local context rules, effective-intent comparisons and a manual focus card. The original analysis below records the earlier baseline and broader advanced goals.
+
 The implemented module boundary provides versioned processing contracts, bounded disposable-worker supervision,
 capability/health discovery and fault fixtures. Production recording, inference,
 assessment and workspace control are not connected. `GET /modules` reports all

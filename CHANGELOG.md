@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 1.0.0-rc.1 - 2026-12-12
+
+Candidate for local validation. Production signing, platform acceptance and ordinary-use evaluation are pending.
+
 ### Added
 
 - Optional project/goal catalogs, manual planner associations, immutable intent history, and dated CLI outcomes.
 - Multi-day review with final-plan baselines, voluntary self-report, and explicit missing-feedback coverage.
 - Portable ZIP bundles, previewed data replacement, automatic recovery, and Settings workflows for data and context management.
-- Versioned optional-module contracts, capability discovery, and mock-worker fault fixtures. Production recording, inference, and workspace control remain unconnected.
+- Versioned optional-module contracts, capability discovery, and mock-worker fault fixtures. Server processing remains optional.
+- Bilingual planning, a weekly overview, keyboard commands, named templates, voluntary reflection and read-only local iCalendar files.
+- A generated OpenAPI contract and TypeScript models for storage status, plan reads and replans, and settings.
+- Opt-in desktop foreground observations with local deletion and exclusions, workspace project rules, effective-intent comparison and a reversible focus card.
 - Generated Rust/TypeScript property tests and opt-in local mutation-testing tasks, with coverage and replay limits documented in `docs/testing.md`.
 
 ### Changed

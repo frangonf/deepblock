@@ -4,6 +4,8 @@ Local time blocking with daily plan revisions, reviews, and shared browser and d
 
 DeepBlock is a personal, source-first project. It is being tested through everyday use. Maintenance is best-effort, and packaged builds are for QA.
 
+The [1.0 candidate checklist](docs/project-analysis/v1-readiness.md) tracks feature scope and release validation. Open [Week](docs/features/week-and-reflection.md) for a seven-day view and local calendar preview. Ctrl+K or ⌘+K opens commands. [Desktop recording and the focus card](docs/features/local-recording.md) are optional and work independently.
+
 ## Overview
 
 DeepBlock is a local notebook for planning and reflecting on how you spend your day. Create time blocks, revise the schedule as circumstances change, keep notes and a backlog, and review planned versus reported work. Optional [ActivityWatch](https://activitywatch.net/) data adds computer-activity context.

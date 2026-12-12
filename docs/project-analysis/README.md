@@ -4,6 +4,8 @@ This directory separates current product guidance, implementation status, future
 architecture, and historical evidence for the Rust/Tauri repository. Merged code,
 platform verification, and acceptance through ordinary use are distinct statuses.
 
+- [`v1-readiness.md`](v1-readiness.md) — current candidate scope, recovery test and platform release gates
+
 - [`mindful-self-direction.md`](mindful-self-direction.md): product purpose and experience criteria; notebook simplicity, neutral open time, voluntary reflection, and user-controlled assistance
 
 - [`feature-gap-analysis.md`](feature-gap-analysis.md) — current Rust/Tauri gaps and their relationship to the agreed preparation and advanced roadmap

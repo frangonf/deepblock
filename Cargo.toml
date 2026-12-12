@@ -3,7 +3,7 @@ resolver = "2"
 members = ["apps/server", "apps/cli", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.2.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 license = "MIT"
 authors = ["DeepBlock contributors <frangonf@users.noreply.github.com>"]
