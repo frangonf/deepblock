@@ -919,12 +919,17 @@
   "inspect": {
     "title": "Review changes",
     "draft": "Unsaved draft",
-    "hint": "Choose a version to see what changed since an earlier plan.",
+    "hint": "Slide through the day’s plans or choose two versions to compare.",
     "from": "Based on revision {{id}}",
     "later": "{{time}} later",
     "earlier": "{{time}} earlier",
     "longer": "{{time}} longer",
-    "shorter": "{{time}} shorter"
+    "shorter": "{{time}} shorter",
+    "timeline": "Revision timeline",
+    "previous": "Previous",
+    "schedule": "View schedule",
+    "changes": "View changes",
+    "flow": "Previous plan above, selected plan below. Select a block name to trace it."
   },
   "guard": {
     "fixed": "Fixed time",
