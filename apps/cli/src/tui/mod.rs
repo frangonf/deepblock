@@ -1,5 +1,6 @@
 //! Terminal session. Keep the same generation-bound client from load to save.
 mod planner;
+mod recovery;
 mod view;
 
 use crate::client::DeepBlockClient;
@@ -101,6 +102,7 @@ async fn session(terminal: &mut DefaultTerminal, url: &str, date: String) -> Res
     let loading = text("Loading…", "Cargando…");
     let empty = Planner::new(DayPlan::new(&date))?;
     let (mut client, mut planner) = wait(terminal, &empty, loading, load(url, &date)).await?;
+    let mut journal = recovery::Journal::open(client.generation(), &mut planner).ok();
     let mut redraw = true;
     loop {
         if redraw {
@@ -120,13 +122,40 @@ async fn session(terminal: &mut DefaultTerminal, url: &str, date: String) -> Res
             _ => continue,
         };
         redraw = true;
+        let before = planner.operations.len();
         match planner.handle(key) {
             Err(e) => planner.message = e.to_string(),
-            Ok(Action::Stay) => {}
-            Ok(Action::Quit) => return Ok(()),
+            Ok(Action::Stay) => {
+                if before != planner.operations.len()
+                    && !journal
+                        .as_ref()
+                        .is_some_and(|j| j.persist(&planner).is_ok())
+                {
+                    planner.message = recovery::warning().to_owned();
+                }
+            }
+            Ok(Action::Quit) => {
+                if planner.dirty()
+                    && let Some(j) = journal
+                {
+                    j.clear()?;
+                }
+                return Ok(());
+            }
             Ok(Action::Load(next)) => {
                 match wait(terminal, &planner, loading, load(url, &next)).await {
-                    Ok(loaded) => (client, planner) = loaded,
+                    Ok(loaded) => {
+                        if planner.dirty()
+                            && let Some(j) = &journal
+                            && j.clear().is_err()
+                        {
+                            planner.message = recovery::warning().to_owned();
+                            continue;
+                        }
+                        drop(journal.take());
+                        (client, planner) = loaded;
+                        journal = recovery::Journal::open(client.generation(), &mut planner).ok();
+                    }
                     Err(e) => planner.message = e.to_string(),
                 }
             }
@@ -145,6 +174,15 @@ async fn session(terminal: &mut DefaultTerminal, url: &str, date: String) -> Res
                             .selected
                             .min(saved.revision().blocks.len().saturating_sub(1));
                         saved.message = text("Revision saved", "Revisión guardada").to_owned();
+                        if let Some(j) = &journal
+                            && j.clear().is_err()
+                        {
+                            saved.message = text(
+                                "Saved. Could not clear recovery file.",
+                                "Guardado. No se pudo borrar el archivo de recuperación.",
+                            )
+                            .into();
+                        }
                         planner = saved;
                     }
                     Err(e) => {

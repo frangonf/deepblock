@@ -1,3 +1,4 @@
+import { checkpoint, findCheckpoint, forgetCheckpoint } from './draft-recovery';
 import { translate } from '@/i18n';
 import { draftNamespace, setFormDirty } from '@/lib/dataset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +10,7 @@ import {
 
 const storageKey = () => `deepblock.planner-draft.v2:${draftNamespace()}`;
 const completedEvent = 'deepblock:planner-draft-completed';
-export type PlannerDraft = { date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string };
+export type PlannerDraft = { recoveryKey?: string; date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string };
 function loadDrafts(): Record<string, PlannerDraft> {
   try {
     const raw = sessionStorage.getItem(storageKey());
@@ -27,6 +28,13 @@ function newDraft(date: string, revision: Revision): PlannerDraft {
 export function usePlannerDraft(date: string, revision: Revision | null, committing: boolean) {
   const [drafts, setDrafts] = useState<Record<string, PlannerDraft>>(loadDrafts);
   const latestDrafts = useRef(drafts);
+  const [recoveryError, setRecoveryError] = useState(false);
+  const [version, refreshRecovery] = useState(0);
+  useEffect(() => {
+    const refresh = () => refreshRecovery(n => n + 1);
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
   // One original operation log per day suffices for repeated undo and redo.
   const [redoLogs, setRedoLogs] = useState<Record<string, PlannerDraft>>({});
   const clearRedo = useCallback((day: string) => {
@@ -40,12 +48,45 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   // Validate before queueing a render so the UI can catch rejected gestures.
   // Also keep consecutive edits within one event in order.
   const updateDrafts = useCallback((update: (previous: Record<string, PlannerDraft>) => Record<string, PlannerDraft>) => {
-    const next = update(latestDrafts.current);
+    const previous = latestDrafts.current;
+    const next = update(previous);
+    if (previous === next) return false;
+    let persisted = true;
+    try {
+      for (const day of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+        if (previous[day] === next[day]) continue;
+        // Write the replacement first. If quota is exhausted the last good
+        // checkpoint and the new in-memory draft both survive.
+        if (next[day]) next[day] = checkpoint(next[day]);
+        forgetCheckpoint(previous[day]);
+      }
+      setRecoveryError(false);
+    } catch { persisted = false; setRecoveryError(true); }
     latestDrafts.current = next;
     setDrafts(next);
+    return persisted;
   }, []);
   const current = drafts[date] ?? null;
   const dirty = Boolean(current?.operations.length);
+  const recovery = useMemo(() => {
+    void version;
+    return dirty ? null : findCheckpoint(date);
+  }, [date, dirty, version]);
+  const recover = useCallback(() => {
+    if (!recovery || !revision || committing || latestDrafts.current[date]) return;
+    if (findCheckpoint(date)?.recoveryKey !== recovery.recoveryKey) {
+      refreshRecovery(n => n + 1);
+      return;
+    }
+    clearRedo(date);
+    if (updateDrafts(previous => ({ ...previous, [date]: recovery }))) {
+      try { forgetCheckpoint(recovery); } catch { setRecoveryError(true); }
+    }
+  }, [clearRedo, committing, date, recovery, revision, updateDrafts]);
+  const dismissRecovery = () => {
+    try { forgetCheckpoint(recovery ?? undefined); } catch { setRecoveryError(true); }
+    refreshRecovery(n => n + 1);
+  };
   const base = current?.baseRevision;
   const original = redoLogs[date];
   const comparing = dirty || Boolean(original);
@@ -193,6 +234,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   const complete = useCallback(() => {
     // Mutation callbacks can finish after this hook unmounts. Clear the
     // persisted day immediately, and notify any newly mounted planner.
+    try { forgetCheckpoint(latestDrafts.current[date]); } catch { setRecoveryError(true); }
     try {
       const remaining = loadDrafts();
       delete remaining[date];
@@ -219,5 +261,13 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   }, [committing, date, revision, clearRedo, updateDrafts]);
 
   const discard = useCallback(() => { if (!committing) complete(); }, [committing, complete]);
-  return { current, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
+  // Checkpoint identity is storage metadata. Named alternatives compare
+  // the actual draft, independent of how often it has been checkpointed.
+  const working = useMemo(() => {
+    if (!current) return null;
+    const value = { ...current };
+    delete value.recoveryKey;
+    return value;
+  }, [current]);
+  return { recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
 }

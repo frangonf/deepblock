@@ -36,6 +36,7 @@ pub struct Planner {
     pub operations: Vec<Vec<Op>>,
     redo: Vec<Vec<Op>>,
     draft: Option<Revision>,
+    pub recovered_stale: bool,
 }
 
 pub fn kind(value: BlockType) -> &'static str {
@@ -127,7 +128,44 @@ impl Planner {
             operations: vec![],
             redo: vec![],
             draft: None,
+            recovered_stale: false,
         })
+    }
+
+    pub fn resume(&mut self, base: Revision, groups: Vec<Vec<Op>>) -> Result<()> {
+        ensure!(
+            !groups.is_empty() && groups.iter().all(|g| !g.is_empty()),
+            "Empty draft"
+        );
+        let stale = self.plan.active_revision() != Some(&base);
+        let mut original = self.plan.clone();
+        *original
+            .active_revision_mut()
+            .ok_or_else(|| anyhow!("Missing base"))? = base;
+        let mut loaded = Self::new(original)?;
+        loaded.operations = groups;
+        loaded.refresh("", false)?;
+        self.operations = loaded.operations;
+        self.draft = loaded.draft;
+        self.view = self.last();
+        self.recovered_stale = stale;
+        self.message = if stale {
+            Self::stale_message()
+        } else {
+            text(
+                "Draft recovered. Review before saving.",
+                "Borrador recuperado. Revísalo antes de guardar.",
+            )
+        }
+        .to_owned();
+        Ok(())
+    }
+
+    pub fn stale_message() -> &'static str {
+        text(
+            "Recovered draft differs from saved base. Read only. r to reload.",
+            "La base del borrador recuperado cambió. Solo lectura. r para recargar.",
+        )
     }
 
     pub fn last(&self) -> usize {
@@ -147,7 +185,7 @@ impl Planner {
     }
 
     pub fn editable(&self) -> bool {
-        self.view == self.last() && self.plan.date >= today_string()
+        !self.recovered_stale && self.view == self.last() && self.plan.date >= today_string()
     }
 
     pub fn request(&self) -> ReplanRequest {
@@ -313,6 +351,21 @@ impl Planner {
         } else {
             key.code
         };
+        if self.recovered_stale
+            && !matches!(
+                code,
+                Key::Char('q' | 'r' | 'j' | 'k')
+                    | Key::Esc
+                    | Key::Up
+                    | Key::Down
+                    | Key::Home
+                    | Key::End
+                    | Key::Left
+                    | Key::Right
+            )
+        {
+            bail!(Self::stale_message());
+        }
         match code {
             Key::Char('q') | Key::Esc => {
                 if !self.dirty() {

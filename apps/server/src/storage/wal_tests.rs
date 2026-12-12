@@ -93,3 +93,36 @@ fn orphaned_journal_blocks_fresh_activation() {
         assert_eq!(fs::read(file).unwrap(), b"preserve");
     }
 }
+
+#[test]
+fn full_database_rolls_back_the_whole_revision_and_allows_retry() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let store = state.planning_store().unwrap();
+    let first = DayPlan::new("2099-12-01");
+    store.commit_edit(first.clone()).unwrap();
+    let before = store.load_day(&first.date).unwrap().unwrap();
+    let mut changed = first.clone();
+    changed.revisions[0].reason = Some("large draft".repeat(50_000));
+    let pages: i64 = store
+        .lock()
+        .unwrap()
+        .query_row("PRAGMA page_count", [], |r| r.get(0))
+        .unwrap();
+    store
+        .lock()
+        .unwrap()
+        .pragma_update(None, "max_page_count", pages)
+        .unwrap();
+    let failure = store.commit_edit(changed.clone()).unwrap_err();
+    assert!(format!("{failure:?}").contains("DiskFull"), "{failure:?}");
+    assert_eq!(store.load_day(&first.date).unwrap().unwrap(), before);
+    store
+        .lock()
+        .unwrap()
+        .pragma_update(None, "max_page_count", pages + 4096)
+        .unwrap();
+    store.commit_edit(changed.clone()).unwrap();
+    assert_eq!(store.load_plan(&first.date).unwrap(), Some(changed));
+    assert_eq!(store.step_history(&first.date, false).unwrap(), first);
+}

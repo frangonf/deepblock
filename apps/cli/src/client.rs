@@ -26,6 +26,10 @@ pub struct DeepBlockClient {
 }
 
 impl DeepBlockClient {
+    pub(crate) fn generation(&self) -> Option<&str> {
+        self.generation.get().map(String::as_str)
+    }
+
     async fn send_json<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
         let generation = self
             .generation

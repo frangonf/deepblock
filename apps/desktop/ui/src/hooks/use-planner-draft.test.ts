@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Block, Revision } from '@/lib/api';
 import { usePlannerDraft } from './use-planner-draft';
 
@@ -12,7 +12,7 @@ const revision: Revision = { id: 'A', created_at: '2026-10-01T00:00:00', reason:
 const date = '2026-10-01';
 
 describe('planner draft safety', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 
   it('replays a whole template and a later edit, and drops redo on a new edit', () => {
     const { result } = renderHook(() => usePlannerDraft(date, revision, false));
@@ -192,4 +192,27 @@ describe('planner draft safety', () => {
     expect(result.current.blocks[0].label).toBe('Retained');
     expect(result.current.conflict).toBe(true);
   });
+});
+
+it('keeps the previous checkpoint on quota failure and recovers stale work as a conflict', () => {
+  sessionStorage.clear();
+  localStorage.clear();
+  const first = renderHook(() => usePlannerDraft(date, revision, false));
+  act(() => first.result.current.update('work', { label: 'Checkpoint' }));
+  const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+  try {
+    act(() => first.result.current.update('work', { label: 'In memory' }));
+    expect(first.result.current.recoveryError).toBe(true);
+    expect(first.result.current.blocks[0].label).toBe('In memory');
+  } finally { quota.mockRestore(); }
+  first.unmount();
+  sessionStorage.clear();
+  const changed = { ...revision, reason: 'Edited elsewhere' };
+  const second = renderHook(() => usePlannerDraft(date, changed, false));
+  expect(second.result.current.dirty).toBe(false);
+  act(() => second.result.current.recover());
+  expect(second.result.current.conflict).toBe(true);
+  expect(second.result.current.blocks[0].label).toBe('Checkpoint');
+  act(() => second.result.current.discard());
+  expect(second.result.current.recovery).toBeNull();
 });

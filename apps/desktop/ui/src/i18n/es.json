@@ -1,4 +1,10 @@
 {
+  "recovery": {
+    "title": "Hay un plan sin guardar en este dispositivo",
+    "open": "Recuperar borrador",
+    "remove": "Eliminar copia de recuperación",
+    "failed": "No se pudo actualizar la copia de recuperación. Guarda los cambios antes de cerrar."
+  },
   "finder": {
     "title": "Ir al bloque",
     "filter": "Filtra por título, siguiente acción u hora de inicio",

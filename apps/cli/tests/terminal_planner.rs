@@ -183,6 +183,7 @@ mod terminal {
         let mut session = Session(
             cli(&url)
                 .args(["tui", "--date", DATE])
+                .env("XDG_STATE_HOME", dir.path().join("cli-state"))
                 .env("TERM", "xterm-256color")
                 .stdin(slave.try_clone().unwrap())
                 .stdout(slave.try_clone().unwrap())
