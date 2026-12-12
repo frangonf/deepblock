@@ -765,5 +765,24 @@
     "hint": "Leave room for the unexpected. Edit your draft, then save a revision. You can change your mind later. Recording is optional.",
     "start": "Plan a first step",
     "dismiss": "Hide guide"
+  },
+  "board": {
+    "minutes": "{{value}} min",
+    "rank": "Priority {{value}}",
+    "progress": "{{done}} of {{total}} steps",
+    "depends": "Waiting for {{label}}",
+    "next": "Repeat on {{date}}",
+    "details": "Task details",
+    "after": "Depends on",
+    "deadline": "Deadline",
+    "estimate": "Estimate in minutes",
+    "repeat_days": "Repeat every N days from selected date",
+    "priority": "Priority (0–3)",
+    "waiting": "Waiting",
+    "step": "Add step",
+    "save": "Save details",
+    "cancel": "Cancel",
+    "planned": "Planned for this day",
+    "all": "All projects"
   }
 }

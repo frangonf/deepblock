@@ -501,6 +501,7 @@ async fn backlog_update_round_trip_updates_status() {
             id: "task-1".to_string(),
             label: "Ship desktop shell".to_string(),
             status: deepblock_server::models::BacklogStatus::Todo,
+            details: None,
         }],
     )
     .expect("backlog should be written");

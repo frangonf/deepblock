@@ -541,6 +541,16 @@ message!(
     "Los datos cambiaron desde la vista previa. Vuelve a previsualizar la importación"
 );
 message!(
+    task_details(),
+    "Check task details and dependencies for invalid values or cycles",
+    "Revisa los datos y las dependencias de la tarea por si hay valores inválidos o ciclos"
+);
+message!(
+    task_changed(),
+    "Task changed. Reopen its details before saving",
+    "La tarea cambió. Vuelve a abrir sus detalles antes de guardar"
+);
+message!(
     empty_task(),
     "Backlog task label cannot be empty",
     "El nombre de la tarea no puede estar vacío"

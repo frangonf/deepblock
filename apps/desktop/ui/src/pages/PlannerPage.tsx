@@ -338,7 +338,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     (queuedLabel || newBlock) && canEdit
       ? {
           label: queuedLabel || "",
-          duration: configQuery.data?.default_duration ?? 60,
+          duration: task?.details?.estimate ?? configQuery.data?.default_duration ?? 60,
           ...scheduled,
           type: configQuery.data?.default_type ?? "focus",
         }
@@ -735,7 +735,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           };
 
           if (editingBlock) draft.update(editingBlock.id, nextDraftPayload);
-          else stageDraftCreate({ ...nextDraftPayload, backlog_task_id: task?.id });
+          else stageDraftCreate({ ...nextDraftPayload, backlog_task_id: task?.id, project_id: task?.details?.project_id ?? undefined });
         }}
         onDelete={
           editingBlock

@@ -573,11 +573,77 @@ pub struct Backlog {
     pub label: String,
     #[serde(default)]
     pub status: BacklogStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<TaskDetails>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TaskDetails {
+    pub project_id: Option<String>,
+    pub estimate: Option<u16>,
+    pub deadline: Option<String>,
+    pub priority: u8,
+    pub waiting: bool,
+    pub after: Option<String>,
+    pub repeat_days: Option<u16>,
+    pub steps: Vec<TaskStep>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct TaskStep {
+    pub label: String,
+    pub done: bool,
+}
+
+pub fn validate_tasks(tasks: &[Backlog]) -> AppResult<()> {
+    use crate::{error::AppError, messages};
+    let invalid = || AppError::BadRequest(messages::task_details());
+    let by_id: BTreeMap<_, _> = tasks.iter().map(|t| (t.id.as_str(), t)).collect();
+    if by_id.len() != tasks.len() {
+        return Err(invalid());
+    }
+    let mut checked = std::collections::BTreeSet::new();
+    for task in tasks {
+        let Some(d) = &task.details else {
+            continue;
+        };
+        if d.priority > 3
+            || matches!(d.estimate, Some(0 | 1441..))
+            || matches!(d.repeat_days, Some(0 | 366..))
+            || d.steps.len() > 100
+            || d.steps
+                .iter()
+                .any(|s| s.label.trim().is_empty() || s.label.len() > 1024)
+        {
+            return Err(invalid());
+        }
+        if let Some(date) = &d.deadline {
+            validate_date_param(date)?;
+        }
+        let mut path = std::collections::BTreeSet::new();
+        let mut cursor = task;
+        while !checked.contains(&cursor.id) {
+            if !path.insert(&cursor.id) {
+                return Err(invalid());
+            }
+            let Some(parent) = cursor.details.as_ref().and_then(|v| v.after.as_deref()) else {
+                break;
+            };
+            cursor = by_id.get(parent).ok_or_else(invalid)?;
+        }
+        checked.extend(path);
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct UpdateBacklogTaskRequest {
     pub status: BacklogStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<Backlog>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<TaskDetails>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

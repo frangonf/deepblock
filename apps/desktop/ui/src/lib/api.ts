@@ -87,7 +87,19 @@ export type PlanReviewResponse = {
 };
 
 
+export type TaskDetails = {
+  project_id: string | null;
+  deadline: string | null;
+  priority: number;
+  estimate: number | null;
+  waiting: boolean;
+  after: string | null;
+  repeat_days: number | null;
+  steps: { label: string; done: boolean }[];
+};
+
 export type BacklogItem = {
+  details?: TaskDetails;
   id: string;
   label: string;
   status: BacklogStatus;
@@ -447,6 +459,12 @@ export async function updateBacklogTask(taskId: string, status: BacklogStatus): 
   return apiFetch<BacklogItem[]>(`/backlog/${taskId}`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  });
+}
+
+export function saveTaskDetails(base: BacklogItem, details: TaskDetails) {
+  return apiFetch<BacklogItem[]>('/backlog/' + encodeURIComponent(base.id), {
+    method: 'PATCH', body: JSON.stringify({ base, details, status: base.status }),
   });
 }
 

@@ -1,6 +1,6 @@
 # Kanban Workflow Integration
 
-**Status: proposal.** The current backlog is implemented; the fuller board, task lifecycle, and displacement automation below remain proposed. Apply the [mindful self-direction principles](../project-analysis/mindful-self-direction.md) and current [intent/outcome contracts](planning-context-contracts.md).
+**Partial implementation.** Task details support a project, estimate, deadline, priority, checklist, repeat interval and one prerequisite. Waiting includes unresolved prerequisites. Deleting the prerequisite clears its links. Planned is derived from live blocks on the selected day. Removing a block leaves the original task available and prior revisions intact. The repeat link adds the interval to the selected date and opens a proposal for that same task. It never schedules a series in the background. Detail edits use a base snapshot and reject stale edits. Other lifecycle ideas below are proposals. Apply the [mindful self-direction principles](../project-analysis/mindful-self-direction.md) and current [intent/outcome contracts](planning-context-contracts.md).
 
 ## Why this document exists
 
