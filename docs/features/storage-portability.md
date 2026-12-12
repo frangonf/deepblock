@@ -15,10 +15,21 @@ Stop the server/desktop storage owner before these offline CLI operations:
 
 ```sh
 deepb storage export /absolute/path/plan-export.zip
+deepb storage export-text /absolute/path/plain-folder
+deepb storage import /absolute/path/plain-folder /absolute/path/another-installation
 deepb storage backup /absolute/path/new-backup-directory
 deepb storage import /absolute/path/plan-export.zip /absolute/path/new-installation
 deepb storage restore /absolute/path/new-backup-directory /absolute/path/new-installation
 ```
+
+The plain folder and ZIP share the same versioned, checksummed text entries.
+Open daily schedules and their revision history in `plans/YYYY-MM-DD.json`,
+Markdown in `notes/`, ordered intent pages in `intents/`, the remaining
+resources in `planning.json` and settings in `configuration/config.toml`.
+These files contain private data in clear text. Keep the original unchanged
+for restoration. Import rejects altered or extra files and symbolic links.
+Each JSON entry may use up to 64 MiB. The total limit is 1 GiB. Keep legacy
+single-file JSON for small datasets. Use ZIP for the desktop restore preview.
 
 ZIP export stores Markdown and TOML as separate entries with a checksummed
 manifest; `.json` exports retain legacy embedded-note compatibility. Export
