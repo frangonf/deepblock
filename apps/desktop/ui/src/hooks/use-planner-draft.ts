@@ -3,7 +3,7 @@ import { draftNamespace, setFormDirty } from '@/lib/dataset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Block, Revision } from '@/lib/api';
 import {
-  applyDraftCreate, applyDraftDelete, applyDraftUpdate, cloneBlocks, createDraftBlock,
+  applyDraftCreate, applyDraftDelete, applyDraftUpdate, cloneBlocks, createDraftBlock, replayOperations,
   type DraftBlockInput, type DraftOperation,
 } from '@/components/planner/calendarDraft';
 
@@ -22,19 +22,6 @@ function loadDrafts(): Record<string, PlannerDraft> {
 
 function newDraft(date: string, revision: Revision): PlannerDraft {
   return { date, baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) }, blocks: cloneBlocks(revision.blocks), operations: [] };
-}
-
-function replayOperations(base: Block[], operations: DraftOperation[]) {
-  let blocks = cloneBlocks(base);
-  for (const operation of operations) {
-    if (operation.type === 'create') {
-      blocks = applyDraftCreate(blocks, operation.block);
-    } else {
-      if (!blocks.some((block) => block.id === operation.blockId)) throw new Error(translate('use-planner-draft.removedBlock'));
-      blocks = operation.type === 'update' ? applyDraftUpdate(blocks, operation.blockId, operation.payload) : applyDraftDelete(blocks, operation.blockId);
-    }
-  }
-  return blocks;
 }
 
 export function usePlannerDraft(date: string, revision: Revision | null, committing: boolean) {
@@ -59,10 +46,24 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   }, []);
   const current = drafts[date] ?? null;
   const dirty = Boolean(current?.operations.length);
-  const conflict = dirty && JSON.stringify(current?.baseRevision) !== JSON.stringify(revision);
-  const blocks = useMemo(() => current?.blocks ?? cloneBlocks(revision?.blocks ?? []), [current, revision]);
-  const changeCount = current ? new Set([...current.baseRevision.blocks, ...current.blocks].map((block) => block.id)).size
-    - current.baseRevision.blocks.filter((block) => JSON.stringify(block) === JSON.stringify(current.blocks.find((candidate) => candidate.id === block.id))).length : 0;
+  const base = current?.baseRevision;
+  const original = redoLogs[date];
+  const comparing = dirty || Boolean(original);
+  const revisionJson = useMemo(() => comparing ? JSON.stringify(revision) : null, [comparing, revision]);
+  const conflict = useMemo(() => dirty && JSON.stringify(base) !== revisionJson, [dirty, base, revisionJson]);
+  const draftBlocks = current?.blocks;
+  const blocks = useMemo(() => draftBlocks ?? cloneBlocks(revision?.blocks ?? []), [draftBlocks, revision]);
+  const changeCount = useMemo(() => {
+    if (!base || !draftBlocks) return 0;
+    const remaining = new Map(base.blocks.map(block => [block.id, block]));
+    let changed = 0;
+    for (const block of draftBlocks) {
+      const prior = remaining.get(block.id);
+      if (!prior || JSON.stringify(prior) !== JSON.stringify(block)) changed++;
+      remaining.delete(block.id);
+    }
+    return changed + remaining.size;
+  }, [base, draftBlocks]);
   const hasUnsavedDrafts = Object.values(drafts).some((draft) => draft.operations.length > 0);
 
   useEffect(() => { setFormDirty('planner', hasUnsavedDrafts); return () => setFormDirty('planner', false); }, [hasUnsavedDrafts]);
@@ -124,8 +125,8 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   const addTemplate = useCallback((inputs: DraftBlockInput[]) => {
     const additions = inputs.map(createDraftBlock);
     change(draft => {
-      const blocks = additions.reduce(applyDraftCreate, draft.blocks);
       const operations = additions.map(block => ({ type: 'create' as const, block }));
+      const blocks = replayOperations(draft.blocks, operations);
       return { ...draft, blocks, operations: [...draft.operations, ...operations] };
     });
   }, [change]);
@@ -167,8 +168,8 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     }, true);
   }, [change, date]);
 
-  const original = redoLogs[date];
-  const canRedo = !!original && !conflict && JSON.stringify(original.baseRevision) === JSON.stringify(revision);
+  const canRedo = useMemo(() => !!original && !conflict && JSON.stringify(original.baseRevision) === revisionJson,
+    [original, conflict, revisionJson]);
   const redo = useCallback(() => {
     if (!canRedo) return;
     change(draft => {
@@ -179,7 +180,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
       return {
         ...draft, reason: draft.reason ?? original.reason, operations,
         undoPoints: points.filter(offset => offset < end),
-        blocks: replayOperations(draft.baseRevision.blocks, operations),
+        blocks: replayOperations(draft.blocks, operations.slice(draft.operations.length)),
       };
     }, true);
   }, [canRedo, change, clearRedo, date, original]);

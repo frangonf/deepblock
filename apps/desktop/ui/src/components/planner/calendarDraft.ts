@@ -153,12 +153,16 @@ function validateSchedule(block: Block) {
 }
 
 export function applyDraftCreate(blocks: Block[], block: Block) {
+  return insertIntoDraft(cloneBlocks(blocks), block);
+}
+
+function insertIntoDraft(blocks: Block[], block: Block) {
   validateSchedule(block);
   if (block.status !== 'cancelled') {
     const fixed = collisions(blocks, parseTime(block.start), block.duration).find(other=>isFixed(other) || isFixed(block));
     if (fixed) throw fixedTimeError(isFixed(fixed) ? fixed : block);
   }
-  return normalizeDraftBlocks([...cloneBlocks(blocks), cloneBlock(block)]);
+  return normalizeDraftBlocks([...blocks, cloneBlock(block)]);
 }
 
 export function applyDraftDelete(blocks: Block[], blockId: string) {
@@ -166,7 +170,27 @@ export function applyDraftDelete(blocks: Block[], blockId: string) {
 }
 
 export function applyDraftUpdate(blocks: Block[], blockId: string, payload: Record<string, unknown>) {
-  const nextBlocks = cloneBlocks(blocks);
+  return updateInDraft(cloneBlocks(blocks), blockId, payload);
+}
+
+// Only mutate a private working copy. A replay may contain many operations,
+// so clone the saved blocks once for the whole batch and isolate additions too.
+export function replayOperations(base: Block[], operations: DraftOperation[]) {
+  let blocks = cloneBlocks(base);
+  for (const operation of operations) {
+    if (operation.type === 'create') {
+      blocks = insertIntoDraft(blocks, operation.block);
+      continue;
+    }
+    const index = blocks.findIndex(block => block.id === operation.blockId);
+    if (index < 0) throw new Error(translate('use-planner-draft.removedBlock'));
+    if (operation.type === 'delete') blocks.splice(index, 1);
+    else blocks = updateInDraft(blocks, operation.blockId, operation.payload);
+  }
+  return blocks;
+}
+
+function updateInDraft(nextBlocks: Block[], blockId: string, payload: Record<string, unknown>) {
   const target = nextBlocks.find((block) => block.id === blockId);
 
   if (!target) {

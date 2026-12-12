@@ -6,6 +6,9 @@ import { PlannerDraftControls } from './PlannerDraftControls';
 import { PlannerCalendarView, plannerBlockAnchor, revisionTimeWindow } from './PlannerCalendarView';
 
 const setEvents = vi.fn();
+const updateEvent = vi.fn();
+const getEvent = vi.fn();
+let calendarReady: () => void;
 
 vi.mock('@schedule-x/calendar', () => ({
   createViewDay: () => ({ name: 'day' }),
@@ -16,12 +19,15 @@ vi.mock('@schedule-x/current-time', () => ({
 }));
 
 vi.mock('@schedule-x/events-service', () => ({
-  createEventsServicePlugin: () => ({ set: setEvents }),
+  createEventsServicePlugin: () => ({ set: setEvents, get: getEvent, update: updateEvent }),
 }));
 
 vi.mock('@schedule-x/react', () => ({
   ScheduleXCalendar: () => <div data-testid="schedule-x-calendar" />,
-  useCalendarApp: () => ({ name: 'calendar-app' }),
+  useCalendarApp: (config: { callbacks: { onRender: () => void } }) => {
+    calendarReady = config.callbacks.onRender;
+    return { name: 'calendar-app' };
+  },
 }));
 
 function makeBlock(overrides: Partial<Block> = {}): Block {
@@ -103,6 +109,51 @@ function renderPlannerCalendarView({
 }
 
 describe('PlannerCalendarView', () => {
+  it('patches one event, skips equivalent copies and publishes ripples and reorders atomically', () => {
+    const first = makeBlock();
+    const second = makeBlock({ id: 'other', start: '10:00' });
+    const saved = makeRevision('A', [first, second]);
+    const view = (blocks: Block[]) => (
+      <PlannerCalendarView
+        selectedDate="2026-04-20"
+        currentRevision={makeRevision('A', blocks)}
+        savedRevision={saved}
+        historyRevisions={[]}
+        showHistory={false}
+        canEdit
+        isCommittingDraft={false}
+        onCloseHistory={vi.fn()}
+        onDraftCreate={vi.fn()}
+        onDraftUpdate={vi.fn()}
+        onDraftDelete={vi.fn()}
+      />
+    );
+    const { rerender } = render(view(saved.blocks));
+    calendarReady();
+    setEvents.mockClear();
+    getEvent.mockReturnValue(first);
+    rerender(view(structuredClone(saved.blocks)));
+    expect(setEvents).not.toHaveBeenCalled();
+    expect(updateEvent).not.toHaveBeenCalled();
+    const edited = { ...first, metadata: { fixed_time: true } };
+    rerender(view([edited, second]));
+    expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ block: edited, isUnsaved: true }));
+    expect(setEvents).not.toHaveBeenCalled();
+
+    const shifted = [{ ...first, duration: 75 }, { ...second, start: '10:15' }];
+    rerender(view(shifted));
+    expect(setEvents).toHaveBeenCalledTimes(1);
+    expect(setEvents.mock.lastCall?.[0].map((event: { block: Block }) => event.block)).toEqual(shifted);
+    rerender(view(shifted.toReversed()));
+    expect(setEvents).toHaveBeenCalledTimes(2);
+    rerender(view([second]));
+    expect(setEvents).toHaveBeenCalledTimes(3);
+    getEvent.mockReturnValue(undefined);
+    rerender(view([{ ...second, label: 'Recover a missing event' }]));
+    expect(setEvents).toHaveBeenCalledTimes(4);
+    expect(updateEvent).toHaveBeenCalledTimes(1);
+  });
+
   describe('plannerBlockAnchor', () => {
     it('positions the inline editor to the left of the block when history is visible', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });

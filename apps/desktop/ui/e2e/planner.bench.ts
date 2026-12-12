@@ -133,6 +133,33 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     await slider.press('End');
     await expect(dialog).toContainText('Snapshot ' + revisions);
   });
+  await page.keyboard.press('Escape');
+  await page.getByText('Hide history', { exact: true }).click();
+  await rendered(page, 1);
+  const block = plan.revisions[revisions - 1].blocks[40];
+  await page.getByRole('button', { name: /^Block 40 10:00/ }).press('Enter');
+  const editor = page.getByTestId('planner-inline-editor');
+  await editor.getByLabel('Label', { exact: true }).fill('Revised title');
+  await editor.getByText('Apply to draft').click();
+  async function waitForTitle(unsaved: boolean) {
+    await page.waitForFunction(
+      ({ id, title, unsaved }) => {
+        const card = document.querySelector(`[data-testid="calendar-event"][data-block-id="${id}"]`);
+        return card?.getAttribute('data-unsaved') === String(unsaved) && card.textContent?.includes(title);
+      },
+      { id: block.id, title: unsaved ? 'Revised title' : block.label, unsaved },
+    );
+  }
+  await waitForTitle(true);
+  const undoRedo = await sample(9, async () => {
+    await page.keyboard.press('Control+z');
+    await waitForTitle(false);
+    await page.keyboard.press('Control+Shift+z');
+    await waitForTitle(true);
+  });
+  await page.keyboard.press('Control+z');
+  await waitForTitle(false);
+  await expect(page.getByTestId('planner-commit-replan')).toBeDisabled();
   expect(await read()).toEqual(plan);
 
   const output = JSON.stringify({
@@ -147,6 +174,7 @@ test('measure a dense day and its revision history', async ({ request, page, bro
     history,
     timeline,
     mountedColumns,
+    undoRedo,
   });
   console.log(output);
   await writeFile(info.outputPath('planner-timings.json'), output + '\n');
