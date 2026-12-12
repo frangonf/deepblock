@@ -310,7 +310,7 @@ mutation_all
 
 [tasks."test:property:rust"]
 description = "Run Rust scheduling and revision properties"
-run = "cargo test --locked -p deepblock-server --lib property_"
+run = "cargo test --locked -p deepblock-server --lib --test planner_sequences property_"
 
 [tasks."test:property:ui"]
 description = "Run shared UI property tests"
