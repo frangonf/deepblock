@@ -46,7 +46,7 @@ printf '%s\n' '{"operations":[{"op":"create","block_id":"draft","label":"Read","
 
 For separate preview and apply commands, include the same `base_revision` object from the last element of `deepb --json list --date YYYY-MM-DD`'s `revisions` array in both requests. If omitted, each invocation reads its own current base. Like other explicit CLI edits, a scripted batch can change protected blocks. Inspect the preview before applying it.
 
-`deepb restore-revision A --date YYYY-MM-DD` previews restoring a saved schedule. Use `--apply` to append the restored schedule. Each invocation resolves the requested source and active snapshots from the server. Existing evidence and fixed commitments follow the browser's [restore rules](planner-grid-ux.md#restore-an-earlier-schedule).
+`deepb restore-revision A --date YYYY-MM-DD` previews restoring a saved schedule. Use `--block ID` to limit the preview to a single block, repeating that option for additional IDs. An ID that only exists in the current revision selects its removal. Omit the option for a full restore. Use `--apply` to append the restored schedule. Each invocation resolves the requested source and active snapshots from the server. Existing evidence and fixed commitments follow the browser's [restore rules](planner-grid-ux.md#restore-an-earlier-schedule).
 
 ## Validation
 

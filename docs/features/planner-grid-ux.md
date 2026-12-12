@@ -232,3 +232,11 @@ Open **Plan actions → Move or repeat a block** after saving the current draft.
 Inspect the times, skip individual repeats or edit the proposal. Each saved occurrence is independent and can be edited or deleted through the usual draft. A repeat carries the label, duration, type, next action, project, goal and time protection. Attachments, recorded outcomes and task links stay with the original. A move keeps block identity and references. Protected blocks, cancelled work and blocks with outcomes cannot move.
 
 The local `POST /plan/schedule` endpoint previews a finite list of dates. Commit rechecks the proposal and all active plans under ordered date locks, then appends all affected heads, undo snapshots, projections and intent changes in one SQLite transaction. Conflicts require a fresh preview. If a response is lost, inspect the affected days before retrying. Later undo and revision restoration still act on one day at a time.
+
+## Restore selected changes
+
+In **Review changes**, select any earlier saved revision. **Choose blocks to restore** compares the current plan with that earlier version, including their recorded reasons, scheduled minutes and block counts. The first track shows the saved day. The second shows the earlier revision. Select a block name to highlight its path and compare both intervals on the same 24-hour scale.
+
+Check the changes you want. A block present only in the earlier version can return. A block present only in the current revision can be removed explicitly. Unchecked blocks keep their current details. **Preview selection** shows the actual revision that would result, including retained outcomes and attachments on shared blocks. A time or type change clears incompatible audit data. If a partial change would overlap another block, include the related change or revise the selection. Protected times remain in place.
+
+**Edit selection** returns to the choices. **Save as new revision** rechecks both snapshots and appends once. The existing full restore remains available through **Preview restore**.

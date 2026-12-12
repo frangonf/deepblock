@@ -45,11 +45,39 @@ function changes(before: Block[], after: Block[]) {
     .sort((a, b) => a.block.start.localeCompare(b.block.start));
 }
 
+function comparisonFields(b: Block) {
+  const metadata = { ...b.metadata };
+  delete metadata.outcome_completed;
+  delete metadata.fixed_time;
+  return [b.label, b.type, b.start, b.duration, b.next_action, b.content_path, metadata];
+}
+
+function restorable(from: Block | undefined, to: Block | undefined) {
+  if (!from || !to) return true;
+  return (from.status !== to.status && from.status !== 'done' && to.status !== 'done') ||
+    JSON.stringify(comparisonFields(from)) !== JSON.stringify(comparisonFields(to));
+}
+
+function TimingDiff({ from, to }: { from?: Block; to?: Block }) {
+  const { t } = useTranslation();
+  return <div className="my-2 grid gap-1" aria-hidden="true">
+    {[from, to].map((block, index) => (
+      <div key={index} className="relative h-2 rounded bg-line">
+        {block && <div className={index ? 'absolute h-2 rounded bg-accent' : 'absolute h-2 rounded bg-muted'}
+          style={{ left: parseTime(block.start) / 14.4 + '%', width: block.duration / 14.4 + '%' }} />}
+      </div>
+    ))}
+    <span className="text-xs text-muted">{t('selective.timing')}</span>
+  </div>;
+}
+
 export function RevisionChanges({
   before,
   after,
   timeFormat,
+  selection,
 }: {
+  selection?: { ids: string[]; toggle: (id: string) => void; disabled: boolean };
   before: Block[];
   after: Block[];
   timeFormat: '12h' | '24h';
@@ -81,12 +109,21 @@ export function RevisionChanges({
       ) : (
         <>
           <RevisionFlow before={before} after={after} timeFormat={timeFormat} focus={focus} />
-          <p className="mb-2 text-xs text-muted">{t('inspect.flow')}</p>
+          <p className="mb-2 text-xs text-muted">{selection ? t('selective.flow') : t('inspect.flow')}</p>
         </>
       )}
       <ol className="grid grid-cols-1 gap-2">
         {rows.map(({ block, from, to, details }) => (
-          <li key={block.id} className="min-w-0 break-words rounded border border-line p-3 text-sm">
+          <li key={block.id} data-selected={selection?.ids.includes(block.id)}
+            className="min-w-0 break-words rounded border border-line p-3 text-sm data-[selected=true]:border-accent data-[selected=true]:bg-raised">
+            {selection && (restorable(from, to) ? (
+              <label className="mb-2 flex min-h-9 cursor-pointer items-center gap-2 font-medium">
+                <input className="scroll-mb-28" type="checkbox" checked={selection.ids.includes(block.id)} disabled={selection.disabled}
+                  onChange={() => selection.toggle(block.id)} />
+                {!to ? t('selective.remove', { label: block.label }) :
+                  !from ? t('selective.add', { label: block.label }) : t('selective.restore', { label: block.label })}
+              </label>
+            ) : <p className="mb-2 text-muted">{t('selective.none')}</p>)}
             <div className="flex flex-wrap justify-between gap-1">
               <button
                 type="button"
@@ -107,6 +144,7 @@ export function RevisionChanges({
               )}
               {!from && to && <span>{range(to)}</span>}
             </div>
+            {focus === block.id && <TimingDiff from={from} to={to} />}
             {details.map((line, i) => (
               <p key={i} className="text-muted">
                 {line}
