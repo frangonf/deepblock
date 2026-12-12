@@ -16,17 +16,21 @@ use crate::{
     },
 };
 
-const CATEGORY_QUERY: &str = r#"
+// Both summaries must describe the same active portion of the block. A
+// foreground app left open during a break can otherwise win the ranking.
+const ACTIVE_WINDOWS: &str = r#"
 events = flood(query_bucket(find_bucket("aw-watcher-window_")));
 not_afk = flood(query_bucket(find_bucket("aw-watcher-afk_")));
 not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);
 events = filter_period_intersect(events, not_afk);
+"#;
+
+const CATEGORY_QUERY: &str = r#"
 events = categorize(events, __CATEGORIES__);
 RETURN = merge_events_by_keys(events, ["$category"]);
 "#;
 
 const TOP_APP_QUERY: &str = r#"
-events = flood(query_bucket(find_bucket("aw-watcher-window_")));
 events = merge_events_by_keys(events, ["app"]);
 RETURN = sort_by_duration(events);
 "#;
@@ -330,7 +334,7 @@ impl ActivityWatchClient {
         block_type: BlockType,
     ) -> AppResult<Option<RealityLog>> {
         let category_results = match self
-            .query(&category_query(&self.category_rules), start, end)
+            .query_active_windows(&category_query(&self.category_rules), start, end)
             .await
         {
             Ok(results) => results,
@@ -355,7 +359,7 @@ impl ActivityWatchClient {
             return Ok(None);
         }
 
-        let top_app = match self.query(TOP_APP_QUERY, start, end).await {
+        let top_app = match self.query_active_windows(TOP_APP_QUERY, start, end).await {
             Ok(results) => top_app(results),
             Err(error) => {
                 warn!("ActivityWatch top-app query failed: {error}");
@@ -375,7 +379,7 @@ impl ActivityWatchClient {
         }))
     }
 
-    async fn query(
+    async fn query_active_windows(
         &self,
         query: &str,
         start: &DateTime<Local>,
@@ -383,8 +387,9 @@ impl ActivityWatchClient {
     ) -> AppResult<Vec<Vec<QueryEvent>>> {
         let payload = json!({
             "timeperiods": [format!("{}/{}", start.to_rfc3339(), end.to_rfc3339())],
-            "query": query
+            "query": ACTIVE_WINDOWS
                 .lines()
+                .chain(query.lines())
                 .map(str::trim)
                 .filter(|line| !line.is_empty())
                 .collect::<Vec<_>>(),
@@ -1077,6 +1082,27 @@ mod tests {
 
         let payloads = capture.payloads.lock().await;
         assert_eq!(payloads.len(), 2);
+        for payload in payloads.iter() {
+            let query = payload["query"].as_array().expect("query lines");
+            assert!(
+                query
+                    .iter()
+                    .any(|line| line
+                        == r#"not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);"#)
+            );
+            let intersection = query
+                .iter()
+                .position(|line| line == "events = filter_period_intersect(events, not_afk);")
+                .expect("active window filter");
+            let aggregation = query
+                .iter()
+                .position(|line| {
+                    line.as_str()
+                        .is_some_and(|s| s.contains("merge_events_by_keys"))
+                })
+                .expect("aggregation");
+            assert!(intersection < aggregation);
+        }
         assert!(
             payloads
                 .iter()
