@@ -1,3 +1,4 @@
+import { ShiftProposal } from "@/components/planner/ShiftProposal";
 import { FirstPlan } from "@/components/planner/FirstPlan";
 import { DayTemplate } from "@/components/planner/DayTemplate";
 import { FocusSummary } from "@/components/planner/FocusSummary";
@@ -654,6 +655,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         )}
 
         {activeRevision && canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
+        {canEdit && !draft.conflict && !isCommittingDraft && currentDraftBlocks.length > 0 && <ShiftProposal key={selectedDate} blocks={currentDraftBlocks} apply={draft.updateMany} />}
         <PlannerContext blocks={currentDraftBlocks} onUpdate={stageDraftUpdate} disabled={!canEdit || isCommittingDraft} />
       </div>
 
