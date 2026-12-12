@@ -738,5 +738,20 @@
     "rulesHint": "Choose a project for each app and workspace observed today or on the selected date. Rules reclassify matching observations across this dataset and persist until cleared. Without a workspace, a rule applies only to app-only samples.",
     "workspace": "Workspace {{number}}",
     "appOnly": "App only"
+  },
+  "evidence": {
+    "title": "Projects and intentions",
+    "unavailable": "Local project comparison is unavailable.",
+    "basis": "Current app rules compared with the plan in effect at each sample. Foreground windows cannot establish attention or completion. Only time between samples is shown.",
+    "same": "Same project",
+    "different": "Different project",
+    "unresolved": "Gaps or insufficient context",
+    "detail": "Inspect sources and revisions",
+    "comparison": "Intended {{intended}} · {{app}} mapped to {{observed}}",
+    "source": "Samples {{first}}–{{last}} · Intent {{version}}",
+    "shift": "Did a different project need your attention, or should a mapping change?",
+    "support": "What helped you make space for the project?",
+    "limits": "There is too little context to compare projects.",
+    "correct": "Review project mappings"
   }
 }
