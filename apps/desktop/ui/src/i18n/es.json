@@ -920,5 +920,13 @@
     "draft": "Borrador sin guardar",
     "hint": "Elige una versión para ver qué cambió desde un plan anterior.",
     "from": "Basado en la revisión {{id}}"
+  },
+  "guard": {
+    "fixed": "Horario fijo",
+    "blocked": "{{label}} tiene un horario fijo a las {{start}}. Elige otra hora o desbloquéalo primero.",
+    "collision": "El horario fijo coincide con {{names}}. Elige otra hora.",
+    "overlap": "Coincide con {{names}}.",
+    "alternate": "Usar el próximo hueco a las {{start}}",
+    "remaining": "Seleccionar bloques flexibles pendientes"
   }
 }

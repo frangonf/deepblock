@@ -137,7 +137,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
         if (!before) continue;
         // Rebase only intentional form changes, not unrelated remote feedback.
         const changes = Object.fromEntries(Object.entries(payload).filter(([key, value]) =>
-          JSON.stringify(key === 'project_id' || key === 'goal_id' ? before.metadata[key] ?? null : before[key as keyof Block]) !== JSON.stringify(value)));
+          JSON.stringify(key === 'project_id' || key === 'goal_id' || key === 'fixed_time' ? before.metadata[key] ?? null : before[key as keyof Block]) !== JSON.stringify(value)));
         if (Object.keys(changes).length === 0) continue;
         draft = { ...draft, blocks: applyDraftUpdate(draft.blocks, blockId, changes), operations: [...draft.operations, { type: 'update', blockId, payload: changes }] };
       }

@@ -15,6 +15,7 @@ export type DraftBlockInput = {
   content_path?: string | null;
   backlog_task_id?: string;
   project_id?: string;
+  fixed_time?: boolean;
 };
 
 export type DraftOperation =
@@ -47,6 +48,7 @@ export function createDraftBlock(input: DraftBlockInput): Block {
     status: input.status ?? 'proposed',
     created_at: new Date().toISOString(),
     metadata: {
+      ...(input.fixed_time !== undefined ? {fixed_time: input.fixed_time} : {}),
       ...(input.backlog_task_id ? { backlog_task_id: input.backlog_task_id } : {}),
       ...(input.project_id ? { project_id: input.project_id } : {}),
     },
@@ -93,6 +95,21 @@ function coerceNullableNumber(value: unknown) {
   return Number(value);
 }
 
+// Scheduling policy belongs to the interactive planner. Reject unsafe edits before
+// recording their operations so the server always replays the original algorithm.
+export function isFixed(block: Pick<Block, 'metadata' | 'status'>) {
+  return typeof block.metadata.fixed_time === 'boolean' ? block.metadata.fixed_time : block.status === 'confirmed';
+}
+
+export function collisions(blocks: Block[], start: number, duration: number, except?: string) {
+  return blocks.filter(block => block.id !== except && block.status !== 'cancelled' &&
+    parseTime(block.start) < start + duration && start < parseTime(block.start) + block.duration);
+}
+
+function fixedTimeError(block: Block) {
+  return new Error(translate('guard.blocked', {label:block.label, start:block.start}));
+}
+
 function displaceOverlappingBlocks(blocks: Block[], movedBlockId: string) {
   const normalized = normalizeDraftBlocks(blocks);
   const movedIndex = normalized.findIndex((block) => block.id === movedBlockId);
@@ -118,6 +135,7 @@ function displaceOverlappingBlocks(blocks: Block[], movedBlockId: string) {
       if (currentEnd + block.duration > 1440) {
         throw new Error(translate('planner.displacementOverflow', { label: block.label }));
       }
+      if (isFixed(block)) throw fixedTimeError(block);
       block.start = formatTime(currentEnd);
       currentEnd += block.duration;
     }
@@ -136,6 +154,10 @@ function validateSchedule(block: Block) {
 
 export function applyDraftCreate(blocks: Block[], block: Block) {
   validateSchedule(block);
+  if (block.status !== 'cancelled') {
+    const fixed = collisions(blocks, parseTime(block.start), block.duration).find(other=>isFixed(other) || isFixed(block));
+    if (fixed) throw fixedTimeError(isFixed(fixed) ? fixed : block);
+  }
   return normalizeDraftBlocks([...cloneBlocks(blocks), cloneBlock(block)]);
 }
 
@@ -151,9 +173,11 @@ export function applyDraftUpdate(blocks: Block[], blockId: string, payload: Reco
     return nextBlocks;
   }
 
+  const wasFixed = isFixed(target);
   const previousStart = target.start;
   const previousDuration = target.duration;
 
+  if (typeof payload.fixed_time === 'boolean') target.metadata.fixed_time = payload.fixed_time;
   if (payload.label !== undefined) target.label = String(payload.label);
   if (payload.start !== undefined) target.start = String(payload.start);
   if (payload.duration !== undefined) target.duration = Number(payload.duration);
@@ -183,6 +207,7 @@ export function applyDraftUpdate(blocks: Block[], blockId: string, payload: Reco
   }
   validateSchedule(target);
   if (target.start !== previousStart || target.duration !== previousDuration) {
+    if (wasFixed && isFixed(target)) throw fixedTimeError({...target,start:previousStart});
     return displaceOverlappingBlocks(nextBlocks, blockId);
   }
 
