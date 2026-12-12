@@ -74,8 +74,6 @@ pub async fn patch_outcome(
     if before == after {
         return Ok(Json(plan));
     }
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
     let details = block_update_details(&before, &after);
     plan.active_revision_mut()
         .ok_or_else(|| AppError::BadRequest(crate::messages::no_revision()))?
@@ -87,7 +85,7 @@ pub async fn patch_outcome(
         block_label: before.label,
         details,
     });
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("block_outcome_updated");
     Ok(Json(plan))
 }

@@ -17,8 +17,9 @@ Direct file edits while the server is running are not coordinated with these loc
 ## Atomic plan, history and intent commits
 
 Structured planning data is canonical in `data_root/planning.sqlite3`. A single
-SQLite transaction replaces the daily plan and bounded undo/redo history and
+SQLite transaction updates the daily plan and its indexed undo/redo stacks and
 appends an immutable intent snapshot only when scheduling/context changes.
+Reading a day skips undo/redo payloads. See the [schema upgrade and rollback guidance](features/sqlite-storage-design.md#schema-and-transactions).
 Failed validation or persistence leaves the plan, history and intent unchanged.
 HTTP storage operations run outside the async executor.
 

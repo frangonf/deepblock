@@ -40,8 +40,6 @@ pub async fn revise_plan(
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
     let mut plan = state.load_plan_async(&date).await?;
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
 
     let copy_mode = request.copy_mode.unwrap_or(if request.copy_future_blocks {
         crate::models::RevisionCopyMode::All
@@ -51,7 +49,7 @@ pub async fn revise_plan(
 
     append_revision(&mut plan, request.reason, copy_mode)?;
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("plan_revised");
 
     Ok(Json(plan))
@@ -61,13 +59,7 @@ pub async fn undo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let date = today_string();
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
-    let current_plan = state.load_plan_async(&date).await?;
-    let mut history = state.load_history_async(&date).await?;
-    let previous_plan = history
-        .undo(&current_plan)
-        .ok_or_else(|| AppError::BadRequest(crate::messages::undo()))?;
-
-    state.commit_plan_async(&previous_plan, &history).await?;
+    let previous_plan = state.step_history_async(date, false).await?;
     state.events.send_refresh("plan_undo");
 
     Ok(Json(previous_plan))
@@ -77,13 +69,7 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let date = today_string();
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
-    let current_plan = state.load_plan_async(&date).await?;
-    let mut history = state.load_history_async(&date).await?;
-    let next_plan = history
-        .redo(&current_plan)
-        .ok_or_else(|| AppError::BadRequest(crate::messages::redo()))?;
-
-    state.commit_plan_async(&next_plan, &history).await?;
+    let next_plan = state.step_history_async(date, true).await?;
     state.events.send_refresh("plan_redo");
 
     Ok(Json(next_plan))
@@ -109,8 +95,6 @@ pub async fn replan_batch(
     {
         return Err(AppError::Conflict(crate::messages::draft_conflict()));
     }
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
 
     let untouched_bootstrap = plan.revisions.len() == 1
         && plan.change_log.is_empty()
@@ -246,7 +230,7 @@ pub async fn replan_batch(
         }
     }
 
-    state.commit_plan_async(&plan, &history).await?;
+    let plan = state.commit_edit_async(plan).await?;
     state.events.send_refresh("plan_replanned");
 
     Ok(Json(plan))
