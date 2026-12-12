@@ -9,7 +9,7 @@ import {
 
 const storageKey = () => `deepblock.planner-draft.v2:${draftNamespace()}`;
 const completedEvent = 'deepblock:planner-draft-completed';
-type PlannerDraft = { date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string };
+export type PlannerDraft = { date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string };
 function loadDrafts(): Record<string, PlannerDraft> {
   try {
     const raw = sessionStorage.getItem(storageKey());
@@ -200,6 +200,23 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     } catch { /* In-memory completion remains available without storage. */ }
     window.dispatchEvent(new CustomEvent(completedEvent, { detail: date }));
   }, [date]);
+  const openAlternative = useCallback((saved: PlannerDraft) => {
+    if (committing || !revision || date !== saved.date ||
+      JSON.stringify(saved.baseRevision) !== JSON.stringify(revision)) {
+      throw new Error(translate('alternatives.stale'));
+    }
+    const blocks = replayOperations(revision.blocks, saved.operations);
+    if (JSON.stringify(blocks) !== JSON.stringify(saved.blocks)) {
+      throw new Error(translate('alternatives.invalid'));
+    }
+    const next = { ...latestDrafts.current, [date]: { ...structuredClone(saved), blocks } };
+    // Persist before switching. A storage failure must leave the working draft intact.
+    try { sessionStorage.setItem(storageKey(), JSON.stringify(next)); }
+    catch { throw new Error(translate('alternatives.storage')); }
+    clearRedo(date);
+    updateDrafts(() => next);
+  }, [committing, date, revision, clearRedo, updateDrafts]);
+
   const discard = useCallback(() => { if (!committing) complete(); }, [committing, complete]);
-  return { blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
+  return { current, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
 }

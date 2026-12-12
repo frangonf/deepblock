@@ -2,6 +2,7 @@ import { suggestStart } from '@/lib/quick-block';
 import { sessionDuration } from '@/lib/capacity';
 import { Briefs } from '@/components/planner/Briefs';
 import { ShiftProposal } from "@/components/planner/ShiftProposal";
+import { PlanAlternatives } from "@/components/planner/PlanAlternatives";
 import { RevisionInspector } from "@/components/planner/RevisionInspector";
 import { DayOverview } from "@/components/planner/DayOverview";
 import { FirstPlan } from "@/components/planner/FirstPlan";
@@ -613,6 +614,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   >
                     {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
                   </Button>}
+                  {activeRevision && <PlanAlternatives key={selectedDate} date={selectedDate} active={activeRevision}
+                    draft={draft} editable={canEdit && !isCommittingDraft} timeFormat={configQuery.data?.time_format ?? '24h'} />}
                   {showHistory && plannerView !== "overview" && activeRevision &&
                     <Button variant="outline" size="sm" onClick={()=>setInspect(true)}>{t('inspect.title')}</Button>}
 
