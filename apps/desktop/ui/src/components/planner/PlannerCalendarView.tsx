@@ -1,3 +1,5 @@
+import { displayValue, calendarLocale } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import {
   useCallback,
@@ -36,6 +38,7 @@ import {
 } from "@/components/planner/shared";
 import {
   cn,
+  formatClock,
   formatMinutes,
   formatTime,
   parseTime,
@@ -46,12 +49,12 @@ import type { DraftBlockInput } from "@/components/planner/calendarDraft";
 const dayView = createViewDay();
 const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-const sharedCalendars = Object.fromEntries(
+const calendarLabels = () => Object.fromEntries(
   typeOptions.map((type) => [
     type,
     {
       colorName: type,
-      label: type.charAt(0).toUpperCase() + type.slice(1),
+      label: displayValue(type),
       lightColors: {
         main: `var(--db-${type}-block)`,
         container: "var(--db-surface)",
@@ -159,7 +162,7 @@ function formatClockLabel(
 ) {
   const parsed = new Date(`2000-01-01T${value}:00`);
   return timeFormat === "12h"
-    ? parsed.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+    ? formatClock(parsed, timeFormat, "numeric")
     : value;
 }
 
@@ -218,6 +221,7 @@ function PlannerTimeGridEvent({
 }: {
   calendarEvent: PlannerCalendarEvent;
 }) {
+  const { t } = useTranslation();
   const block = calendarEvent.block;
   const cardRef = useRef<HTMLDivElement | null>(null);
   const start = formatClockLabel(block.start, calendarEvent.timeFormat);
@@ -225,7 +229,7 @@ function PlannerTimeGridEvent({
     formatTime(parseTime(block.start) + block.duration),
     calendarEvent.timeFormat,
   );
-  const accessibleSummary = `${block.label}, ${start} to ${finish}, ${formatMinutes(block.duration)}, ${block.type}, ${block.status}${calendarEvent.isUnsaved ? ", unsaved" : ""}`;
+  const accessibleSummary = t('planner.eventSummary', { label: block.label, start, end: finish, duration: formatMinutes(block.duration), type: displayValue(block.type), status: displayValue(block.status), suffix: calendarEvent.isUnsaved ? t('planner.unsavedSuffix') : "" });
 
   useEffect(() => {
     const event = cardRef.current?.closest<HTMLElement>(".sx__time-grid-event");
@@ -241,7 +245,7 @@ function PlannerTimeGridEvent({
       data-block-id={block.id}
       data-block-type={block.type}
       data-unsaved={calendarEvent.isUnsaved}
-      title={`${block.label} · ${start} – ${finish} · ${formatMinutes(block.duration)} · ${block.type} · ${block.status}`}
+      title={`${block.label} · ${start} – ${finish} · ${formatMinutes(block.duration)} · ${displayValue(block.type)} · ${displayValue(block.status)}`}
       role="group"
       aria-label={accessibleSummary}
       className={cn(
@@ -258,15 +262,15 @@ function PlannerTimeGridEvent({
           {start} – {finish} · {formatMinutes(block.duration)}
         </div>
         <div className="planner-event__metadata">
-          <span>{block.type}</span>
+          <span>{displayValue(block.type)}</span>
           {calendarEvent.isUnsaved ? (
-            <span>Unsaved</span>
+            <span>{t('planner.unsaved')}</span>
           ) : block.status !== "proposed" ? (
-            <span>{block.status}</span>
+            <span>{displayValue(block.status)}</span>
           ) : null}
         </div>
         {block.next_action ? (
-          <div className="planner-event__next">Next: {block.next_action}</div>
+          <div className="planner-event__next">{t('planner.next')} {block.next_action}</div>
         ) : null}
       </div>
     </div>
@@ -280,6 +284,7 @@ function RevisionHeader({
   revision: Revision;
   isActive: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       data-testid="calendar-resource-header"
@@ -292,10 +297,10 @@ function RevisionHeader({
       )}
     >
       <span className="truncate text-sm font-semibold text-ink">
-        Revision {revision.id}
+        {t('planner.revision')} {revision.id}
       </span>
       <span className="truncate text-xs text-muted">
-        {revision.reason ?? "No reason recorded"}
+        {revision.reason ?? t('planner.noReasonRecorded')}
       </span>
     </div>
   );
@@ -337,6 +342,7 @@ function PlannerInlineEditor({
   onDelete: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const form = useBlockForm(block);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState({ left: 16, top: 16 });
@@ -388,7 +394,7 @@ function PlannerInlineEditor({
     <div
       role="dialog"
       aria-modal="false"
-      aria-label={isNew ? "Draft block" : "Edit block"}
+      aria-label={isNew ? t('planner.draftBlock') : t('planner.editBlock')}
       ref={editorRef}
       data-testid="planner-inline-editor"
       className="planner-calendar__inline-editor fixed z-40 rounded-[var(--db-radius)] border border-line bg-surface p-4"
@@ -397,11 +403,11 @@ function PlannerInlineEditor({
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-ink">
-            {isNew ? "Draft block" : "Edit block"}
+            {isNew ? t('planner.draftBlock') : t('planner.editBlock')}
           </div>
         </div>
         <Badge className={cn("text-xs", labelTone(form.values.type))}>
-          {form.values.type}
+          {displayValue(form.values.type)}
         </Badge>
       </div>
       <form
@@ -414,14 +420,14 @@ function PlannerInlineEditor({
         <BlockFields form={form} compact />
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <Button variant="ghost" type="button" size="sm" onClick={onDelete}>
-            {isNew ? "Discard block" : "Delete block"}
+            {isNew ? t('planner.discardBlock') : t('planner.deleteBlock')}
           </Button>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" type="button" size="sm" onClick={onCancel}>
-              Cancel
+              {t('dataSettings.cancel')}
             </Button>
             <Button type="submit" size="sm">
-              Apply to draft
+              {t('planner.applyToDraft')}
             </Button>
           </div>
         </div>
@@ -628,6 +634,7 @@ function RevisionCalendarRuntime({
 }: RevisionCalendarColumnProps & {
   timeWindow: ReturnType<typeof revisionTimeWindow>;
 }) {
+  const { t } = useTranslation();
   const themeMode = useThemeMode();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const [editorState, setEditorState] = useState<InlineEditorState | null>(
@@ -742,13 +749,14 @@ function RevisionCalendarRuntime({
       defaultView: dayView.name,
       selectedDate: Temporal.PlainDate.from(selectedDate),
       events,
+      locale: calendarLocale(),
       timezone: localTimezone,
       isDark: themeMode === "dark",
       dayBoundaries: {
         start: formatDayBoundary(startBoundary),
         end: formatDayBoundary(endBoundary),
       },
-      calendars: sharedCalendars,
+      calendars: calendarLabels(),
       weekOptions: {
         gridHeight,
         nDays: 1,
@@ -854,7 +862,7 @@ function RevisionCalendarRuntime({
                 )
               : clampDuration(c.defaultDuration, c.config);
             const block = c.onDraftCreate({
-              label: "New block",
+              label: t('planner.newBlock'),
               start: formatTime(nextStart),
               duration: nextDuration,
               type: c.config?.default_type ?? "focus",
@@ -1164,6 +1172,7 @@ export function PlannerCalendarView({
   onDraftUpdate: (blockId: string, payload: Record<string, unknown>) => void;
   onDraftDelete: (blockId: string) => void;
 }) {
+  const { t } = useTranslation();
   const [showHistory, setShowHistory] = useState(false);
   const [narrow, setNarrow] = useState(() => window.matchMedia?.("(max-width: 820px)").matches ?? false);
   const historyTrigger = useRef<HTMLButtonElement>(null);
@@ -1194,7 +1203,7 @@ export function PlannerCalendarView({
     <div className="planner-calendar grid gap-4">
       <div className={cn("flex items-center gap-3", canEdit && "justify-between")}>
         {canEdit ? (
-          <p className="text-xs text-muted">Click or drag on the calendar to add a block.</p>
+          <p className="text-xs text-muted">{t('planner.calendarHint')}</p>
         ) : null}
         <Button
           ref={historyTrigger}
@@ -1203,7 +1212,7 @@ export function PlannerCalendarView({
           onClick={() => setShowHistory((current) => !current)}
           disabled={historyRevisions.length === 0}
         >
-          {showHistory ? "Hide history" : "Show history"}
+          {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
         </Button>
       </div>
 
@@ -1218,7 +1227,7 @@ export function PlannerCalendarView({
         {showHistory && !narrow && orderedHistoryRevisions.length > 0 ? (
           <aside className="planner-calendar__history-panel order-2 grid gap-4 xl:order-2 xl:sticky xl:top-6 xl:self-start">
             <div className="flex items-center gap-2 px-1 text-sm text-ink">
-              Plan history
+              {t('planner.planHistory')}
             </div>
             {historyContent}
           </aside>
@@ -1247,15 +1256,15 @@ export function PlannerCalendarView({
             </>
           ) : (
             <div className="rounded-[var(--db-radius)] border border-dashed border-line bg-raised p-8 text-sm text-muted">
-              No blocks planned for this day.
+              {t('planner.emptyCalendar')}
             </div>
           )}
         </section>
       </div>
       <Dialog open={showHistory && narrow} onOpenChange={setShowHistory}>
         <DialogContent className="planner-history-drawer planner-calendar" onCloseAutoFocus={(event) => { event.preventDefault(); historyTrigger.current?.focus(); }}>
-          <DialogTitle>Plan history</DialogTitle>
-          <DialogDescription className="mb-6">Earlier revisions of this day’s plan.</DialogDescription>
+          <DialogTitle>{t('planner.planHistory')}</DialogTitle>
+          <DialogDescription className="mb-6">{t('planner.historyDescription')}</DialogDescription>
           {historyContent}
         </DialogContent>
       </Dialog>

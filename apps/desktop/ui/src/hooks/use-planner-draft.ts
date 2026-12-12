@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import { draftNamespace, setFormDirty } from '@/lib/dataset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Block, Revision } from '@/lib/api';
@@ -114,7 +115,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     for (const operation of current.operations) {
       if (operation.type === 'create') blocks = applyDraftCreate(blocks, operation.block);
       else {
-        if (!blocks.some((block) => block.id === operation.blockId)) throw new Error('A block in this draft was removed in another window or by the CLI. Your draft is retained; discard or adjust it before retrying.');
+        if (!blocks.some((block) => block.id === operation.blockId)) throw new Error(translate('use-planner-draft.removedBlock'));
         blocks = operation.type === 'update' ? applyDraftUpdate(blocks, operation.blockId, operation.payload) : applyDraftDelete(blocks, operation.blockId);
       }
     }

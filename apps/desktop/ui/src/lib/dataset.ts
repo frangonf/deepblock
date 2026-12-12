@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 // A browser session stays bound to the dataset it opened. Replacement never
 // upgrades queued writes; reload starts a new session and preserves old drafts.
 let generation = "";
@@ -18,20 +19,20 @@ export function retireDataset() {
 export function assertDataset() {
   if (retired)
     throw new Error(
-      "Dataset replaced. Reload before continuing; older drafts remain recoverable.",
+      translate('dataset.replaced'),
     );
 }
 export function ensureDataset(baseUrl: string): Promise<string> {
   initialized ??= fetch(`${baseUrl}/storage/status`, { cache: "no-store" })
     .then(async (response) => {
       if (!response.ok)
-        throw new Error("Could not connect to dataset storage.");
+        throw new Error(translate('dataset.connectionFailed'));
       const status = (await response.json()) as {
         generation: string;
         unavailable: boolean;
       };
       if (status.unavailable)
-        throw new Error("DeepBlock’s data needs recovery. Restart DeepBlock, then reload this page.");
+        throw new Error(translate('dataset.recoveryRequired'));
       generation = status.generation;
       return generation;
     })
@@ -46,7 +47,7 @@ export async function checkDataset(baseUrl: string) {
   const response = await fetch(`${baseUrl}/storage/status`, {
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Could not confirm the dataset is unchanged. Try again.");
+  if (!response.ok) throw new Error(translate('dataset.checkFailed'));
   const status = (await response.json()) as { generation: string };
   if (status.generation !== expected) retireDataset();
 }

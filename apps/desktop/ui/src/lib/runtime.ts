@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 export type ClientRuntime = 'desktop' | 'web';
 const WEB_SERVER_PORT_CANDIDATES = [8005, 8000] as const;
 
@@ -90,7 +91,7 @@ export async function resolveBrowserApiBaseUrl(explicitBaseUrl?: string) {
 
 export async function invokeTauriCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauriRuntime()) {
-    throw new Error('This action is only available in the desktop app.');
+    throw new Error(translate('runtime.desktopOnly'));
   }
 
   const { invoke } = await import('@tauri-apps/api/core');

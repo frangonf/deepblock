@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPlanDate, shiftDate, todayString } from "@/lib/utils";
@@ -11,12 +12,13 @@ export function DayNavigation({
   onChange: (date: string) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="day-navigation">
       <Button
         variant="ghost"
         size="sm"
-        aria-label="Previous day"
+        aria-label={t('day-navigation.previousDay')}
         onClick={() => onChange(shiftDate(date, -1))}
         disabled={disabled}
       >
@@ -24,7 +26,7 @@ export function DayNavigation({
       </Button>
       <label className="flex items-center gap-2 text-sm text-ink">
         <CalendarDays className="h-4 w-4 text-muted" aria-hidden="true" />
-        <span className="sr-only">Plan date</span>
+        <span className="sr-only">{t('day-navigation.planDate')}</span>
         <input
           className="day-navigation__date"
           type="date"
@@ -40,7 +42,7 @@ export function DayNavigation({
       <Button
         variant="ghost"
         size="sm"
-        aria-label="Next day"
+        aria-label={t('day-navigation.nextDay')}
         onClick={() => onChange(shiftDate(date, 1))}
         disabled={disabled}
       >
@@ -52,7 +54,7 @@ export function DayNavigation({
         onClick={() => onChange(todayString())}
         disabled={disabled || date === todayString()}
       >
-        Today
+        {t('day-navigation.today')}
       </Button>
     </div>
   );

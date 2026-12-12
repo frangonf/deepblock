@@ -1,3 +1,5 @@
+import { displayValue } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useState } from "react";
 import {
   Check,
@@ -55,6 +57,7 @@ export function PlannerListView({
   onMoveBlock: (blockId: string, direction: -1 | 1) => void;
   onRepositionBlock: (blockId: string, start: string) => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [dragState, setDragState] = useState<DragState>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -109,12 +112,12 @@ export function PlannerListView({
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <CardTitle>Revision {revision.id}</CardTitle>
+              <CardTitle>{t('planner.revision')} {revision.id}</CardTitle>
               <CardDescription>
                 {revision.reason ||
                   (revisionIndex === 0 && !isActiveRevision
-                    ? "Initial plan"
-                    : "No reason recorded")}
+                    ? t('planner.initialPlan')
+                    : t('planner.noReasonRecorded'))}
               </CardDescription>
             </div>
           </div>
@@ -134,7 +137,7 @@ export function PlannerListView({
                 void handleBlockDrop(revision, 0);
               }}
             >
-              No blocks planned.
+              {t('planner.noBlocksPlanned')}
             </div>
           ) : (
             <>
@@ -178,21 +181,21 @@ export function PlannerListView({
                               {block.label}
                             </h3>
                             <Badge className={labelTone(block.type)}>
-                              {block.type}
+                              {displayValue(block.type)}
                             </Badge>
                             {block.status !== "proposed" ? (
-                              <Badge>{block.status}</Badge>
+                              <Badge>{displayValue(block.status)}</Badge>
                             ) : null}
                           </div>
                           <div className="text-sm text-muted">
                             {block.start} · {formatMinutes(block.duration)}
                             {block.focus_rating
-                              ? ` · focus ${block.focus_rating}/5`
+                              ? t('planner.focusRatingSummary', { rating: block.focus_rating })
                               : ""}
                           </div>
                           {block.next_action ? (
                             <p className="text-sm text-muted">
-                              Next: {block.next_action}
+                              {t('planner.next')} {block.next_action}
                             </p>
                           ) : null}
                           {block.artifacts.length > 0 ? (
@@ -225,12 +228,12 @@ export function PlannerListView({
                             ) : (
                               <Check className="h-3.5 w-3.5" />
                             )}
-                            {block.status === "done" ? "Reopen" : "Mark done"}
+                            {block.status === "done" ? t('planner.reopen') : t('planner.markDone')}
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
-                            title={canDrag ? "Drag to reorder" : undefined}
+                            title={canDrag ? t('planner.dragToReorder') : undefined}
                             draggable={canDrag}
                             onDragStart={(event) => {
                               if (!canDrag) return;
@@ -249,7 +252,7 @@ export function PlannerListView({
                             disabled={!canDrag}
                           >
                             <GripVertical className="h-3.5 w-3.5" />
-                            Drag
+                            {t('planner.drag')}
                           </Button>
                           <Button
                             variant="ghost"
@@ -258,7 +261,7 @@ export function PlannerListView({
                             disabled={!canEdit || !isActiveRevision}
                           >
                             <PencilLine className="h-3.5 w-3.5" />
-                            Edit
+                            {t('contextSettings.edit')}
                           </Button>
                           <Button
                             variant="ghost"
@@ -267,12 +270,12 @@ export function PlannerListView({
                             disabled={!canManageArtifacts}
                             title={
                               !canManageArtifacts
-                                ? "Save or discard draft changes before managing artifacts"
+                                ? t('planner.saveBeforeArtifacts')
                                 : undefined
                             }
                           >
                             <ClipboardPenLine className="h-3.5 w-3.5" />
-                            Artifacts
+                            {t('planner.artifacts')}
                           </Button>
                           <Button
                             variant="ghost"
@@ -283,7 +286,7 @@ export function PlannerListView({
                             }
                           >
                             <ChevronUp className="h-3.5 w-3.5" />
-                            Up
+                            {t('planner.up')}
                           </Button>
                           <Button
                             variant="ghost"
@@ -296,7 +299,7 @@ export function PlannerListView({
                             }
                           >
                             <ChevronDown className="h-3.5 w-3.5" />
-                            Down
+                            {t('planner.down')}
                           </Button>
                           <Button
                             variant="ghost"
@@ -305,7 +308,7 @@ export function PlannerListView({
                             disabled={!canEdit || !isActiveRevision}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                            Delete
+                            {t('planner.delete')}
                           </Button>
                         </div>
                       </div>
@@ -355,7 +358,7 @@ export function PlannerListView({
           onClick={() => setShowHistory((current) => !current)}
           disabled={revisions.length <= 1}
         >
-          {showHistory ? "Hide history" : "Show history"}
+          {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
         </Button>
       </div>
       <div className="grid gap-6">
@@ -367,7 +370,7 @@ export function PlannerListView({
           <div className="grid gap-6">
             <div className="flex items-center gap-4 py-2 opacity-50">
               <div className="h-px flex-1 bg-line" />
-              <span className="text-sm text-ink">Plan history</span>
+              <span className="text-sm text-ink">{t('planner.planHistory')}</span>
               <div className="h-px flex-1 bg-line" />
             </div>
             {historyRevisions.map((revision, index) =>

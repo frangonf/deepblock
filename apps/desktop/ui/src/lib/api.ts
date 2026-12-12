@@ -1,3 +1,4 @@
+import { translate, requestError } from '@/i18n';
 import { assertDataset, ensureDataset, retireDataset, checkDataset } from '@/lib/dataset';
 import { invokeTauriCommand, isTauriRuntime, resolveBrowserApiBaseUrl } from '@/lib/runtime';
 
@@ -95,6 +96,7 @@ export type VarianceReport = {
   variance_type: VarianceType;
   severity: VarianceSeverity;
   suggestion: string;
+  suggestion_code?: string;
   data: Record<string, unknown>;
 };
 
@@ -266,7 +268,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message = await response.text();
     if (response.status === 409) await checkDataset(baseUrl);
-    throw new Error(message || `${response.status} ${response.statusText}`);
+    throw new Error(requestError(message || `${response.status} ${response.statusText}`));
   }
 
   return (await response.json()) as T;
@@ -310,7 +312,7 @@ export async function getDesktopDistributionStatus(): Promise<DesktopDistributio
 
 export async function installBundledDesktopCli(): Promise<DesktopDistributionStatus> {
   if (!isTauriRuntime()) {
-    throw new Error('Bundled desktop tools are only available in the desktop app.');
+    throw new Error(translate('api.desktopOnly'));
   }
 
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_install_bundled_cli');
@@ -318,7 +320,7 @@ export async function installBundledDesktopCli(): Promise<DesktopDistributionSta
 
 export async function launchBundledActivityWatch(): Promise<DesktopDistributionStatus> {
   if (!isTauriRuntime()) {
-    throw new Error('Bundled ActivityWatch controls are only available in the desktop app.');
+    throw new Error(translate('api.activityWatchDesktopOnly'));
   }
 
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_launch_bundled_activitywatch');
@@ -549,7 +551,7 @@ export function getStorageStatus(): Promise<StorageStatus> { return apiFetch('/s
 export function previewRecovery(): Promise<ImportPreview> { return apiFetch('/storage/recovery/preview', { method: 'POST' }); }
 export async function previewImport(file: File): Promise<ImportPreview | null> {
   if (isTauriRuntime()) return invokeTauriCommand<ImportPreview | null>('desktop_import_preview');
-  if (file.size > 1024 * 1024 * 1024) throw new Error('Import exceeds 1 GiB.');
+  if (file.size > 1024 * 1024 * 1024) throw new Error(translate('api.importExceeds1GiB'));
   return apiFetch('/storage/import/preview', { method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file });
 }
 export async function nativeImportPreview(): Promise<ImportPreview | null> { return invokeTauriCommand('desktop_import_preview'); }
@@ -563,7 +565,7 @@ export async function downloadBundle(recovery = false): Promise<boolean> {
   const base = await apiBaseUrl();
   assertDataset();
   const response = await fetch(`${base}/storage/${recovery ? 'recovery' : 'export'}`);
-  if (!response.ok) throw new Error(await response.text());
+  if (!response.ok) throw new Error(requestError(await response.text()));
   const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement('a');
   anchor.href = url; anchor.download = recovery ? 'deepblock-recovery.zip' : 'deepblock-export.zip';

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { translate, locale } from '@/i18n';
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,7 +13,6 @@ import {
   type StorageCounts,
 } from "@/lib/api";
 import { draftNamespace, pendingDrafts, hasDirtyForms } from "@/lib/dataset";
-import { plural } from "@/lib/utils";
 import { invokeTauriCommand, isTauriRuntime } from "@/lib/runtime";
 import {
   Card,
@@ -29,17 +30,18 @@ import {
 } from "@/components/ui/dialog";
 
 function countDescription(value: StorageCounts) {
-  return [
-    plural(value.days, 'day'),
-    plural(value.revisions, 'revision'),
-    plural(value.intent_snapshots, 'intent snapshot'),
-    plural(value.backlog_items, 'backlog item'),
-    plural(value.projects, 'project'),
-    plural(value.goals, 'goal'),
-    `and ${plural(value.notes, 'note')}`,
-  ].join(', ');
+  return new Intl.ListFormat(locale()).format([
+    translate('counts.day', { count: value.days }),
+    translate('counts.revision', { count: value.revisions }),
+    translate('counts.intent_snapshot', { count: value.intent_snapshots }),
+    translate('counts.backlog_item', { count: value.backlog_items }),
+    translate('counts.project', { count: value.projects }),
+    translate('counts.goal', { count: value.goals }),
+    translate('counts.note', { count: value.notes }),
+  ]);
 }
 export function DataSettings() {
+  const { t } = useTranslation();
   const client = useQueryClient();
   const picker = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -64,7 +66,7 @@ export function DataSettings() {
   const download = useMutation({
     mutationFn: downloadBundle,
     onSuccess: (saved) =>
-      setNotice(saved ? "Bundle download completed." : "Save cancelled."),
+      setNotice(saved ? t('dataSettings.downloadComplete') : t('dataSettings.saveCancelled')),
   });
   const restore = useMutation({
     mutationFn: async () => {
@@ -79,9 +81,9 @@ export function DataSettings() {
         client.isMutating() > 1
       )
         throw new Error(
-          "Save or explicitly discard your pending planner, note and Settings edits before replacing data.",
+          t('dataSettings.unsavedWarning'),
         );
-      if (!preview || !confirmed) throw new Error("Confirm replacement first.");
+      if (!preview || !confirmed) throw new Error(t('dataSettings.confirmFirst'));
       return commitImport(preview.preview_id);
     },
   });
@@ -110,7 +112,7 @@ export function DataSettings() {
         content,
       });
       if (!saved) {
-        setNotice("Save cancelled.");
+        setNotice(t('dataSettings.saveCancelled'));
         return;
       }
     } else {
@@ -124,18 +126,16 @@ export function DataSettings() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     setNotice(
-      "Draft recovery exported. Older drafts require manual review before reapplying.",
+      t('dataSettings.exportedDrafts'),
     );
   };
   const error = select.error || download.error || restore.error || status.error;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Data</CardTitle>
+        <CardTitle>{t('dataSettings.data')}</CardTitle>
         <CardDescription>
-          Portable ZIP bundles include all saved planning data, managed Markdown
-          notes and configuration. External documents and linked attachments
-          remain references.
+          {t('dataSettings.bundleDescription')}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -144,7 +144,7 @@ export function DataSettings() {
             disabled={download.isPending}
             onClick={() => download.mutate(false)}
           >
-            Export bundle
+            {t('dataSettings.exportBundle')}
           </Button>
           <Button
             disabled={select.isPending || !status.data}
@@ -154,14 +154,14 @@ export function DataSettings() {
                 : picker.current?.click()
             }
           >
-            Import bundle
+            {t('dataSettings.importBundle')}
           </Button>
         </div>
         <input
           ref={picker}
           type="file"
           accept=".zip,.json"
-          aria-label="Import file"
+          aria-label={t('dataSettings.importFile')}
           className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -171,8 +171,8 @@ export function DataSettings() {
         />
         <p className="text-sm text-muted">
           {status.data?.recovery_available
-            ? "A recovery bundle from the last successful replacement is available."
-            : "A recovery bundle is created automatically before replacing data."}
+            ? t('dataSettings.recoveryAvailable')
+            : t('dataSettings.automaticRecovery')}
         </p>
         {status.data?.recovery_available && (
           <div className="flex flex-wrap gap-2">
@@ -180,19 +180,18 @@ export function DataSettings() {
               disabled={download.isPending}
               onClick={() => download.mutate(true)}
             >
-              Download recovery
+              {t('dataSettings.downloadRecovery')}
             </Button>
             <Button
               disabled={select.isPending}
               onClick={() => select.mutate("recovery")}
             >
-              Restore recovery
+              {t('dataSettings.restoreRecovery')}
             </Button>
           </div>
         )}
         <p className="text-sm text-muted">
-          Unsaved drafts are separate from saved-data bundles. Older drafts are
-          retained after replacement and can be exported for manual recovery.
+          {t('dataSettings.draftsDescription')}
         </p>
         <Button
           variant="outline"
@@ -202,10 +201,10 @@ export function DataSettings() {
             )
           }
         >
-          Export unsaved drafts
+          {t('dataSettings.exportUnsavedDrafts')}
         </Button>
         {(select.isPending || download.isPending) && (
-          <p role="status">Preparing bundle…</p>
+          <p role="status">{t('dataSettings.preparingBundle')}</p>
         )}
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error.message}</p>}
@@ -219,32 +218,32 @@ export function DataSettings() {
           }}
         >
           <DialogContent>
-            <DialogTitle>Replace saved data?</DialogTitle>
+            <DialogTitle>{t('dataSettings.replaceSavedData')}</DialogTitle>
             <DialogDescription>
-              This replaces all planning data and managed daily notes. Your
-              current settings stay. A complete recovery ZIP is saved
-              automatically; external files are left untouched.
+              {t('dataSettings.replaceWarning')}
             </DialogDescription>
             {preview && (
               <div className="my-4 grid gap-3 text-sm">
-                <p>Current: {countDescription(preview.current)}</p>
-                <p>Incoming: {countDescription(preview.incoming)}</p>
+                <p>{t('dataSettings.current')} {countDescription(preview.current)}</p>
+                <p>{t('dataSettings.incoming')} {countDescription(preview.incoming)}</p>
                 <p>
-                  Incoming dates: {preview.incoming.first_date ?? "None"} –{" "}
-                  {preview.incoming.last_date ?? "None"}
+                  {t('dataSettings.incomingDates')} {preview.incoming.first_date ?? t('dataSettings.none')} –{" "}
+                  {preview.incoming.last_date ?? t('dataSettings.none')}
                 </p>
                 <p>
-                  Notes: {preview.notes_added.length} added,{" "}
-                  {preview.notes_overwritten.length} overwritten,{" "}
-                  {preview.notes_removed.length} removed.
+                  {t('dataSettings.noteChanges', {
+                    added: preview.notes_added.length,
+                    overwritten: preview.notes_overwritten.length,
+                    removed: preview.notes_removed.length,
+                  })}
                 </p>
                 {preview.notes_removed.length > 0 && (
-                  <p>Removed note dates: {preview.notes_removed.join(", ")}</p>
+                  <p>{t('dataSettings.removedNoteDates')} {preview.notes_removed.join(", ")}</p>
                 )}
                 <p>
                   {preview.configuration_included
-                    ? "The bundle contains configuration; it will not be applied."
-                    : "The bundle does not contain configuration."}
+                    ? t('dataSettings.skippedConfig')
+                    : t('dataSettings.missingConfig')}
                 </p>
                 <label className="flex gap-2">
                   <input
@@ -252,7 +251,7 @@ export function DataSettings() {
                     checked={confirmed}
                     onChange={(e) => setConfirmed(e.target.checked)}
                   />
-                  I understand this replaces my saved data and notes.
+                  {t('dataSettings.confirmReplacement')}
                 </label>
               </div>
             )}
@@ -266,13 +265,13 @@ export function DataSettings() {
                   restore.reset();
                 }}
               >
-                Cancel
+                {t('dataSettings.cancel')}
               </Button>
               <Button
                 disabled={!confirmed || restore.isPending}
                 onClick={() => restore.mutate()}
               >
-                {restore.isPending ? "Replacing…" : "Replace data"}
+                {restore.isPending ? t('dataSettings.replacing') : t('dataSettings.replaceData')}
               </Button>
             </div>
           </DialogContent>

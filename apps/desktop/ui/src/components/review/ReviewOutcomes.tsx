@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { translate } from '@/i18n';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { saveBlockOutcome, type Block, type BlockOutcome } from '@/lib/api';
@@ -15,14 +17,15 @@ function completion(block: Block): boolean | null {
 
 function outcomeFacts(block: Block): string {
   const facts = [
-    block.actual_duration == null ? null : `Actual ${formatMinutes(block.actual_duration)}`,
-    block.focus_rating == null ? null : `Self-rated focus ${block.focus_rating}/5`,
-    completion(block) == null ? null : completion(block) ? 'Completed' : 'Not completed',
+    block.actual_duration == null ? null : translate('review.actual', { duration: formatMinutes(block.actual_duration) }),
+    block.focus_rating == null ? null : translate('review.focusRatingSummary', { rating: block.focus_rating }),
+    completion(block) == null ? null : completion(block) ? translate('review.completedLabel') : translate('review.notCompleted'),
   ];
-  return facts.filter(Boolean).join(' · ') || 'No outcome recorded';
+  return facts.filter(Boolean).join(' · ') || translate('review.noOutcomeRecorded');
 }
 
 function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const client = useQueryClient();
   const [minutes, setMinutes] = useState(String(block.actual_duration ?? ''));
   const [rating, setRating] = useState(String(block.focus_rating ?? ''));
@@ -38,8 +41,8 @@ function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onC
   });
   return <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
     <DialogContent>
-      <DialogHeader><DialogTitle>Outcome for {block.label}</DialogTitle>
-        <DialogDescription>Blank fields clear previously recorded values. Saving does not change the schedule.</DialogDescription>
+      <DialogHeader><DialogTitle>{t('review.outcomeFor')} {block.label}</DialogTitle>
+        <DialogDescription>{t('review.clearFieldsHint')}</DialogDescription>
       </DialogHeader>
       <form className="grid gap-4" onSubmit={(event) => {
         event.preventDefault();
@@ -54,22 +57,22 @@ function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onC
         if (done !== completion(block)) payload.completed = done;
         save.mutate(payload);
       }}>
-        <label className="grid gap-1 text-sm text-muted"><span>Actual minutes</span>
+        <label className="grid gap-1 text-sm text-muted"><span>{t('review.actualMinutes')}</span>
           <Input type="number" min={0} max={1440} step={1} value={minutes} disabled={save.isPending} onChange={(event) => setMinutes(event.target.value)} />
         </label>
-        <label className="grid gap-1 text-sm text-muted"><span>Focus rating</span>
-          <Input aria-label="Focus rating" aria-describedby="outcome-focus-help" type="number" min={1} max={5} step={1} value={rating} disabled={save.isPending} onChange={(event) => setRating(event.target.value)} />
-          <small id="outcome-focus-help">1 (low) to 5 (high), based on your own experience.</small>
+        <label className="grid gap-1 text-sm text-muted"><span>{t('planner.focusRating')}</span>
+          <Input aria-label={t('planner.focusRating')} aria-describedby="outcome-focus-help" type="number" min={1} max={5} step={1} value={rating} disabled={save.isPending} onChange={(event) => setRating(event.target.value)} />
+          <small id="outcome-focus-help">{t('review.ratingHint')}</small>
         </label>
-        <label className="grid gap-1 text-sm text-muted"><span>Completion</span>
-          <Select aria-label="Completion" value={completed} disabled={save.isPending} onChange={(event) => setCompleted(event.target.value)}>
-            <option value="">Not recorded</option><option value="true">Completed</option><option value="false">Not completed</option>
+        <label className="grid gap-1 text-sm text-muted"><span>{t('review.completion')}</span>
+          <Select aria-label={t('review.completion')} value={completed} disabled={save.isPending} onChange={(event) => setCompleted(event.target.value)}>
+            <option value="">{t('review.notRecorded')}</option><option value="true">{t('review.completedLabel')}</option><option value="false">{t('review.notCompleted')}</option>
           </Select>
         </label>
         {save.error && <p role="alert" className="text-sm text-danger">{save.error.message}</p>}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save outcome'}</Button>
+          <Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>{t('dataSettings.cancel')}</Button>
+          <Button type="submit" disabled={save.isPending}>{save.isPending ? t('planner.saving') : t('review.saveOutcome')}</Button>
         </div>
       </form>
     </DialogContent>
@@ -77,22 +80,23 @@ function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onC
 }
 
 export function ReviewOutcomes({ date }: { date: string }) {
+  const { t } = useTranslation();
   const plan = useDayPlan(date);
   const [selected, setSelected] = useState<Block | null>(null);
   const blocks = plan.data?.revisions.at(-1)?.blocks.filter((block) => block.status !== 'cancelled') ?? [];
   return <Card>
-    <CardHeader><CardTitle>Record outcomes</CardTitle>
-      <CardDescription>Optional actual minutes, self-rated focus and completion for each block. Saving does not change the schedule.</CardDescription>
+    <CardHeader><CardTitle>{t('review.recordOutcomes')}</CardTitle>
+      <CardDescription>{t('review.outcomeHint')}</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-3">
-      {plan.isLoading ? <p className="text-sm text-muted">Loading blocks…</p> : plan.error ? <p role="alert" className="text-sm text-danger">Could not load blocks: {plan.error.message}</p> : blocks.length === 0 ? <p className="text-sm text-muted">No planned blocks to reflect on.</p> : blocks.map((block) => <div key={block.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--db-radius)] border border-line p-3">
+      {plan.isLoading ? <p className="text-sm text-muted">{t('review.loadingBlocks')}</p> : plan.error ? <p role="alert" className="text-sm text-danger">{t('review.couldNotLoadBlocks')} {plan.error.message}</p> : blocks.length === 0 ? <p className="text-sm text-muted">{t('review.emptyOutcomes')}</p> : blocks.map((block) => <div key={block.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--db-radius)] border border-line p-3">
         <div><p className="font-medium text-ink">{block.label}</p>
-          <p className="text-sm text-muted">Planned {block.start} · {formatMinutes(block.duration)}</p>
+          <p className="text-sm text-muted">{t('review.plannedLabel')} {block.start} · {formatMinutes(block.duration)}</p>
           <p className="text-sm text-muted">{outcomeFacts(block)}</p>
         </div>
-        <Button size="sm" variant="outline" aria-label={`Record outcome for ${block.label}`} disabled={date > todayString()} onClick={() => setSelected(block)}>Record outcome</Button>
+        <Button size="sm" variant="outline" aria-label={t('review.recordOutcomeFor', { label: block.label })} disabled={date > todayString()} onClick={() => setSelected(block)}>{t('review.recordOutcome')}</Button>
       </div>)}
-      {date > todayString() && <p className="text-sm text-muted">Outcomes are available for today and past days.</p>}
+      {date > todayString() && <p className="text-sm text-muted">{t('review.outcomeDates')}</p>}
       {selected && <OutcomeForm key={selected.id} date={date} block={selected} onClose={() => setSelected(null)} />}
     </CardContent>
   </Card>;

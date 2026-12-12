@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import { useEffect, useRef } from 'react';
 
 import { type Block, type ClientConfig, type DayPlan } from '@/lib/api';
@@ -24,9 +25,7 @@ function blockStartMs(planDate: string, block: Block) {
 }
 
 function reminderMessage(block: Block, kind: BlockReminderKind, minutesBefore: number) {
-  const verb = kind === 'start' ? 'starts' : 'ends';
-  const phrase = minutesBefore === 0 ? 'now' : `in ${minutesBefore} minute${minutesBefore === 1 ? '' : 's'}`;
-  return `${block.label} ${verb} ${phrase}.`;
+  return translate(`reminders.${kind}`, { label: block.label, count: minutesBefore });
 }
 
 function shouldSkipBlock(block: Block) {

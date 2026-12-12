@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { displayValue, translate, changeLanguage } from '@/i18n';
 import { DataSettings } from '@/components/DataSettings';
 import { setFormDirty } from '@/lib/dataset';
 import { ContextSettings } from '@/components/ContextSettings';
@@ -29,46 +31,48 @@ import { copyModeLabels } from '@/components/planner/shared';
 const blockTypes: BlockType[] = ['focus', 'shallow', 'urgent', 'break'];
 const copyModes: RevisionCopyMode[] = ['all', 'from_now', 'empty'];
 const revisionStrategies: ClientConfig['revision_strategy'][] = ['manual', 'timed', 'every_change', 'never'];
-const strategyLabels: Record<ClientConfig['revision_strategy'], string> = {
-  manual: 'Manual',
-  timed: 'Timed',
-  every_change: 'Every change',
-  never: 'Never',
-};
 
 function cliStatusMessage(status: DesktopDistributionStatus | undefined): string {
   if (!status?.supported) {
-    return 'Desktop install controls are only available from the packaged macOS app.';
+    return translate('settings.desktopOnly');
   }
   if (!status.cli.bundled_cli_present) {
-    return 'This app build does not currently expose a bundled deepb binary.';
+    return translate('settings.cliMissing');
   }
   if (status.cli.managed_by_deepblock) {
-    return `Bundled deepb is linked at ${status.cli.install_path}.`;
+    return translate('settings.bundledDeepbIsLinkedAt', { path: status.cli.install_path });
   }
   if (status.cli.blocked_by_existing_entry) {
-    return `DeepBlock left the existing entry at ${status.cli.install_path} untouched.`;
+    return translate('settings.cliPreserved', { path: status.cli.install_path });
   }
-  return `Bundled deepb is available and can be installed at ${status.cli.install_path}.`;
+  return translate('settings.cliAvailable', { path: status.cli.install_path });
 }
 
 function activityWatchStatusMessage(status: DesktopDistributionStatus | undefined): string {
   if (!status?.supported) {
-    return 'Bundled ActivityWatch controls are only available from the packaged macOS app.';
+    return translate('settings.activityWatchDesktopOnly');
   }
   if (status.activitywatch.server_reachable) {
-    return `An existing ActivityWatch server is already reachable at ${status.activitywatch.configured_url}.`;
+    return translate('settings.serverReachable', { url: status.activitywatch.configured_url });
   }
   if (status.activitywatch.system_install_detected) {
-    return `DeepBlock will prefer the installed ActivityWatch app at ${status.activitywatch.system_install_path}.`;
+    return translate('settings.preferInstalled', { path: status.activitywatch.system_install_path });
   }
   if (status.activitywatch.bundled_binaries_present) {
-    return 'No existing ActivityWatch install was detected, so the bundled fallback is available.';
+    return translate('settings.fallbackAvailable');
   }
-  return 'No local ActivityWatch runtime is currently available.';
+  return translate('settings.noRuntime');
 }
 
 export function SettingsPage() {
+  const { t, i18n } = useTranslation();
+  const copyLabels = copyModeLabels();
+  const strategyLabels: Record<ClientConfig['revision_strategy'], string> = {
+    manual: t('settings.manual'),
+    timed: t('settings.timed'),
+    every_change: t('settings.everyChange'),
+    never: t('settings.never'),
+  };
   const queryClient = useQueryClient();
   const configQuery = useConfig();
   const metadataQuery = useQuery({ queryKey: ['desktop-metadata'], queryFn: getDesktopMetadata });
@@ -80,7 +84,7 @@ export function SettingsPage() {
       setDraft(response);
       queryClient.setQueryData(['config'], response);
       await queryClient.invalidateQueries({ queryKey: ['config'] });
-      toast.success('Settings saved');
+      toast.success(t('settings.settingsSaved'));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -90,11 +94,11 @@ export function SettingsPage() {
       queryClient.setQueryData(['desktop-distribution'], status);
       await queryClient.invalidateQueries({ queryKey: ['desktop-distribution'] });
       if (status.cli.managed_by_deepblock) {
-        toast.success('Bundled deepb is now installed for this user');
+        toast.success(t('settings.cliInstalled'));
       } else if (status.cli.blocked_by_existing_entry) {
-        toast.success('Existing deepb entry was preserved');
+        toast.success(t('settings.existingCliPreserved'));
       } else {
-        toast.success('Desktop CLI status refreshed');
+        toast.success(t('settings.cliRefreshed'));
       }
     },
     onError: (error: Error) => toast.error(error.message),
@@ -105,9 +109,9 @@ export function SettingsPage() {
       queryClient.setQueryData(['desktop-distribution'], status);
       await queryClient.invalidateQueries({ queryKey: ['desktop-distribution'] });
       if (status.activitywatch.server_reachable) {
-        toast.success('ActivityWatch is available');
+        toast.success(t('settings.activityWatchAvailable'));
       } else {
-        toast.warning('ActivityWatch is not reachable yet. If it is starting, check again in a moment.');
+        toast.warning(t('settings.activityWatchUnreachable'));
       }
     },
     onError: (error: Error) => toast.error(error.message),
@@ -125,23 +129,30 @@ export function SettingsPage() {
 
   return (
     <div className="grid max-w-4xl gap-6">
+      <label className="grid gap-2 text-sm text-muted">
+        {t('settings.language')}
+        <Select value={i18n.language} onChange={(event) => void changeLanguage(event.target.value)}>
+          <option value="en" lang="en">English</option>
+          <option value="es" lang="es">Español</option>
+        </Select>
+      </label>
       <DataSettings />
       <ContextSettings />
       <AdvancedModulesStatus />
       <Card>
-        <CardHeader><CardTitle>About DeepBlock</CardTitle><CardDescription>Local planning with preserved revision history.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>{t('settings.aboutDeepBlock')}</CardTitle><CardDescription>{t('settings.aboutDescription')}</CardDescription></CardHeader>
         <CardContent className="text-sm text-muted">
-          {metadataQuery.data ? `Version ${metadataQuery.data.version}` : 'Loading…'}
+          {metadataQuery.data ? t('settings.version', { version: metadataQuery.data.version }) : t('settings.loading')}
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Planning defaults</CardTitle>
-          <CardDescription>Defaults for new blocks and new revisions.</CardDescription>
+          <CardTitle>{t('settings.planningDefaults')}</CardTitle>
+          <CardDescription>{t('settings.defaultsHint')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-2 text-sm text-muted">
-            <span>Default revision copy mode</span>
+            <span>{t('settings.defaultCopyMode')}</span>
             <Select
 
               value={values?.default_revision_copy_mode}
@@ -149,13 +160,13 @@ export function SettingsPage() {
             >
               {copyModes.map((mode) => (
                 <option key={mode} value={mode} className="bg-canvas">
-                  {copyModeLabels[mode]}
+                  {copyLabels[mode]}
                 </option>
               ))}
             </Select>
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Automatic revision strategy</span>
+            <span>{t('settings.revisionStrategy')}</span>
             <Select
 
               value={values?.revision_strategy}
@@ -169,7 +180,7 @@ export function SettingsPage() {
             </Select>
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Grace period (minutes)</span>
+            <span>{t('settings.gracePeriodMinutes')}</span>
             <Input
               type="number"
               min={0}
@@ -178,7 +189,7 @@ export function SettingsPage() {
             />
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Default block type</span>
+            <span>{t('settings.defaultBlockType')}</span>
             <Select
 
               value={values?.default_type}
@@ -186,34 +197,34 @@ export function SettingsPage() {
             >
               {blockTypes.map((type) => (
                 <option key={type} value={type} className="bg-canvas">
-                  {type}
+                  {displayValue(type)}
                 </option>
               ))}
             </Select>
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Default duration (minutes)</span>
+            <span>{t('settings.defaultDurationMinutes')}</span>
             <Input type="number" value={values?.default_duration ?? 60} onChange={(event) => updateDraft('default_duration', Number(event.target.value))} />
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Rounding interval (minutes)</span>
+            <span>{t('settings.roundingInterval')}</span>
             <Input type="number" value={values?.rounding_interval ?? 15} onChange={(event) => updateDraft('rounding_interval', Number(event.target.value))} />
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Start hour (0–23)</span>
+            <span>{t('settings.startHour023')}</span>
             <Input type="number" value={values?.start_hour ?? 0} onChange={(event) => updateDraft('start_hour', Number(event.target.value))} />
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>End hour (1–24)</span>
+            <span>{t('settings.endHour124')}</span>
             <Input type="number" value={values?.end_hour ?? 24} onChange={(event) => updateDraft('end_hour', Number(event.target.value))} />
           </label>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Time-based block reminders</CardTitle>
+          <CardTitle>{t('settings.reminders')}</CardTitle>
           <CardDescription>
-            Show a reminder when a block starts or ends.
+            {t('settings.reminderHint')}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -222,10 +233,10 @@ export function SettingsPage() {
               checked={values?.notifications_enabled ?? true}
               onCheckedChange={(checked) => updateDraft('notifications_enabled', checked)}
             />
-            Enable local block reminders
+            {t('settings.enableReminders')}
           </label>
           <label className="grid gap-2 text-sm text-muted">
-            <span>Notify minutes before</span>
+            <span>{t('settings.notifyMinutesBefore')}</span>
             <Input
               type="number"
               min={0}
@@ -238,30 +249,29 @@ export function SettingsPage() {
               checked={values?.notify_on_block_start ?? true}
               onCheckedChange={(checked) => updateDraft('notify_on_block_start', checked)}
             />
-            Remind when a block is about to begin
+            {t('settings.remindStart')}
           </label>
           <label className="flex items-center gap-3 rounded-[var(--db-radius)] border border-line bg-raised px-4 py-3 text-sm text-ink">
             <Switch
               checked={values?.notify_on_block_end ?? true}
               onCheckedChange={(checked) => updateDraft('notify_on_block_end', checked)}
             />
-            Remind when a block is about to finish
+            {t('settings.remindEnd')}
           </label>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Bundled desktop tools</CardTitle>
+          <CardTitle>{t('settings.bundledDesktopTools')}</CardTitle>
           <CardDescription>
-            These controls are available in the macOS desktop app. DeepBlock uses an ActivityWatch install that is
-            already on your machine, and the bundled copy only when there is none.
+            {t('settings.bundledToolsHint')}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="grid gap-2 rounded-[var(--db-radius)] border border-line bg-raised p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-medium text-ink">Bundled deepb CLI</div>
+                <div className="text-sm font-medium text-ink">{t('settings.bundledDeepbCLI')}</div>
                 <div className="text-sm text-muted">{cliStatusMessage(distribution)}</div>
               </div>
               <Button
@@ -269,12 +279,12 @@ export function SettingsPage() {
                 onClick={() => installCliMutation.mutate()}
                 disabled={!distribution?.supported || !distribution.cli.bundled_cli_present || installCliMutation.isPending}
               >
-                Install bundled deepb
+                {t('settings.installBundledDeepb')}
               </Button>
             </div>
             {distribution?.supported && (
               <div className="grid gap-1 text-xs text-muted">
-                {distribution.cli.bundled_path && <div>Bundled binary: {distribution.cli.bundled_path}</div>}
+                {distribution.cli.bundled_path && <div>{t('settings.bundledBinary')} {distribution.cli.bundled_path}</div>}
                 {distribution.cli.shell_path_hint && <div>{distribution.cli.shell_path_hint}</div>}
               </div>
             )}
@@ -282,7 +292,7 @@ export function SettingsPage() {
           <div className="grid gap-2 rounded-[var(--db-radius)] border border-line bg-raised p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-medium text-ink">ActivityWatch runtime</div>
+                <div className="text-sm font-medium text-ink">{t('settings.activitywatchRuntime')}</div>
                 <div className="text-sm text-muted">{activityWatchStatusMessage(distribution)}</div>
               </div>
               <Button
@@ -296,18 +306,18 @@ export function SettingsPage() {
                   launchBundledActivityWatchMutation.isPending
                 }
               >
-                Launch bundled fallback
+                {t('settings.launchBundledFallback')}
               </Button>
             </div>
             {distribution?.supported && (
               <div className="grid gap-1 text-xs text-muted">
-                <div>Configured URL: {distribution.activitywatch.configured_url}</div>
-                <div>Preferred source: {distribution.activitywatch.preferred_source.replace(/_/g, ' ')}</div>
+                <div>{t('settings.configuredURL')} {distribution.activitywatch.configured_url}</div>
+                <div>{t('settings.preferredSource')} {displayValue(distribution.activitywatch.preferred_source)}</div>
                 {distribution.activitywatch.system_install_path && (
-                  <div>Installed ActivityWatch.app: {distribution.activitywatch.system_install_path}</div>
+                  <div>{t('settings.installedActivityWatch')} {distribution.activitywatch.system_install_path}</div>
                 )}
                 {!distribution.activitywatch.local_url && (
-                  <div>Bundled runtime management is limited to local ActivityWatch URLs.</div>
+                  <div>{t('settings.localOnly')}</div>
                 )}
               </div>
             )}
@@ -317,7 +327,7 @@ export function SettingsPage() {
       <div className="flex justify-end">
         <Button onClick={() => values && saveMutation.mutate(values)} disabled={saveMutation.isPending || !values} data-testid="save-settings">
           <Save className="h-4 w-4" />
-          Save settings
+          {t('settings.saveSettings')}
         </Button>
       </div>
     </div>

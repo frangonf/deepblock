@@ -35,7 +35,7 @@ test("selected day survives navigation and historical reviews do not claim succe
   await expect(page.getByText("No recorded evidence yet")).toBeVisible();
   await expect(page.getByText("Not assessed", { exact: true })).toHaveCount(3);
   await expect(page.getByTestId("review-coverage")).toContainText(
-    "0 of 1 blocks",
+    "0 of 1 block",
   );
   await page
     .getByRole("navigation")
