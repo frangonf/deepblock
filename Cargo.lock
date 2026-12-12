@@ -989,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "deepblock-cli"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1005,7 +1005,7 @@ dependencies = [
 
 [[package]]
 name = "deepblock-desktop"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "chrono",
  "deepblock-server",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "deepblock-server"
-version = "0.2.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "axum",
  "chrono",

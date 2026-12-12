@@ -1,5 +1,7 @@
 # DeepBlock testing guide
 
+See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
+
 ## Quality gates
 
 From the repository root:
