@@ -6,6 +6,7 @@ import { saveEnvelope, seal, unseal } from '@/lib/exchange';
 import { invokeTauriCommand, isTauriRuntime } from '@/lib/runtime';
 import { language } from '@/i18n';
 import { Button } from '@/components/ui/button';
+import { Inbox } from './Inbox';
 import { Input } from '@/components/ui/input';
 
 export function Exchange({preview}:{preview:(data:ImportPreview)=>void}) {
@@ -49,6 +50,11 @@ export function Exchange({preview}:{preview:(data:ImportPreview)=>void}) {
             else preview(await previewSnapshot(decoded.data));
           });
         }}/></label>
+        <Inbox ready={secret.trim().length>=16} receive={async text=>{
+          const decoded=await unseal(text,secret);
+          if(decoded.kind!=='capture') throw new TypeError();
+          enter('');repeat('');review(decoded);
+        }}/>
         <label>{t('exchange.confirm')}<Input type="password" autoComplete="new-password" value={confirm} onChange={e=>repeat(e.target.value)}/></label>
         <Button variant="outline" disabled={secret.trim().length<16 || secret!==confirm} onClick={()=>void run(async()=>{
           const content=await seal('snapshot',await snapshotBytes(),secret);
