@@ -51,8 +51,8 @@ export function BacklogPage() {
 
   const createMutation = useMutation({
     mutationFn: createBacklogTask,
-    onSuccess: async () => {
-      setNewTask("");
+    onSuccess: async (_, submitted) => {
+      setNewTask((current) => current.trim() === submitted ? "" : current);
       toast.success(t('backlog.backlogTaskAdded'));
       await refresh();
     },
@@ -93,10 +93,10 @@ export function BacklogPage() {
         <CardContent>
           <form
             className="flex flex-col gap-3 sm:flex-row"
-            onSubmit={async (event) => {
+            onSubmit={(event) => {
               event.preventDefault();
-              if (!newTask.trim()) return;
-              await createMutation.mutateAsync(newTask.trim());
+              if (!newTask.trim() || createMutation.isPending) return;
+              createMutation.mutate(newTask.trim());
             }}
           >
             <Input

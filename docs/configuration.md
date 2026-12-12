@@ -217,6 +217,10 @@ Not implemented or persisted by the current Rust settings model. Idle-prompt and
 
 ## Settings API
 
+The settings editor sends only changed fields. A concurrent change to another
+field survives a save. The default block duration must be 15–480 minutes and
+within the configured block limits. Rounding must be at least one minute.
+
 Read the storage generation before updating settings. The example uses `jq`
 to extract the generation from storage status.
 

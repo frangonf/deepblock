@@ -403,6 +403,24 @@ async fn patch_config_updates_block_notification_settings() {
 }
 
 #[tokio::test]
+async fn patch_config_rejects_invalid_block_defaults_atomically() {
+    let dir = tempdir().unwrap();
+    let app = app(AppState::for_test(dir.path()));
+    let (_, original) = request(&app, "GET", "/config", None).await;
+    for invalid in [
+        serde_json::json!({"default_duration":720,"start_hour":4}),
+        serde_json::json!({"default_duration":10}),
+        serde_json::json!({"min_duration":90}),
+        serde_json::json!({"max_duration":30}),
+        serde_json::json!({"rounding_interval":0}),
+    ] {
+        let (status, _) = request(&app, "PATCH", "/config", Some(invalid)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(request(&app, "GET", "/config", None).await.1, original);
+    }
+}
+
+#[tokio::test]
 async fn patch_config_rejects_out_of_bounds_display_hours() {
     let temp_dir = tempdir().expect("tempdir should be created");
     let app = app(AppState::for_test(temp_dir.path()));

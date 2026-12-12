@@ -118,6 +118,8 @@ pub struct BlockConfig {
     pub max_duration: u16,
 }
 
+pub(crate) const MAX_BLOCK_DURATION_MINUTES: u16 = 480;
+
 impl Default for BlockConfig {
     fn default() -> Self {
         Self {
@@ -125,7 +127,7 @@ impl Default for BlockConfig {
             default_block_type: BlockType::Shallow,
             rounding_interval: 15,
             min_duration: 15,
-            max_duration: 480,
+            max_duration: MAX_BLOCK_DURATION_MINUTES,
         }
     }
 }
@@ -310,6 +312,21 @@ impl Settings {
         if start_hour >= end_hour {
             return Err(crate::error::AppError::BadRequest(
                 crate::messages::hour_order(),
+            ));
+        }
+
+        let blocks = &self.client.blocks;
+        let min = update.min_duration.unwrap_or(blocks.min_duration);
+        let max = update.max_duration.unwrap_or(blocks.max_duration);
+        let default = update.default_duration.unwrap_or(blocks.default_duration);
+        if min == 0 || max > MAX_BLOCK_DURATION_MINUTES || !(min.max(15)..=max).contains(&default) {
+            return Err(crate::error::AppError::BadRequest(
+                crate::messages::invalid_block_limits(),
+            ));
+        }
+        if update.rounding_interval.unwrap_or(blocks.rounding_interval) == 0 {
+            return Err(crate::error::AppError::BadRequest(
+                crate::messages::invalid_rounding(),
             ));
         }
 
