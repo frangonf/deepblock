@@ -178,3 +178,12 @@ signal. A save succeeds only on local acknowledgement. Writes never retry
 automatically on reconnect. Keep external requests opt-in with their own network
 policy. The offline Playwright regression exercises real loopback writes while
 dispatching browser connectivity events independently of the local network.
+
+## Local change notifications
+
+After commit, date-scoped WebSocket refreshes invalidate the affected plan,
+notes, comparisons, intent history and overlapping reviews. A per-process
+sequence covers all notifications. Reconnects or gaps require checking the
+dataset identity and reloading cached views. The backend closes lagged sockets.
+A notification carries no plan content, can never authorize a write and is
+independent of portable data. An older backend may still send broad refreshes.

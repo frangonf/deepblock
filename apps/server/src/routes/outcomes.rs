@@ -86,6 +86,6 @@ pub async fn patch_outcome(
         details,
     });
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("block_outcome_updated");
+    state.events.send_day("block_outcome_updated", &plan.date);
     Ok(Json(plan))
 }

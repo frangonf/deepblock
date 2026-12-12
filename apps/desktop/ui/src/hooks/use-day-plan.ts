@@ -6,6 +6,6 @@ import { getPlan } from '@/lib/api';
 export function useDayPlan(date?: string) {
   return useQuery({
     queryKey: ['plan', date ?? todayString()],
-    queryFn: () => getPlan(date),
+    queryFn: ({ signal }) => getPlan(date, signal),
   });
 }

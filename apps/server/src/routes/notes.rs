@@ -71,7 +71,7 @@ pub async fn save_note(
     }
     let note_path = state.save_note_async(&date, &request.content).await?;
     sync_plan_note_path(&state, &date, &note_path).await?;
-    state.events.send_refresh("note_saved");
+    state.events.send_day("note_saved", &date);
 
     Ok(Json(NoteContentResponse {
         version: note_version(&request.content),
@@ -89,7 +89,7 @@ pub async fn ensure_note(State(state): State<AppState>) -> AppResult<Json<Ensure
         .unwrap_or_else(|| default_note_content(&date));
     let note_path = state.save_note_async(&date, &content).await?;
     sync_plan_note_path(&state, &date, &note_path).await?;
-    state.events.send_refresh("note_ready");
+    state.events.send_day("note_ready", &date);
 
     Ok(Json(EnsureNoteResponse {
         path: note_path.to_string_lossy().to_string(),
