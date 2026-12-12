@@ -713,6 +713,7 @@ textarea:disabled {
 
 .app-shell:has(.planner-workspace) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
   min-height: 0;
@@ -801,16 +802,32 @@ textarea:disabled {
 .planner-tools > details:not([open]) { border-color: transparent; color: var(--db-muted); }
 .planner-tools > details:not([open]):hover { background: var(--db-raised); color: var(--db-ink); }
 .planner-tools > details[open] { width: 100%; }
-.app-shell:has(.planner-workspace[data-quiet="true"]) { grid-template-rows: minmax(0, 1fr); }
-.app-shell:has(.planner-workspace[data-quiet="true"]) :is(.app-sidebar, .app-header) { display: none; }
+.app-shell:has(.planner-workspace[data-quiet="true"]) .app-sidebar { display: none; }
+/* A running or paused recorder must remain visible in distraction-free mode. */
+.app-shell:has(.planner-workspace[data-quiet="true"]):not(:has(.app-header a[href="/recording"])) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.app-shell:has(.planner-workspace[data-quiet="true"]) .app-header:not(:has(a[href="/recording"])) { display: none; }
 .app-workspace:has(.planner-workspace[data-quiet="true"]) {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   padding-inline: clamp(8px, 2vw, 36px);
 }
 .planner-workspace[data-quiet="true"] .planner-tools { display: none; }
 .planner-workspace[data-quiet="true"] .planner-calendar__column { height: max(240px, 100dvh - 270px); }
-.planner-calendar .sx__current-time-indicator { pointer-events: none; z-index: 0; }
-.planner-calendar .sx__time-grid-event { z-index: 1; }
+/* Schedule-X puts events at inline layer zero. Paint the clock underneath
+   them inside this day only, leaving the marker visible on the axis. */
+.planner-calendar .sx__time-grid-day { isolation: isolate; }
+.planner-calendar .sx__current-time-indicator { pointer-events: none; z-index: -1; }
+.planner-event__heading .planner-event__title { flex: 1; }
+.planner-event__heading svg { align-self: center; }
+.planner-workspace .planner-plan [role=tabpanel] { min-width: 0; }
+.app-shell:has(.planner-workspace) .app-header { min-width: 0; flex-wrap: nowrap; }
+@media (max-width: 580px) {
+  .planner-tools-primary { width: 100%; }
+  .app-shell:has(.planner-workspace) .app-header { gap: 6px; }
+  .planner-toolbar .day-navigation { flex-wrap: nowrap; }
+  .planner-toolbar .day-navigation__date { width: 124px; }
+}
 .planner-calendar .planner-calendar__event-card[data-block-type="break"],
 .planner-calendar .planner-calendar__event-card[data-block-type="urgent"] {
   background: color-mix(in srgb, var(--block-tone) 10%, var(--db-surface));

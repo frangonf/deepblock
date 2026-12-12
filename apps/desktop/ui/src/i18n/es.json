@@ -602,7 +602,8 @@
     "goal_id": "objetivo",
     "completed": "completado",
     "true": "sí",
-    "false": "no"
+    "false": "no",
+    "fixed_time": "horario fijo"
   },
   "counts": {
     "day_one": "{{count}} día",
@@ -919,7 +920,11 @@
     "title": "Revisar cambios",
     "draft": "Borrador sin guardar",
     "hint": "Elige una versión para ver qué cambió desde un plan anterior.",
-    "from": "Basado en la revisión {{id}}"
+    "from": "Basado en la revisión {{id}}",
+    "later": "{{time}} más tarde",
+    "earlier": "{{time}} antes",
+    "longer": "{{time}} más",
+    "shorter": "{{time}} menos"
   },
   "guard": {
     "fixed": "Horario fijo",

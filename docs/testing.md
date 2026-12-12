@@ -2,6 +2,26 @@
 
 See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
 
+## Planner usability checks
+
+Use a disposable dataset and synthetic names. The [planner guide](features/planner-grid-ux.md) describes the interactions. Run the following scenarios from the UI directory with the local server ports available.
+
+```bash
+pnpm exec playwright test overview.spec.ts quick-block.spec.ts revision-inspector.spec.ts fixed-time.spec.ts adjust-time.spec.ts planning-day.spec.ts
+```
+
+The Spanish planning-day scenario starts in a 390 × 844 viewport, follows a change of plans and ends in a 1280 × 720 revision review. The smaller English scenarios isolate keyboard, touch and scheduling behavior. Browser assertions establish the resulting plan and revision history. They cannot establish whether a person can discover the controls unaided.
+
+### Observed session on a physical device
+
+Use mock commitments. Ask for consent before taking notes. Leave activity recording off. Give the participant the goal before naming any controls.
+
+1. Plan writing for 09:00–10:00 and a call for 10:00–11:00 that must stay in place. Leave lunch open. Ask which version is saved.
+2. Introduce a 50-minute delay. Have the participant find a new time for the full writing hour, check what moved, reverse the edit and recover it. Have them reload before saving the revision.
+3. Ask the participant to show the original plan, the final plan and why they changed. Ask whether any other day changed.
+
+Repeat with keyboard alone, physical touch, and a screen reader in both languages. In a separate opt-in recording session, verify that minimizing planner controls leaves recording status and pause access visible. Record device and input method, time to first saved plan, assistance requested, unintended changes, and whether the person could explain the difference between the draft and the saved plan. A five-minute planning pass is a design goal. Avoid recording personal schedule content or grading participants.
+
 ## Quality gates
 
 From the repository root:

@@ -4,19 +4,23 @@ import { shiftProposal } from '@/lib/revision-proposal';
 import type { Block } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { blockTime } from './DayOverview';
 import { todayString, parseTime } from '@/lib/utils';
 import { isFixed, applyDraftUpdate } from './calendarDraft';
 
 export function ShiftProposal({
   date,
+  format,
   blocks,
   apply,
 }: {
   date: string;
+  format: '12h' | '24h';
   blocks: Block[];
   apply: (edits: { blockId: string; payload: { start: string } }[]) => void;
 }) {
   const { t } = useTranslation();
+  const clock = (start: string) => blockTime(parseTime(start), format);
   const [open, toggle] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [delay, setDelay] = useState(30);
@@ -24,6 +28,7 @@ export function ShiftProposal({
   const active = selected.filter((id) => eligible.some((b) => b.id === id));
   const changes = shiftProposal(blocks, active, delay);
   // Move later blocks first. Reject any preview that would displace a protected block.
+  const proposed = new Map(changes?.map((item) => [item.id, clock(item.start)]));
   const edits = changes?.map((b) => ({ blockId: b.id, payload: { start: b.start } })).reverse();
   function safe() {
     try {
@@ -81,10 +86,8 @@ export function ShiftProposal({
                     setSelected(e.target.checked ? [...selected, b.id] : selected.filter((id) => id !== b.id))
                   }
                 />{' '}
-                {b.label} · {b.start} {isFixed(b) && t('guard.fixed')}{' '}
-                {valid && changes?.find((c) => c.id === b.id) && (
-                  <>→ {changes.find((c) => c.id === b.id)?.start}</>
-                )}
+                {b.label} · {clock(b.start)} {isFixed(b) && t('guard.fixed')}{' '}
+                {valid && proposed.has(b.id) && <>→ {proposed.get(b.id)}</>}
               </label>
             ))}
           {active.length > 0 && !valid && <p role="status">{t('shift.blocked')}</p>}

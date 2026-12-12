@@ -422,7 +422,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
               disabled={isCommittingDraft}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="planner-tools-primary flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               aria-keyshortcuts="C"
@@ -504,6 +504,17 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                 </Button>
               </div>
             </details>
+            {plannerView === "calendar" && (
+            <div role="group" aria-label={t('planner.calendarZoom')} className="planner-zoom sm:ml-3 ml-auto flex items-center gap-1">
+                <Button variant="outline" size="sm" aria-label={t('planner.zoomOut')} title={t('planner.zoomOut')} disabled={calendarScale <= 0.5} onClick={() => setCalendarScale(calendarScale - 0.25)}>
+                  <Minus aria-hidden="true" className="size-4" />
+                </Button>
+              <span className="min-w-9 text-center text-xs tabular-nums text-muted max-[440px]:sr-only">{calendarScale * 100}%</span>
+                <Button variant="outline" size="sm" aria-label={t('planner.zoomIn')} title={t('planner.zoomIn')} disabled={calendarScale >= 2} onClick={() => setCalendarScale(calendarScale + 0.25)}>
+                  <Plus aria-hidden="true" className="size-4" />
+                </Button>
+              </div>
+            )}
           </div>
         </div>
         {taskId && !source.isLoading && !task && <p role="alert">{t('backlog.taskUnavailable')}</p>}
@@ -604,17 +615,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   </Button>}
                   {showHistory && plannerView !== "overview" && (isDraftDirty || plan.revisions.length > 1) &&
                     <Button variant="outline" size="sm" onClick={()=>setInspect(true)}>{t('inspect.title')}</Button>}
-                  {plannerView === "calendar" && (
-                  <div role="group" aria-label={t('planner.calendarZoom')} className="planner-zoom ml-auto flex items-center gap-1">
-                      <Button variant="outline" size="sm" aria-label={t('planner.zoomOut')} title={t('planner.zoomOut')} disabled={calendarScale <= 0.5} onClick={() => setCalendarScale(calendarScale - 0.25)}>
-                        <Minus aria-hidden="true" className="size-4" />
-                      </Button>
-                    <span className="min-w-9 text-center text-xs tabular-nums text-muted max-[440px]:sr-only">{calendarScale * 100}%</span>
-                      <Button variant="outline" size="sm" aria-label={t('planner.zoomIn')} title={t('planner.zoomIn')} disabled={calendarScale >= 2} onClick={() => setCalendarScale(calendarScale + 0.25)}>
-                        <Plus aria-hidden="true" className="size-4" />
-                      </Button>
-                    </div>
-                  )}
+
                 </div>
 
                 {plannerView !== "overview" && showHistory && historyRevisions.length === 0 && (
@@ -691,7 +692,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
 
         {activeRevision && canEdit && !currentDraftBlocks.length && !isCommittingDraft && <FirstPlan onStart={addBlock} />}
         <div className="planner-tools">
-        {canEdit && !draft.conflict && !isCommittingDraft && currentDraftBlocks.length > 0 && <ShiftProposal key={`shift-${selectedDate}`} date={selectedDate} blocks={currentDraftBlocks} apply={draft.updateMany} />}
+        {canEdit && !draft.conflict && !isCommittingDraft && currentDraftBlocks.length > 0 && <ShiftProposal key={`shift-${selectedDate}`} date={selectedDate} format={configQuery.data?.time_format ?? '24h'} blocks={currentDraftBlocks} apply={draft.updateMany} />}
         {currentDraftBlocks.length>0 && <Briefs key={selectedDate} blocks={currentDraftBlocks}/>}
         <PlannerContext blocks={currentDraftBlocks} onUpdate={stageDraftUpdate} disabled={!canEdit || isCommittingDraft} />
         </div>

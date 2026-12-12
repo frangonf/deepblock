@@ -602,7 +602,8 @@
     "goal_id": "goal",
     "completed": "completed",
     "true": "yes",
-    "false": "no"
+    "false": "no",
+    "fixed_time": "fixed time"
   },
   "counts": {
     "day_one": "{{count}} day",
@@ -919,7 +920,11 @@
     "title": "Review changes",
     "draft": "Unsaved draft",
     "hint": "Choose a version to see what changed since an earlier plan.",
-    "from": "Based on revision {{id}}"
+    "from": "Based on revision {{id}}",
+    "later": "{{time}} later",
+    "earlier": "{{time}} earlier",
+    "longer": "{{time}} longer",
+    "shorter": "{{time}} shorter"
   },
   "guard": {
     "fixed": "Fixed time",

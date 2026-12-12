@@ -4,7 +4,7 @@ The browser and Tauri desktop share the same React/Schedule-X planner. This docu
 
 ## Planner workspace and saving
 
-Calendar and list views edit the same per-day draft. Adding, editing, deleting,
+Calendar, List and Fit day share a draft for the selected date. Adding, editing, deleting,
 reordering, dragging, and resizing blocks never save the plan implicitly.
 **Apply to draft** closes the block editor; **Save revised plan** commits the
 first plan into an untouched bootstrap A, then appends one revision per later
@@ -34,7 +34,7 @@ scrolls within the workspace and opens around the current time for today. Notes,
 saved revision actions, and activity refresh live under **Plan actions**.
 The calendar keeps the visible time when saving, zooming, or returning to a day
 within the Planner. The draft status and Save action have a dedicated row below
-the workspace. The zoom buttons beside the view tabs change the calendar scale
+the workspace. The zoom buttons beside Plan actions change the calendar scale
 for the current Planner session.
 **Show history** sits beside the Calendar and List tabs and stays open when
 switching views. Calendar shows read-only revisions from oldest to newest,
@@ -59,7 +59,7 @@ pointer. On touch screens, swipe over the grid or a block to scroll. Hold briefl
 before dragging to create or move a block, or hold its lower edge before
 dragging to resize. Releasing a move or resize stages the change
 without opening the editor. A newly selected interval becomes a draft block
-when the editor is applied. Moves and resizes ripple overlapping live blocks.
+when the editor is applied. Moves and resizes shift overlapping flexible blocks. An edit that would displace a fixed commitment is rejected.
 Preview and server both order
 equal starts by label (Unicode code-point order); identical labels keep their
 input order. Cancelled blocks neither consume ripple time nor displace other
@@ -178,7 +178,7 @@ not proof of calendar drag behavior or native desktop rendering.
 
 ## Seeing the day
 
-Use Fit day for a chronological overview of live commitments and gaps. Each bar shares a scale from the earliest start to the latest end. Select a row to edit it in the same draft. The expand button beside the date hides navigation and supporting tools until toggled again. Calendar keeps the detailed timeline and List keeps reordering controls.
+Use Fit day for a chronological overview of live commitments and gaps. Each bar shares a scale from the earliest start to the latest end. Select a row to edit it in the same draft. The expand button beside the date hides navigation and supporting tools until toggled again. A running or paused recorder keeps its header indicator. Calendar keeps the detailed timeline and List keeps reordering controls.
 
 ## Quick entry
 
@@ -186,7 +186,7 @@ Add block suggests the next gap that fits the default duration, from the current
 
 ## Inspect a revision
 
-Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Compare still defaults to the first nonempty version and latest saved plan. Both inspections are read-only.
+Select the unsaved change count to see the before and after times, including displaced blocks outside the visible hours. Show history in Calendar places the saved plan beside the draft. Review changes opens a timeline of versions. Pick a destination and an earlier baseline to see changes by block identity, with the reason for the destination when available. It starts with the latest pair. Compare still defaults to the first nonempty version and latest saved plan. Both inspections are read-only. Timing changes include the amount moved, shortened or extended.
 
 ## Fixed time and interruptions
 

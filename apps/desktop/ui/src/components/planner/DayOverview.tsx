@@ -2,10 +2,14 @@ import { useTranslation } from 'react-i18next';
 import { displayValue } from '@/i18n';
 import type { Block } from '@/lib/api';
 import { formatClock, formatMinutes, formatTime, parseTime } from '@/lib/utils';
-import { normalizeDraftBlocks } from './calendarDraft';
+import { isFixed, normalizeDraftBlocks } from './calendarDraft';
 
 export function blockTime(minutes: number, format: '12h' | '24h') {
-  return format === '24h' ? formatTime(minutes) : formatClock(new Date(2000, 0, 1, 0, minutes), format);
+  return format === '24h'
+    ? minutes === 1440
+      ? '24:00'
+      : formatTime(minutes)
+    : formatClock(new Date(2000, 0, 1, 0, minutes), format);
 }
 
 type Props = {
@@ -30,7 +34,7 @@ export function DayOverview({ blocks, timeFormat, onEdit }: Props) {
   }
   return (
     <ol className="grid gap-1" aria-label={t('canvas.fit')}>
-      {rows.map(({block,start,stop,gap}) => {
+      {rows.map(({ block, start, stop, gap }) => {
         const contents = (
           <>
             <span className="tabular-nums text-muted">
@@ -38,7 +42,7 @@ export function DayOverview({ blocks, timeFormat, onEdit }: Props) {
             </span>
             <strong className="min-w-0 break-words font-medium">{block.label}</strong>
             <span className="text-xs text-muted">
-              {displayValue(block.type)} · {displayValue(block.status)}
+              {displayValue(block.type)} · {isFixed(block) ? t('guard.fixed') : displayValue(block.status)}
             </span>
             <span aria-hidden="true" className="relative h-2 rounded-full bg-line">
               <span
