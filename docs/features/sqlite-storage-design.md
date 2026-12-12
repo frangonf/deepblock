@@ -1,8 +1,8 @@
 # SQLite storage and portability design v1
 
-Implemented storage: `rusqlite` 0.40.2 with bundled SQLite and the backup feature.
-The [connection API](https://docs.rs/rusqlite/0.40.2/rusqlite/struct.Connection.html)
-and [backup API](https://docs.rs/rusqlite/0.40.2/rusqlite/backup/index.html)
+Implemented storage: `rusqlite` 0.43.0 with bundled SQLite and the backup feature.
+The [connection API](https://docs.rs/rusqlite/0.43.0/rusqlite/struct.Connection.html)
+and [backup API](https://docs.rs/rusqlite/0.43.0/rusqlite/backup/index.html)
 provide the required transactions and consistent database backups. The dependency
 and lockfile are pinned in the repository.
 
@@ -14,13 +14,13 @@ write structured data; clients use HTTP, and local portability commands acquire
 the same lock while the server is stopped. SQLite connections are mutex-protected
 inside storage and all HTTP storage calls run through `spawn_blocking`, outside
 Tokio's async executor. Per-date/backlog locks still enclose complete mutation
-cycles and optimistic draft comparison. Future recording uses a different file
+cycles and optimistic draft comparison. Recording uses a different file
 and writer; no evidence worker receives this connection.
 
 ## Schema and transactions
 
-`apps/server/src/planning-schema.sql` and `apps/server/src/storage/history.sql`
-define the schema. Each day row contains the plan with all saved revisions.
+`apps/server/src/planning-schema.sql`, `storage/history.sql` and `storage/revisions.sql`
+define the schema. Each day row contains the plan header and change log.
 Separate indexed rows hold the undo and redo stacks. Named resources hold backlog,
 global mode and the validated context catalog. Intent rows append immutable intent
 snapshots, indexed by date/time/insertion order. Changing a plan and appending its
@@ -39,16 +39,19 @@ The transactional upgrade preserves existing planning values. Generation changes
 only on whole-dataset replacement; it is not exported as user planning data.
 Archive and portable planning versions remain independent of database versions.
 
-Database schema version 3 separates undo and redo from normal reads. Each
+Database schema version 4 keeps undo and redo from normal reads. Each
 successful edit copies the previous plan into one undo row, clears redo and
 retains the latest 50 undo snapshots for that date. Undo and redo move one
 snapshot at a time. Note and audit updates keep both stacks. Snapshot rows
-contain complete plans, so storage use still grows with the revision count.
+share immutable revision payloads with the current plan via ordered links.
+The key includes the day and SHA-256 of the entire revision. Reusing a letter
+after undo or editing an outcome keeps earlier content intact. A transaction
+collects unreferenced payloads after pruning or branching.
 
-The first open of a version 1 or 2 database upgrades it in one transaction
+The first open of a version 1, 2 or 3 database upgrades it in one transaction
 and checks each reconstructed day against its original before committing.
 Allow space for the rollback journal during upgrade. A failed upgrade leaves
-the old database intact. Older servers reject version 3. Use a pre-upgrade
+the old database intact. Older servers reject version 4. Use a pre-upgrade
 backup or a portable export for rollback. Portable planning JSON still includes
 the complete inline `_history`. Old SQLite backups can be verified and restored
 without modifying the backup file.
