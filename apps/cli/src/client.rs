@@ -1,6 +1,7 @@
 use std::{fs, process::Command};
 
 use anyhow::{Result, anyhow};
+use deepblock_server::messages::{spanish, text};
 use deepblock_server::{
     config::{DeepBlockPaths, ServerRuntime, load_settings},
     models::{
@@ -31,6 +32,7 @@ impl DeepBlockClient {
                 let value: serde_json::Value = self
                     .client
                     .get(format!("{}/storage/status", self.base_url))
+                    .header("Accept-Language", text("en", "es"))
                     .send()
                     .await?
                     .error_for_status()?
@@ -40,22 +42,36 @@ impl DeepBlockClient {
                     .as_str()
                     .map(str::to_owned)
                     .ok_or_else(|| {
-                        anyhow!("Backend does not expose dataset generation; update the backend")
+                        anyhow!(text("Backend does not expose dataset generation; update the backend", "El servidor no indica la generación de los datos. Actualiza el servidor"))
                     })
             })
             .await?;
         let response = request
             .header("x-deepblock-dataset-generation", generation)
+            .header("Accept-Language", text("en", "es"))
             .send()
-            .await?
-            .error_for_status()?;
+            .await?;
+        if spanish() && !response.status().is_success() {
+            let status = response.status().as_u16();
+            let body = response.text().await?;
+            let payload = serde_json::from_str::<serde_json::Value>(&body).ok();
+            let detail = payload
+                .as_ref()
+                .and_then(|v| v["detail"].as_str())
+                .unwrap_or(&body);
+            return Err(anyhow!("Error HTTP {status}: {detail}"));
+        }
+        let response = response.error_for_status()?;
         if response
             .headers()
             .get("x-deepblock-dataset-generation")
             .and_then(|v| v.to_str().ok())
             .is_some_and(|value| value != generation)
         {
-            return Err(anyhow!("Dataset changed; rerun the command"));
+            return Err(anyhow!(text(
+                "Dataset changed; rerun the command",
+                "Los datos han cambiado. Vuelve a ejecutar el comando"
+            )));
         }
         Ok(response.json().await?)
     }
@@ -147,7 +163,12 @@ impl DeepBlockClient {
         let direction = match direction.as_str() {
             "up" => -1,
             "down" => 1,
-            _ => return Err(anyhow!("invalid direction: {direction}")),
+            _ => {
+                return Err(anyhow!(
+                    "{}: {direction}",
+                    text("invalid direction", "dirección no válida")
+                ));
+            }
         };
 
         self.send_json(
@@ -355,9 +376,10 @@ impl DeepBlockClient {
             return Ok(());
         }
         #[allow(unreachable_code)]
-        Err(anyhow!(
-            "opening the UI is not supported on this platform yet"
-        ))
+        Err(anyhow!(text(
+            "opening the UI is not supported on this platform yet",
+            "No se puede abrir la interfaz en esta plataforma"
+        )))
     }
 }
 
@@ -391,7 +413,10 @@ pub fn parse_block_type(value: &str) -> Result<BlockType> {
         "shallow" => Ok(BlockType::Shallow),
         "urgent" => Ok(BlockType::Urgent),
         "break" => Ok(BlockType::Break),
-        _ => Err(anyhow!("invalid block type: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid block type", "tipo de bloque no válido")
+        )),
     }
 }
 
@@ -400,7 +425,10 @@ fn parse_copy_mode(value: &str) -> Result<RevisionCopyMode> {
         "all" => Ok(RevisionCopyMode::All),
         "from_now" => Ok(RevisionCopyMode::FromNow),
         "empty" => Ok(RevisionCopyMode::Empty),
-        _ => Err(anyhow!("invalid copy mode: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid copy mode", "modo de copia no válido")
+        )),
     }
 }
 
@@ -408,7 +436,10 @@ fn parse_mode(value: &str) -> Result<deepblock_server::models::InteractionMode> 
     match value {
         "focus" => Ok(deepblock_server::models::InteractionMode::Focus),
         "reflect" => Ok(deepblock_server::models::InteractionMode::Reflect),
-        _ => Err(anyhow!("invalid mode: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid mode", "modo no válido")
+        )),
     }
 }
 
@@ -418,7 +449,10 @@ pub fn parse_block_status(value: &str) -> Result<BlockStatus> {
         "confirmed" => Ok(BlockStatus::Confirmed),
         "cancelled" => Ok(BlockStatus::Cancelled),
         "done" => Ok(BlockStatus::Done),
-        _ => Err(anyhow!("invalid block status: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid block status", "estado de bloque no válido")
+        )),
     }
 }
 
@@ -427,23 +461,28 @@ fn parse_backlog_status(value: &str) -> Result<BacklogStatus> {
         "todo" => Ok(BacklogStatus::Todo),
         "inprogress" => Ok(BacklogStatus::InProgress),
         "done" => Ok(BacklogStatus::Done),
-        _ => Err(anyhow!("invalid backlog status: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid backlog status", "estado de tarea no válido")
+        )),
     }
 }
 
 pub fn read_pid() -> Result<u32> {
     let paths = DeepBlockPaths::resolve()?;
     if !storage_is_owned(&paths)? {
-        return Err(anyhow!(
-            "No running storage owner is recorded; refusing to use a stale PID file."
-        ));
+        return Err(anyhow!(text(
+            "No running storage owner is recorded; refusing to use a stale PID file.",
+            "No hay ningún proceso activo registrado para los datos. No se usará un archivo PID obsoleto."
+        )));
     }
     let runtime = persist::read_json_file::<ServerRuntime>(&paths.server_runtime_file())?;
     let pid: u32 = fs::read_to_string(paths.pid_file())?.trim().parse()?;
     if pid == 0 || pid != runtime.pid {
-        return Err(anyhow!(
-            "Runtime ownership records do not agree; refusing to signal a process."
-        ));
+        return Err(anyhow!(text(
+            "Runtime ownership records do not agree; refusing to signal a process.",
+            "Los registros del proceso no coinciden. No se enviará ninguna señal."
+        )));
     }
     Ok(pid)
 }
@@ -457,15 +496,21 @@ pub fn stop_server_process() -> Result<()> {
             sys::signal::{Signal, kill},
             unistd::Pid,
         };
-        let pid = i32::try_from(pid).map_err(|_| anyhow!("Invalid process identifier"))?;
+        let pid = i32::try_from(pid).map_err(|_| {
+            anyhow!(text(
+                "Invalid process identifier",
+                "Identificador de proceso no válido"
+            ))
+        })?;
         kill(Pid::from_raw(pid), Signal::SIGTERM)?;
         return Ok(());
     }
 
     #[allow(unreachable_code)]
-    Err(anyhow!(
-        "deepb stop is only implemented on unix-like platforms in this scaffold"
-    ))
+    Err(anyhow!(text(
+        "deepb stop is only implemented on unix-like platforms in this scaffold",
+        "deepb stop solo está disponible en plataformas Unix"
+    )))
 }
 
 #[cfg(test)]

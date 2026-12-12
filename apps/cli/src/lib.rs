@@ -4,7 +4,7 @@ mod client;
 mod output;
 
 use anyhow::{Result, anyhow};
-use clap::Parser;
+use deepblock_server::messages::{in_language, spanish, text};
 
 use crate::{
     cli::{ArtifactCommand, AwCommand, BacklogCommand, Cli, Command, ConfigCommand, NoteCommand},
@@ -16,7 +16,41 @@ use crate::{
 };
 
 pub async fn run() -> Result<()> {
-    let cli = Cli::parse();
+    let language = std::env::var("DEEPBLOCK_LANGUAGE").unwrap_or_default();
+    in_language(&language, async {
+        let cli = Cli::parse_localized();
+        let result = execute(cli).await;
+        // Render while the per-command language is still in scope.
+        if spanish() {
+            result.map_err(|error| {
+                let Some(http) = error.downcast_ref::<reqwest::Error>() else {
+                    return anyhow!("{error:#}");
+                };
+                let message = if http.is_timeout() {
+                    "Se agotó el tiempo de espera del servidor"
+                } else if http.is_connect() {
+                    "No se pudo conectar con el servidor"
+                } else if http.is_decode() {
+                    "No se pudo interpretar la respuesta del servidor"
+                } else {
+                    "Falló la solicitud al servidor"
+                };
+                if let Some(status) = http.status() {
+                    anyhow!("{message} (HTTP {})", status.as_u16())
+                } else if let Some(url) = http.url() {
+                    anyhow!("{message} ({})", url.origin().ascii_serialization())
+                } else {
+                    anyhow!(message)
+                }
+            })
+        } else {
+            result
+        }
+    })
+    .await
+}
+
+async fn execute(cli: Cli) -> Result<()> {
     // Resolve only for HTTP commands. Local recovery (`stop`) must work
     // even when the storage owner's health endpoint is unresponsive.
     let client_base_url = || resolve_base_url(cli.server.clone());
@@ -53,7 +87,10 @@ pub async fn run() -> Result<()> {
                 && request.focus_rating.is_none()
                 && request.completed.is_none()
             {
-                return Err(anyhow!("Provide feedback or an explicit --clear-* flag"));
+                return Err(anyhow!(text(
+                    "Provide feedback or an explicit --clear-* flag",
+                    "Indica un resultado o usa una opción --clear-*"
+                )));
             }
             let date = date.unwrap_or_else(deepblock_server::models::today_string);
             let client = DeepBlockClient::new(client_base_url().await?);
@@ -85,7 +122,13 @@ pub async fn run() -> Result<()> {
                 } => storage::restore_backup(&source, &destination),
             })
             .await??;
-            println!("Storage operation completed.");
+            println!(
+                "{}",
+                text(
+                    "Storage operation completed.",
+                    "Operación de almacenamiento completada."
+                )
+            );
         }
         Command::List { date } => {
             let client = DeepBlockClient::new(client_base_url().await?);
@@ -207,7 +250,16 @@ pub async fn run() -> Result<()> {
             if cli.json {
                 print_json(&comparison)?;
             } else {
-                println!("{}", comparison.summary);
+                if spanish() {
+                    println!(
+                        "Añadidos: {}, eliminados: {}, modificados: {}",
+                        comparison.added.len(),
+                        comparison.removed.len(),
+                        comparison.modified.len()
+                    );
+                } else {
+                    println!("{}", comparison.summary);
+                }
             }
         }
         Command::Undo => {
@@ -291,9 +343,10 @@ pub async fn run() -> Result<()> {
                         && notify_on_block_start.is_none()
                         && notify_on_block_end.is_none()
                     {
-                        return Err(anyhow!(
-                            "config set requires at least one notification flag"
-                        ));
+                        return Err(anyhow!(text(
+                            "config set requires at least one notification flag",
+                            "config set requiere al menos una opción de notificación"
+                        )));
                     }
 
                     let config = client
@@ -319,7 +372,12 @@ pub async fn run() -> Result<()> {
             if cli.json {
                 print_json(&response)?;
             } else {
-                println!("mode: {:?}", response.mode);
+                use deepblock_server::models::InteractionMode;
+                let mode = match response.mode {
+                    InteractionMode::Focus => text("Focus", "concentración"),
+                    InteractionMode::Reflect => text("Reflect", "reflexión"),
+                };
+                println!("{}: {mode}", text("mode", "modo"));
             }
         }
         Command::Aw { command } => match command {
@@ -352,7 +410,13 @@ pub async fn run() -> Result<()> {
             if cli.json {
                 print_json(&serde_json::json!({ "status": "stopped" }))?;
             } else {
-                println!("server stop signal sent");
+                println!(
+                    "{}",
+                    text(
+                        "server stop signal sent",
+                        "Se ha enviado la señal de parada al servidor"
+                    )
+                );
             }
         }
         Command::Review => {
@@ -376,15 +440,16 @@ pub async fn run() -> Result<()> {
         Command::Open => {
             let client = DeepBlockClient::new(client_base_url().await?);
             if client.health().await.is_err() {
-                return Err(anyhow!(
-                    "server is not reachable; run `deepb serve` or `mise run dev:server` first"
-                ));
+                return Err(anyhow!(text(
+                    "server is not reachable; run `deepb serve` or `mise run dev:server` first",
+                    "No se puede conectar al servidor. Ejecuta primero `deepb serve` o `mise run dev:server`"
+                )));
             }
             client.open_ui()?;
             if cli.json {
                 print_json(&serde_json::json!({ "status": "opened", "url": client.ui_url() }))?;
             } else {
-                println!("opened {}", client.ui_url());
+                println!("{} {}", text("opened", "Se abrió"), client.ui_url());
             }
         }
     }
