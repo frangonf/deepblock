@@ -1,4 +1,14 @@
 {
+  "quickCapture": {
+    "title": "Quick capture",
+    "hint": "Quick capture (Ctrl/⌘ + Shift + Space)",
+    "description": "Add a task without changing your schedule.",
+    "save": "Add to backlog",
+    "saved": "Task added to backlog",
+    "enable": "Enable shortcut outside DeepBlock for this session",
+    "disable": "Disable global shortcut",
+    "unavailable": "Global shortcut unavailable. Use the button or Ctrl/⌘ + Shift + Space here."
+  },
   "app": {
     "planner": "Planner",
     "compare": "Compare",

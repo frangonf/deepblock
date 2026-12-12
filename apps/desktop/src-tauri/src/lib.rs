@@ -1,4 +1,5 @@
 mod assistance;
+mod capture;
 mod portability;
 mod recording;
 mod workspace;
@@ -131,7 +132,6 @@ async fn determine_desktop_runtime_state() -> AppResult<DesktopRuntimeState> {
     Ok(select_desktop_runtime_state(url.as_deref(), port))
 }
 
-#[cfg(target_os = "macos")]
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
@@ -276,6 +276,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            capture::install(app.handle());
             let runtime = app.state::<DesktopRuntimeState>().inner().clone();
             let api_base = runtime.api_base_url.clone();
             let embedded = runtime.embedded_server.is_some();
@@ -315,6 +316,7 @@ pub fn run() {
             assistance::focus_card,
             assistance::pin_focus,
             assistance::unpin_focus,
+            capture::capture_shortcut,
             desktop_metadata,
             desktop_distribution_status,
             desktop_install_bundled_cli,
