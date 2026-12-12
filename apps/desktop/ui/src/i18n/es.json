@@ -1,4 +1,11 @@
 {
+  "finder": {
+    "title": "Ir al bloque",
+    "filter": "Filtra por título, siguiente acción u hora de inicio",
+    "hint": "Usa ↑ y ↓ para elegir un bloque e Intro para enfocarlo. Esc vuelve al calendario.",
+    "empty": "No hay bloques que coincidan.",
+    "keys": "En el calendario, usa ↑ y ↓ para cambiar de bloque, Inicio y Fin para saltar, H para el historial y R para revisar los cambios."
+  },
   "projectTime": {
     "current": "Tiempo previsto · {{time}}",
     "compare": "Comparar historial del proyecto",

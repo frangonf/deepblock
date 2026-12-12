@@ -25,13 +25,13 @@ The command prints the individual samples and medians in milliseconds and writes
 | `earlyWrites`, `lateWrites` | First and last five single-label saves during setup, including the response and JSON decoding              |
 | `readPlan`                  | 11 reads of the full saved day over loopback including JSON decoding                                       |
 | `calendar`                  | Five navigations to the planner until all 96 active cards are present                                      |
-| `history`                   | Three openings until all 32 headings and 96 cards in each visible column are ready, excluding closing time |
+| `history`                   | Three openings until 32 headings and the visible cards in every visible column are ready                   |
 | `timeline`                  | Seven keyboard round trips between the first and last revision in the inspector                            |
 | `undoRedo`                  | Nine keyboard undo and redo pairs, waiting for the correct calendar title and draft marker after each step |
 
 Reads and UI measurements discard one warm-up each. Calendar and history also wait two animation frames. These end-to-end measurements include Playwright overhead and use a development server. They help identify regressions locally. They have no machine-specific pass threshold and stay outside normal PR checks.
 
-The report also records `mountedColumns`. The original history benchmark waited for all 3,072 cards, including offscreen cards. Use the same visible-column measurement on both commits when comparing versions. On a shared Linux x64 Ryzen 5 3600 with Chromium 159, Vite and the debug server, windowing reduced the initial mounted calendars from 32 to 5 and median opening time from 6,418 ms to 987 ms. Run on an idle machine before setting a performance budget.
+The report also records `mountedColumns` and `mountedCards`. The original history benchmark waited for all 3,072 cards, including offscreen cards. Use the same visible-column measurement on both commits when comparing versions. On a shared Linux x64 Ryzen 5 3600 with Chromium 159, Vite and the debug server, windowing reduced the initial mounted calendars from 32 to 5 and median opening time from 6,418 ms to 987 ms. Run on an idle machine before setting a performance budget.
 
 ## Planner usability checks
 

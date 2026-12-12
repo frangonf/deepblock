@@ -43,11 +43,20 @@ you can scroll left to see earlier revisions. When the columns overflow,
 **Earlier revision** and **Current plan** move between them. The columns share
 the same hours, vertical scroll, and zoom. For long histories the calendar keeps
 all headings in place and renders the visible schedules and their immediate
-neighbors as you scroll. The active calendar stays mounted. With the revision area focused, use
+neighbors as you scroll. Dense historical columns render the visible hours
+with a margin above and below. The active calendar stays mounted with every
+block available to the keyboard. With the revision area focused, use
 the arrow keys to scroll or Escape to close history and return to the toggle.
 If the day has no earlier saved revisions, the planner says so. Artifact links
 remain saved-block metadata: save or discard draft changes before managing them.
 Today and future days support draft editing and saving. Past days remain read-only.
+
+Press **/** in the calendar or open **Plan actions → Jump to block**. Filter
+by draft label, next action or 24-hour start time. Use the up and down arrows
+and Enter to focus a result. On editable cards, use the arrows to move focus,
+Home or End to jump across the day, and Enter to edit. Alt with an arrow
+moves the block and adding Shift resizes it. Press **H** for history or
+**R** to review changes. Typing in a field leaves these shortcuts inactive.
 
 The grid follows loaded or changed display hours, pixel scale, snapping interval,
 and 12/24-hour format. Structural changes recreate the calendar runtime and close

@@ -1,4 +1,11 @@
 {
+  "finder": {
+    "title": "Jump to block",
+    "filter": "Filter by label, next action or start time",
+    "hint": "Use ↑ and ↓ to choose a block, then Enter to focus it. Escape returns to the calendar.",
+    "empty": "No matching blocks.",
+    "keys": "On the calendar, use ↑ and ↓ to move between blocks, Home and End to jump, H for history and R to review changes."
+  },
   "projectTime": {
     "current": "Planning time · {{time}}",
     "compare": "Compare project history",

@@ -1,3 +1,4 @@
+import { BlockFinder } from '@/components/planner/BlockFinder';
 import { suggestStart } from '@/lib/quick-block';
 import { sessionDuration } from '@/lib/capacity';
 import { Briefs } from '@/components/planner/Briefs';
@@ -72,6 +73,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedDate, setSelectedDate] = useSelectedDate();
+  const [finding, setFinding] = useState(false);
+  const activeColumn = useRef<HTMLElement>(null);
   const [inspect, setInspect] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [plannerView, setPlannerView] = useState<PlannerViewMode>(searchParams.has("block") ? "list" : "calendar");
@@ -329,6 +332,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     if (document.querySelector('[role="dialog"]')) return;
 
     const key = event.key.toLowerCase();
+    if (key === '/' && !event.ctrlKey && !event.metaKey && plannerView === 'calendar' && activeRevision) {
+      event.preventDefault();
+      setFinding(true);
+      return;
+    }
     if (event.shiftKey) {
       if ((event.ctrlKey || event.metaKey) && key === 'z' && canEdit && draft.canRedo) {
         event.preventDefault();
@@ -347,7 +355,13 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       }
       return;
     }
-    if (key === 'c' && canEdit && activeRevision) {
+    if (key === 'h' && plannerView !== 'overview' && activeRevision) {
+      event.preventDefault();
+      setShowHistory(current => !current);
+    } else if (key === 'r' && activeRevision) {
+      event.preventDefault();
+      setInspect(true);
+    } else if (key === 'c' && canEdit && activeRevision) {
       event.preventDefault();
       addBlock();
     } else if (key === 't' || key === 'j' || key === 'k') {
@@ -451,6 +465,12 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                 <span className="planner-toolbar__actions-label">{t('planner.planActions')}</span>
               </summary>
               <div className="planner-toolbar__menu absolute top-full right-0 z-20 mt-2 grid w-64 max-w-full grid-cols-1 gap-1 rounded-[var(--db-radius)] border border-line bg-surface p-2 shadow-[0_4px_16px_var(--db-shadow)]">
+                {plannerView === 'calendar' && activeRevision && <Button variant="ghost" size="sm"
+                  aria-keyshortcuts="/" onClick={event => {
+                    const menu = event.currentTarget.closest('details');
+                    if (menu) { menu.open = false; menu.querySelector('summary')?.focus(); }
+                    setFinding(true);
+                  }}>{t('finder.title')} <kbd className="ml-auto">/</kbd></Button>}
                 <Button asChild variant="ghost" size="sm">
                   <Link to={`/notes?date=${selectedDate}`}>
                     <NotebookTabs className="h-4 w-4" />
@@ -622,6 +642,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     variant="outline"
                     size="sm"
                     aria-expanded={showHistory}
+                    aria-keyshortcuts="H"
                     onClick={() => setShowHistory((current) => !current)}
                   >
                     {showHistory ? t('planner.hideHistory') : t('planner.showHistory')}
@@ -649,6 +670,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                 </TabsContent>
                 <TabsContent value="calendar">
                   <PlannerCalendarView
+                    activeColumn={activeColumn}
                     draftReason={isDraftDirty ? draft.reason : undefined}
                     historyRevisions={historyRevisions}
                     showHistory={showHistory}
@@ -719,6 +741,16 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         </div>
       </div>
 
+      {finding && <BlockFinder key={selectedDate} blocks={currentDraftBlocks}
+        timeFormat={configQuery.data?.time_format ?? '24h'} close={() => setFinding(false)}
+        jump={id => {
+          const card = activeColumn.current?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
+          if (!card) return;
+          const destination = card.closest<HTMLElement>('[role="button"]') ?? card;
+          if (destination === card) destination.tabIndex = -1;
+          destination.focus({ preventScroll: true });
+          destination.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }} />}
       {inspect && plan && historyQuery.isSuccess && (
         <RevisionInspector key={selectedDate} date={selectedDate} editable={canEdit && !isCommittingDraft}
           onRestored={invalidatePlan} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}

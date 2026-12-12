@@ -278,7 +278,7 @@ function PlannerTimeGridEvent({
     if (calendarEvent.isEditable) {
       event.setAttribute("aria-label", buttonName);
       event.setAttribute("role", "button");
-      event.setAttribute('aria-keyshortcuts', 'Enter Space Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown');
+      event.setAttribute('aria-keyshortcuts', 'Enter Space ArrowUp ArrowDown Home End Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowUp Alt+Shift+ArrowDown');
       event.tabIndex = 0;
     } else {
       event.removeAttribute("aria-label");
@@ -932,11 +932,37 @@ function RevisionCalendarRuntime({
   }, [resetBlockDrag]);
 
   const clock = useMemo(() => calendarClock(selectedDate), [selectedDate]);
+  // Only readonly history can drop offscreen cards. The current column
+  // retains every focus target, including blocks outside the viewport.
+  const denseHistory = isHistory && revision.blocks.length >= 40;
+  const [windowMinutes, setWindowMinutes] = useState({ from: 0, to: 0 });
+  useLayoutEffect(() => {
+    const column = columnRef.current;
+    if (!column || !denseHistory) return;
+    const update = () => {
+      // Round outwards to hour boundaries and keep an extra hour for panning.
+      const start = startBoundary + column.scrollTop * span / gridHeight;
+      const from = floorToHour(start) - 60;
+      const to = Math.ceil((start + column.clientHeight * span / gridHeight) / 60) * 60 + 60;
+      setWindowMinutes(old => old.from === from && old.to === to ? old : { from, to });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(column);
+    column.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      column.removeEventListener('scroll', update);
+    };
+  }, [denseHistory, gridHeight, span, startBoundary]);
+  const visibleBlocks = useMemo(() => denseHistory ? revision.blocks.filter(block => {
+    const start = parseTime(block.start);
+    return start < windowMinutes.to && start + block.duration > windowMinutes.from;
+  }) : revision.blocks, [denseHistory, revision.blocks, windowMinutes]);
   const saved = useMemo(
     () => new Map(savedRevision?.blocks.map((block) => [block.id, JSON.stringify(block)])),
     [savedRevision],
   );
-  const events = useMemo(() => revision.blocks.map((block) =>
+  const events = useMemo(() => visibleBlocks.map((block) =>
     buildScheduleEvent({
       block,
       revision,
@@ -945,7 +971,7 @@ function RevisionCalendarRuntime({
       isUnsaved: Boolean(savedRevision && saved.get(block.id) !== JSON.stringify(block)),
       timeFormat,
     }),
-  ), [clock, isEditable, revision, saved, savedRevision, timeFormat]);
+  ), [clock, isEditable, revision, saved, savedRevision, timeFormat, visibleBlocks]);
   const eventsRef = useRef(events);
   const calendarRendered = useRef(false);
   useLayoutEffect(() => {
@@ -1146,6 +1172,20 @@ function RevisionCalendarRuntime({
               event.nativeEvent.isComposing || !(event.target instanceof Element)) return;
           const id = event.target.closest('.sx__time-grid-event')?.getAttribute('data-event-id');
           if (!id) return;
+          if (!event.altKey && !event.shiftKey && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+            const index = revision.blocks.findIndex(block => block.id === id);
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? revision.blocks.length - 1
+              : index + (event.key === 'ArrowDown' ? 1 : -1);
+            const block = revision.blocks[next];
+            if (block) {
+              const target = findBlockElement(surfaceRef.current, block.id)?.closest<HTMLElement>('.sx__time-grid-event');
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+            return;
+          }
           if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
             event.preventDefault();
             event.stopPropagation();
@@ -1245,6 +1285,7 @@ function historyWindow(strip: HTMLElement) {
 }
 
 export function PlannerCalendarView({
+  activeColumn,
   draftReason,
   historyRevisions,
   showHistory,
@@ -1262,6 +1303,7 @@ export function PlannerCalendarView({
   onDraftDelete,
 }: {
   draftReason?: string;
+  activeColumn?: RefObject<HTMLElement | null>;
   historyRevisions: Revision[];
   showHistory: boolean;
   onCloseHistory: () => void;
@@ -1387,6 +1429,7 @@ export function PlannerCalendarView({
         <section
           aria-label={draftReason !== undefined ? t('inspect.draft') : currentRevisionId ? `${t('planner.revision')} ${currentRevisionId}` : undefined}
           className="planner-calendar__revision grid min-w-0 gap-3"
+          ref={activeColumn}
           data-testid="planner-calendar"
         >
           {currentRevision ? (
