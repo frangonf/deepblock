@@ -14,9 +14,14 @@ export function useRecordingStatus() {
     enabled: isTauriRuntime(), retry: false, refetchInterval: 15000,
   });
 }
-export function changeRecording(action: RecordingAction, excluded: string[] = []) {
+export function changeRecording(action: RecordingAction, excluded: string[] = [], days = 7) {
   return invokeTauriCommand<RecordingStatus>('recording_control', {
-    generation: datasetGeneration(), control: action === 'start' ? { action, excluded } : { action },
+    generation: datasetGeneration(), control: action === 'start' ? { action, excluded, days } : { action },
+  });
+}
+export function forgetInterval(first:number,last:number) {
+  return invokeTauriCommand<RecordingStatus>('recording_control', {
+    generation:datasetGeneration(),control:{action:'forget',first,last},
   });
 }
 export function mapProject(sample: number, project: string | null) {

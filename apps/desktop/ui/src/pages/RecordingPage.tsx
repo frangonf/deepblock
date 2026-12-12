@@ -5,7 +5,7 @@ import { getContext } from '@/lib/api';
 import { Select } from '@/components/ui/select';
 import { displayValue, locale } from '@/i18n';
 import { useSelectedDate } from '@/hooks/use-selected-date';
-import { changeRecording, mapProject, useRecordingStatus, useSamples, timeline, type RecordingAction } from '@/lib/recording';
+import { forgetInterval, changeRecording, mapProject, useRecordingStatus, useSamples, timeline, type RecordingAction } from '@/lib/recording';
 import { DayNavigation } from '@/components/day-navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,10 +24,19 @@ export function RecordingPage() {
     mutationFn: ({ id, project }: { id: number; project: string }) => mapProject(id, project || null),
     onSuccess: () => client.invalidateQueries({ queryKey: ['observations'] }),
   });
+  const [days, setDays] = useState(7);
+  const [removing, setRemoving] = useState<{id:number;first:number;last:number}>();
+  const forget = useMutation({
+    mutationFn: ({ first,last }: {first:number;last:number}) => forgetInterval(first,last),
+    onSuccess: async () => {
+      setRemoving(undefined);
+      await client.resetQueries({ queryKey: ['observations'] });
+    },
+  });
   const [excluded, setExcluded] = useState('');
   const [confirm, setConfirm] = useState(false);
   const control = useMutation({
-    mutationFn: (action: RecordingAction) => changeRecording(action, excluded.split(',').map(value => value.trim()).filter(Boolean)),
+    mutationFn: (action: RecordingAction) => changeRecording(action, excluded.split(',').map(value => value.trim()).filter(Boolean), days),
     onSuccess: async (value, action) => {
       await client.cancelQueries({ queryKey: ['recording'] });
       client.setQueryData(['recording'], value);
@@ -50,6 +59,11 @@ export function RecordingPage() {
         {state === 'off' && status.data?.supported && <label className="grid gap-1 text-sm">{t('record.exclusions')}
           <Input value={excluded} onChange={event => setExcluded(event.target.value)} />
         </label>}
+        {state === 'off' && status.data?.supported && <label>{t('record.retention')}
+          <Select value={days} onChange={event => setDays(Number(event.target.value))}>
+            {[1,2,3,4,5,6,7].map(value=><option key={value} value={value}>{value}</option>)}
+          </Select>
+        </label>}
         <fieldset className="flex flex-wrap gap-2" disabled={control.isPending}>
           {state === 'off' && status.data?.supported && <Button onClick={() => control.mutate('start')}>{t('record.start')}</Button>}
           {state && state !== 'off' && <>
@@ -70,6 +84,11 @@ export function RecordingPage() {
       <CardContent className="grid gap-3">
         <DayNavigation date={date} onChange={select} />
         <p className="text-sm text-muted">{t('record.coverage')}</p>
+        {!!entries.length && <p>{t('record.summary', {
+          seconds:Math.round(entries.reduce((total,row)=>total+(row.app?row.duration:0),0)/1000),
+          gaps:entries.filter(row=>!row.app).length,
+        })}</p>}
+        {forget.error && <p role="alert">{t('errors.recordingFailed')}</p>}
         {!!sources.length && <details>
           <summary className="cursor-pointer">{t('record.rules')}</summary>
           <p className="my-2 text-sm text-muted">{t('record.rulesHint')}</p>
@@ -92,6 +111,10 @@ export function RecordingPage() {
               <span className="tabular-nums text-muted">{clock.format(row.start.at)} – {clock.format(row.end.at)}</span> · {row.app ?? t('record.unknown')}
               {row.app && row.start.workspace !== null && <> · {t('record.workspace', { number: row.start.workspace + 1 })}</>}
               {row.app && <> · {projects.find(project => project.id === row.start.project)?.name ?? t('planner.unassigned')}</>}
+              {removing?.id === row.start.id && removing.last === row.end.at ? <>
+                <Button size="sm" variant="danger" disabled={forget.isPending} onClick={()=>forget.mutate(removing)}>{t('record.confirmInterval')}</Button>
+                <Button size="sm" variant="ghost" onClick={()=>setRemoving(undefined)}>{t('record.cancel')}</Button>
+              </> : <Button size="sm" variant="ghost" onClick={()=>setRemoving({id:row.start.id,first:row.start.at,last:row.end.at})}>{t('record.forget')}</Button>}
             </li>)}</ol>}
       </CardContent>
     </Card>

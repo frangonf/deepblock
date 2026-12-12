@@ -27,6 +27,7 @@ struct Session {
     id: String,
     generation: String,
     excluded: Vec<String>,
+    days: u8,
     started: Instant,
     sequence: i64,
     paused: bool,
@@ -37,6 +38,11 @@ struct Session {
 pub enum Control {
     Start {
         excluded: Vec<String>,
+        days: u8,
+    },
+    Forget {
+        first: i64,
+        last: i64,
     },
     Pause,
     Resume,
@@ -130,9 +136,16 @@ fn database(path: &std::path::Path) -> Result<Connection> {
         )
         .map_err(|_| ERROR)?;
     }
+    if db
+        .pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+        .map_err(|_| ERROR)?
+        == 1
+    {
+        db.execute_batch("BEGIN IMMEDIATE; ALTER TABLE samples ADD COLUMN days INTEGER NOT NULL DEFAULT 7; PRAGMA user_version=2; COMMIT;").map_err(|_|ERROR)?;
+    }
     db.execute(
-        "DELETE FROM samples WHERE at < ?1",
-        [Utc::now().timestamp_millis() - 7 * 86400000],
+        "DELETE FROM samples WHERE at + days * 86400000 <= ?1",
+        [Utc::now().timestamp_millis()],
     )
     .map_err(|_| ERROR)?;
     Ok(db)
@@ -211,7 +224,21 @@ impl Inner {
                     .map_err(|_| ERROR)?;
                 }
             }
-            Control::Start { excluded } => {
+            Control::Forget { first, last } => {
+                if first > last {
+                    return Err(ERROR);
+                }
+                database(path)?
+                    .execute(
+                        "DELETE FROM samples WHERE generation=?1 AND at BETWEEN ?2 AND ?3",
+                        params![generation, first, last],
+                    )
+                    .map_err(|_| ERROR)?;
+            }
+            Control::Start { excluded, days } => {
+                if !(1..=7).contains(&days) {
+                    return Err(ERROR);
+                }
                 if generation.is_empty()
                     || self.session.is_some()
                     || excluded.len() > 100
@@ -223,6 +250,7 @@ impl Inner {
                 self.session = Some(Session {
                     id: Uuid::new_v4().to_string(),
                     generation,
+                    days,
                     started: Instant::now(),
                     sequence: 0,
                     paused: false,
@@ -273,8 +301,8 @@ impl Inner {
         let workspace = observation.as_ref().and_then(|item| item.workspace);
         database(path)?
             .execute(
-                "INSERT INTO samples(generation,session,sequence,elapsed,at,app,workspace)
-          VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                "INSERT INTO samples(generation,session,sequence,elapsed,at,app,workspace,days)
+          VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
                 params![
                     session.generation,
                     session.id,
@@ -282,7 +310,8 @@ impl Inner {
                     session.started.elapsed().as_millis() as i64,
                     Utc::now().timestamp_millis(),
                     name,
-                    workspace
+                    workspace,
+                    session.days
                 ],
             )
             .map_err(|_| ERROR)?;
@@ -385,6 +414,23 @@ async fn output(program: &str, args: &[&str]) -> Option<String> {
 
 #[cfg(target_os = "linux")]
 async fn foreground() -> Option<Foreground> {
+    // Only affirmative hints suppress the observation. Missing logind is common on X11.
+    if let Some(hints) = output(
+        "/usr/bin/loginctl",
+        &[
+            "show-session",
+            "self",
+            "--property=LockedHint",
+            "--property=IdleHint",
+        ],
+    )
+    .await
+        && hints
+            .lines()
+            .any(|line| matches!(line, "LockedHint=yes" | "IdleHint=yes"))
+    {
+        return None;
+    }
     let root = output(
         "/usr/bin/xprop",
         &[
@@ -459,6 +505,7 @@ mod tests {
             .apply(
                 Control::Start {
                     excluded: vec!["Private".into()],
+                    days: 1,
                 },
                 "one".into(),
                 &path,
@@ -507,6 +554,39 @@ mod tests {
         assert!(mapped[0].workspace.is_none());
         assert_eq!(mapped[1].project.as_deref(), Some("work"));
         assert!(mapped[2].project.is_none());
+        state
+            .apply(
+                Control::Forget {
+                    first: mapped[1].at,
+                    last: mapped[2].at,
+                },
+                "two".into(),
+                &path,
+            )
+            .unwrap();
+        assert_eq!(samples("one").len(), 3);
+        state
+            .apply(
+                Control::Forget {
+                    first: mapped[2].at,
+                    last: mapped[2].at,
+                },
+                "one".into(),
+                &path,
+            )
+            .unwrap();
+        assert!(samples("one").len() < 3);
+        let db = database(&path).unwrap();
+        state.append(&path, &new, Some("Editor".into())).unwrap();
+        db.execute("UPDATE samples SET at=at-90000000", []).unwrap();
+        assert_eq!(
+            database(&path)
+                .unwrap()
+                .query_row("SELECT COUNT(*) FROM samples", [], |row| row
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
         state.apply(Control::Erase, "one".into(), &path).unwrap();
         state.append(&path, &new, Some("late".into())).unwrap();
         assert!(samples("one").is_empty());

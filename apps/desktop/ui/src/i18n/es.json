@@ -738,7 +738,11 @@
     "rules": "Contexto automático de proyectos",
     "rulesHint": "Elige un proyecto para cada aplicación y espacio de trabajo observados en la fecha seleccionada. Las reglas se aplican a las observaciones coincidentes de todo el conjunto de datos y se conservan hasta que las borres. Sin espacio de trabajo, la regla solo afecta a muestras sin ese dato.",
     "workspace": "Espacio {{number}}",
-    "appOnly": "Solo aplicación"
+    "appOnly": "Solo aplicación",
+    "retention": "Conservar los registros nuevos estos días",
+    "summary": "{{seconds}} segundos observados · {{gaps}} intervalos sin datos",
+    "forget": "Eliminar intervalo",
+    "confirmInterval": "Eliminar registros incluidos los extremos"
   },
   "evidence": {
     "title": "Proyectos e intenciones",

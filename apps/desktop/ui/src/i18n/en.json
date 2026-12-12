@@ -738,7 +738,11 @@
     "rules": "Automatic project context",
     "rulesHint": "Choose a project for each app and workspace observed today or on the selected date. Rules reclassify matching observations across this dataset and persist until cleared. Without a workspace, a rule applies only to app-only samples.",
     "workspace": "Workspace {{number}}",
-    "appOnly": "App only"
+    "appOnly": "App only",
+    "retention": "Keep new samples for this many days",
+    "summary": "{{seconds}} observed seconds · {{gaps}} unknown intervals",
+    "forget": "Remove interval",
+    "confirmInterval": "Delete samples including endpoints"
   },
   "evidence": {
     "title": "Projects and intentions",
