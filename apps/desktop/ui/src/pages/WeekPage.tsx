@@ -50,7 +50,7 @@ export function WeekPage() {
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="outline" onClick={() => refresh(month ? shiftDate(first,-1).slice(0,8) + '01' : shiftDate(selected, -7))}>{month ? t('capacity.previous') : t('week.previous')}</Button>
       <Button variant="ghost" onClick={() => refresh(todayString())}>{t('week.current')}</Button>
-      <Button variant="outline" onClick={() => refresh(shiftDate(first,dates.length))}>{month ? t('capacity.next') : t('week.next')}</Button>
+      <Button variant="outline" onClick={() => refresh(shiftDate(month ? first : selected,dates.length))}>{month ? t('capacity.next') : t('week.next')}</Button>
       <Button variant="outline" aria-pressed={month} onClick={() => {setMonth(!month); if (events?.length) report(null);}}>{month ? t('capacity.week') : t('capacity.month')}</Button>
     </div>
     <CalendarContext first={first} last={dates[dates.length - 1]} report={report}/>
