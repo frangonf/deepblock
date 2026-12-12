@@ -5,7 +5,10 @@ import type { components } from '../src/lib/contract';
 const date = '2064-06-08';
 const api = 'http://127.0.0.1:8010/plan/';
 const blocks = 96;
-const revisions = 32;
+const revisions = Number(process.env.DEEPBLOCK_BENCH_REVISIONS ?? 32);
+if (!Number.isInteger(revisions) || revisions < 11 || revisions > 365) {
+  throw new Error('DEEPBLOCK_BENCH_REVISIONS must be between 11 and 365');
+}
 type Plan = components['schemas']['DayPlan'];
 
 async function seed(request: APIRequestContext) {

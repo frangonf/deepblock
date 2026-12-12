@@ -18,6 +18,8 @@ The focused unit and browser runs took about 12 seconds and one minute respectiv
 
 Run `mise run bench:planner` alone with the usual Playwright ports free. The separate Playwright configuration uses the disposable server and a synthetic day of 96 consecutive 15-minute blocks. It saves 32 revisions through the compact Rust API, changing one label at a time and sending the current base revision. The report compares active and full JSON sizes in bytes at revision 32. The final assertion checks that opening and exploring history left the entire plan unchanged.
 
+For a longer history, set `DEEPBLOCK_BENCH_REVISIONS=128` (range 11–365). Keep the revision count and build profile identical across comparisons. Dense sorted, non-overlapping schedules with at least 40 blocks inside the visible day use direct minute positions. All active blocks stay mounted for keyboard users. The benchmark checks the visible intervals in each historical column.
+
 The command prints the individual samples and medians in milliseconds and writes `planner-timings.json` under `apps/desktop/ui/test-results/`. Copy it before the next browser run. Compare two commits with the same machine, build profile, browser and background load.
 
 | Metric                      | Measurement                                                                                                |

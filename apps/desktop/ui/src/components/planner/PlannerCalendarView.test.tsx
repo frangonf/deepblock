@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Block, ClientConfig, Revision } from '@/lib/api';
 import { PlannerDraftControls } from './PlannerDraftControls';
-import { PlannerCalendarView, plannerBlockAnchor, revisionTimeWindow } from './PlannerCalendarView';
+import { canPositionDirectly, PlannerCalendarView, plannerBlockAnchor, revisionTimeWindow } from './PlannerCalendarView';
 
 const setEvents = vi.fn();
 const updateEvent = vi.fn();
@@ -226,4 +226,21 @@ describe('PlannerCalendarView', () => {
       expect(screen.getByTestId('planner-commit-replan')).toBeDisabled();
     });
   });
+});
+
+it('positions all dense blocks up to midnight and defers collisions and clipping to Schedule-X', () => {
+  const blocks = Array.from({ length: 48 }, (_, index) => makeBlock({
+    id: 'item-' + index,
+    start: String(Math.floor(index / 2)).padStart(2, '0') + (index % 2 ? ':30' : ':00'),
+    duration: 30,
+  }));
+  expect(canPositionDirectly(blocks, 0, 1440)).toBe(true);
+  expect(canPositionDirectly(blocks, 60, 1440)).toBe(false);
+  expect(canPositionDirectly(blocks, 0, 1380)).toBe(false);
+  expect(canPositionDirectly(blocks.toReversed(), 0, 1440)).toBe(false);
+  renderPlannerCalendarView({ currentRevision: makeRevision('B', blocks) });
+  expect(screen.getAllByTestId('calendar-event')).toHaveLength(48);
+  expect(screen.getAllByRole('button', { name: /Deep work/ }).at(-1)).toHaveAccessibleName(/23:30.*24:00/);
+  blocks[0].duration++;
+  expect(canPositionDirectly(blocks, 0, 1440)).toBe(false);
 });
