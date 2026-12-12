@@ -1,3 +1,4 @@
+import { sessionDuration } from '@/lib/capacity';
 import { Briefs } from '@/components/planner/Briefs';
 import { ShiftProposal } from "@/components/planner/ShiftProposal";
 import { FirstPlan } from "@/components/planner/FirstPlan";
@@ -340,7 +341,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     (queuedLabel || newBlock) && canEdit
       ? {
           label: queuedLabel || "",
-          duration: task?.details?.estimate ?? configQuery.data?.default_duration ?? 60,
+          duration: sessionDuration(task?.details?.estimate ?? configQuery.data?.default_duration ?? 60, configQuery.data),
           ...scheduled,
           type: configQuery.data?.default_type ?? "focus",
         }

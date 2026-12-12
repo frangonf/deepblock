@@ -806,7 +806,10 @@
     "copy": "Copy to date",
     "copyDay": "Propose a copy",
     "next": "Next month",
-    "previous": "Previous month"
+    "previous": "Previous month",
+    "spread": "Preview sessions across days",
+    "breakdown": "Estimate {{estimate}} · already scheduled in this view {{linked}} · remaining after proposals {{remaining}}",
+    "separate": "Open each suggestion separately. Only saved blocks count. Each proposal respects the minimum session length."
   },
   "journal": {
     "title": "Journal and search",
