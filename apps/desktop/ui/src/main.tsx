@@ -11,7 +11,11 @@ import './index.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
+    // Loopback HTTP and Tauri IPC stay available without an internet connection.
+    // External integrations must choose their own connectivity policy.
+    mutations: { networkMode: 'always', retry: false },
     queries: {
+      networkMode: 'always',
       staleTime: 5_000,
       refetchOnWindowFocus: false,
     },
