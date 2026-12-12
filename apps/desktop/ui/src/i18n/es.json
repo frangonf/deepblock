@@ -839,5 +839,16 @@
     "hint": "Elige solo los bloques que pueden retrasarse. El resto se mantiene en su sitio.",
     "blocked": "No hay espacio para estos cambios.",
     "apply": "Añadir cambios al borrador"
+  },
+  "desk": {
+    "title": "Cambiar espacio de trabajo",
+    "hint": "Activa manualmente un espacio numerado de AeroSpace o Sway. Las ventanas permanecen en su sitio. Puedes deshacer desde Ajustes durante 15 minutos si ese espacio sigue activo.",
+    "target": "Número de espacio",
+    "switch": "Cambiar ahora",
+    "history": "Cambios de espacio recientes",
+    "moved": "{{previous}} → {{target}}",
+    "restored": "Restaurado",
+    "undo": "Deshacer el último cambio",
+    "failed": "Comprueba el gestor de ventanas, el espacio actual y el bloque guardado. Espera 30 segundos entre cambios."
   }
 }

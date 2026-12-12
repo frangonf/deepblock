@@ -839,5 +839,16 @@
     "hint": "Select only the blocks that can move later. Everything else stays in place.",
     "blocked": "No safe fit for these changes.",
     "apply": "Add shifts to draft"
+  },
+  "desk": {
+    "title": "Switch workspace",
+    "hint": "Manually focus a numbered AeroSpace or Sway workspace. Windows stay where they are. Undo from Settings within 15 minutes while that workspace is active.",
+    "target": "Workspace number",
+    "switch": "Switch now",
+    "history": "Recent workspace switches",
+    "moved": "{{previous}} → {{target}}",
+    "restored": "Restored",
+    "undo": "Undo latest switch",
+    "failed": "Check the window manager, current workspace and saved block. Wait 30 seconds between switches."
   }
 }

@@ -46,7 +46,11 @@ fn active(plan: &DayPlan, date: &str, minute: u32, block_id: &str) -> Option<Blo
     Some(block.clone())
 }
 
-async fn current(app: &tauri::AppHandle, generation: &str, expected: &Block) -> Option<Block> {
+pub(crate) async fn current(
+    app: &tauri::AppHandle,
+    generation: &str,
+    expected: &Block,
+) -> Option<Block> {
     let base = app.state::<DesktopRuntimeState>().api_base_url.clone();
     let mut url = reqwest::Url::parse(&base).ok()?;
     if url.scheme() != "http"

@@ -1,3 +1,4 @@
+import { WorkspaceFocus } from '@/components/WorkspaceFocus';
 import { FocusPin } from './FocusPin';
 import { isTauriRuntime } from '@/lib/runtime';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +45,7 @@ export function FocusSummary({ blocks, date, timeFormat, now, disabled, unsaved,
             <span className="text-muted"> · {t('focusView.remaining', { time: formatMinutes(start + block.duration - minute) })}</span>
             {block.next_action && <p>{block.next_action}</p>}
           </div>
+          {isTauriRuntime() && <WorkspaceFocus block={block} disabled={disabled || !!unsaved} />}
           {isTauriRuntime() && <FocusPin block={block} disabled={disabled || !!unsaved} />}
           <Button size="sm" variant="outline" disabled={disabled} onClick={() => onComplete(block.id)}>{t('planner.markDone')}</Button>
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onEdit(block)}>{t('focusView.reschedule')}</Button>
