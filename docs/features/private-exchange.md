@@ -20,11 +20,11 @@ Version 1 uses Web Crypto with PBKDF2-HMAC-SHA256 at [600,000 iterations](https:
 
 For asynchronous task delivery, run `mise exec -- node scripts/inbox.ts` separately. It binds to 127.0.0.1 port 8021 and only handles small encrypted captures. The service needs these environment variables supplied at launch.
 
-| Variable | Value |
-|---|---|
-| DEEPBLOCK_INBOX_DIR | An empty private directory outside the repository used only by the inbox |
-| DEEPBLOCK_INBOX_TOKEN | A random 32-byte token encoded as 64 lowercase hex characters, separate from the encryption passphrase |
-| DEEPBLOCK_INBOX_ORIGINS | A comma-separated list of exact trusted client origins, without trailing slashes |
+| Variable                | Value                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| DEEPBLOCK_INBOX_DIR     | An empty private directory outside the repository used only by the inbox                               |
+| DEEPBLOCK_INBOX_TOKEN   | A random 32-byte token encoded as 64 lowercase hex characters, separate from the encryption passphrase |
+| DEEPBLOCK_INBOX_ORIGINS | A comma-separated list of exact trusted client origins, without trailing slashes                       |
 
 For remote access, use a trusted HTTPS reverse proxy for /inbox and /inbox/{id} with request limits. Keep the planning API on loopback. Keep tokens out of URLs, logs and source control. The optional service has a single access token. Anyone with it can read and add encrypted files. Rotate it by updating the environment and restarting the service. Store trusted client code separately from an untrusted file host.
 

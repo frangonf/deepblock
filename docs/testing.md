@@ -1,6 +1,6 @@
 # DeepBlock testing guide
 
-See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
+For the feature freeze, follow the [review week procedure](how-to/review-candidate.md) on the [pinned commit](reference/review-baseline.md). See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
 
 ## Focused planner checks
 

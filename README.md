@@ -1,22 +1,18 @@
 # DeepBlock
 
-Local time blocking with daily plan revisions, reviews, and shared browser and desktop clients.
+DeepBlock is a local time-blocking notebook. Plan your day, revise it as circumstances change and look back at the decisions you made. The desktop app, browser and terminal share one local backend. The core workflow works offline.
 
-DeepBlock is a personal, source-first project. It is being tested through everyday use. Maintenance is best-effort, and packaged builds are for QA.
+**Feature freeze · 1.0.0-rc.1** · Use the [review baseline](docs/reference/review-baseline.md) at [`dc169d9`](https://github.com/frangonf/deepblock/tree/dc169d96c1056f52c07c8313c620e20b421a35c1) for the December 14–18 review. [Start an isolated test session](docs/how-to/review-candidate.md) before trying changes on personal data. Packaged builds are for QA.
 
-The [1.0 candidate checklist](docs/project-analysis/v1-readiness.md) tracks feature scope and release validation. Open [Week](docs/features/week-and-reflection.md) for a seven-day view and local calendar preview. Ctrl+K or ⌘+K opens commands. [Desktop recording and the focus card](docs/features/local-recording.md) are optional and work independently.
-
-The [roadmap and acceptance checks](docs/project-analysis/roadmap-status.md) describe the open work through 2.0. Try the [task board](docs/features/kanban-workflow-integration.md), [journal](docs/features/journal.md) and [interruption preview](docs/features/mcp-server.md) without enabling recording or connecting an account.
+[Documentation](docs/README.md) · [First plan and revision](docs/tutorials/first-plan.md) · [Recover a plan](docs/how-to/recover-a-plan.md) · [Roadmap](docs/project-analysis/roadmap-status.md)
 
 ## Overview
-
-DeepBlock is a local notebook for planning and reflecting on how you spend your day. Create time blocks, revise the schedule as circumstances change, keep notes and a backlog, and review planned versus reported work. Optional [ActivityWatch](https://activitywatch.net/) data adds computer-activity context.
 
 In the shared UI, notes autosave after a brief pause; plan changes still require an explicit revision save. Day review accepts optional actual minutes, self-rated focus, and completion, including for past days without rewriting their schedules. ActivityWatch describes computer activity, not actual task duration or measured attention quality.
 
 DeepBlock follows the time-block planning method [Cal Newport](https://calnewport.com/writing/) popularized: plan the day in advance, then revise it as the day unfolds. Revisions are kept for later reflection. The [product principles](docs/project-analysis/mindful-self-direction.md) put mindful self-direction at the center: choose commitments, adapt deliberately, and learn from the day. Goals and completion provide context; leaving time open is a valid choice.
 
-The [Rust](https://www.rust-lang.org/) backend stores structured planning data in local SQLite, with Markdown notes and TOML settings. Settings provides complete ZIP bundles, previewed data replacement and automatic recovery; notes stay Markdown files in each bundle. Its `deepb` CLI, browser client, and [Tauri](https://tauri.app/) desktop app use the same API. The browser and desktop share one [React](https://react.dev/) UI.
+The [Rust](https://www.rust-lang.org/) backend stores structured planning data in local SQLite, with Markdown notes and TOML settings. Settings exports saved plans and managed notes to a portable ZIP. Unsaved drafts stay separate. The `deepb` CLI can also export a [plain-text directory](docs/features/storage-portability.md). The CLI, browser client and [Tauri](https://tauri.app/) desktop app use the same planning API. The browser and desktop share one [React](https://react.dev/) UI.
 
 > [!NOTE]
 > Browser flows and ad-hoc desktop bundles were tested locally on macOS ARM64 with Rust 1.98.1, [Node.js](https://nodejs.org/) 26.10.0, and [pnpm](https://pnpm.io/) 12.8.1. The v0.2.0 release passed Debian 12/13 installation and end-to-end release checks; this evidence applies to that release source. Production notarization remains pending. See [planning baseline](docs/project-analysis/planning-baseline.md).
@@ -43,6 +39,8 @@ The [Rust](https://www.rust-lang.org/) backend stores structured planning data i
 - Debian 12/13: the bootstrap step below installs native dependencies. See [Linux development](docs/linux-development.md) for the packaging and validation limits.
 
 ## Install
+
+A default clone starts on `main`. For the frozen candidate, [get the exact source](docs/how-to/review-candidate.md#get-the-exact-source) first and skip the two clone and directory commands below.
 
 ```bash
 git clone https://github.com/frangonf/deepblock.git
@@ -174,26 +172,18 @@ mise run build:desktop:bundle
 
 ## Documentation
 
-- [Product principles](docs/project-analysis/mindful-self-direction.md): notebook simplicity, voluntary reflection, and user-controlled assistance
-- [Shared UI runtime](docs/shared-ui-runtime.md): browser and Tauri boundaries
-- [Automatic revisions](docs/features/automatic-revisions.md): revision behavior
-- [Planner grid UX](docs/features/planner-grid-ux.md): calendar and draft workflows
-- [Storage portability](docs/features/storage-portability.md): migration, export and backup/restore
-- [Explicit intentions](docs/features/explicit-intentions.md): project/goal context and dated CLI feedback
-- [Multi-day review](docs/features/multi-day-review.md): range baselines and feedback coverage
-- [Module boundaries](docs/features/advanced-module-contracts.md): optional-worker contracts and validation limits
-- [Data management UI](docs/features/data-management-ui.md): bundle contents, recovery, project editing, and intent history
-- [Core planning trust](docs/features/core-planning-trust.md): implemented work, decisions, and tradeoffs
+Start at the [documentation index](docs/README.md).
 
-Completed foundations and future direction:
-
-- [Feature gaps](docs/project-analysis/feature-gap-analysis.md): remaining work
-- [Completed planning foundations](docs/project-analysis/pre-advanced-roadmap.md): delivered planning, storage, review, and module-boundary work, with ongoing validation notes
-- [Advanced DeepBlock vision](docs/project-analysis/advanced-deepblock-vision.md): one product with orthogonal recording, project context, intent assessment, and workspace assistance
+| Goal                          | Start here                                                                                                                                     |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Learn the workflow            | [Plan a morning and revise it](docs/tutorials/first-plan.md)                                                                                   |
+| Complete a task               | [Recover a plan](docs/how-to/recover-a-plan.md) or [review the candidate](docs/how-to/review-candidate.md)                                     |
+| Look up a setting or behavior | [Configuration](docs/configuration.md), [planner controls](docs/features/planner-grid-ux.md) and [storage](docs/storage-and-request-safety.md) |
+| Understand the design         | [Why DeepBlock keeps revisions](docs/explanation/revisions.md) and [product principles](docs/project-analysis/mindful-self-direction.md)       |
 
 ## Contributing
 
-Open a [pull request](https://github.com/frangonf/deepblock/pulls) for focused changes. Run the quality gates above before submitting; [AGENTS.md](AGENTS.md) describes repository conventions.
+During the [feature freeze](docs/reference/review-baseline.md#what-can-change), keep work focused on review, testing, documentation and confirmed blockers. Run the quality gates above before opening a [pull request](https://github.com/frangonf/deepblock/pulls). See [AGENTS.md](AGENTS.md) for repository conventions.
 
 ## Maintainer and support
 

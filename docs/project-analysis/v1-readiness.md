@@ -1,15 +1,15 @@
 # 1.0 release candidate
 
-This is a candidate for local testing. The scope below describes the source stack. Release approval, distribution and verification on physical devices are separate decisions.
+**Feature freeze.** Use the [pinned 1.0.0-rc.1 source and evidence](../reference/review-baseline.md) for [review week](../how-to/review-candidate.md). This page tracks production readiness. The table records the original milestones. The [roadmap](roadmap-status.md) covers the additional work in the frozen stack.
 
-| Sprint | Candidate behavior | Boundaries |
-| --- | --- | --- |
-| 0.4 | [OpenAPI and generated client types](../features/openapi-contract.md), [Week, commands, templates and reflection](../features/week-and-reflection.md), [local calendar preview](../features/calendar-ingestion.md) | Five HTTP operations, device-local named templates and local .ics files. No calendar credentials or subscription polling. |
-| 0.5 | [Opt-in foreground recording](../features/local-recording.md) and timeline | Desktop only. Linux X11 and a macOS adapter. No capture on Wayland or collection by the browser. |
-| 0.6 | Project attribution from explicit app and workspace mappings | No repository inference across SSH or terminal panes. Missing workspace evidence stays separate. |
-| 0.7 | Compare a mapped project with the effective intent and inspect evidence | A deterministic comparison. No trained classifier, productivity score or external processor. |
-| 0.8 | User-initiated floating focus card with undo and automatic expiry | DeepBlock owns the card. Other windows stay untouched. |
-| 1.0 | Versioned candidate, dependency notices, native and recovery checks | Production distribution requires the remaining release evidence below. |
+| Sprint | Candidate behavior                                                                                                                                                                                                 | Boundaries                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| 0.4    | [OpenAPI and generated client types](../features/openapi-contract.md), [Week, commands, templates and reflection](../features/week-and-reflection.md), [local calendar preview](../features/calendar-ingestion.md) | Five HTTP operations, device-local named templates and local .ics files. No calendar credentials or subscription polling. |
+| 0.5    | [Opt-in foreground recording](../features/local-recording.md) and timeline                                                                                                                                         | Desktop only. Linux X11 and a macOS adapter. No capture on Wayland or collection by the browser.                          |
+| 0.6    | Project attribution from explicit app and workspace mappings                                                                                                                                                       | No repository inference across SSH or terminal panes. Missing workspace evidence stays separate.                          |
+| 0.7    | Compare a mapped project with the effective intent and inspect evidence                                                                                                                                            | A deterministic comparison. No trained classifier, productivity score or external processor.                              |
+| 0.8    | User-initiated floating focus card with undo and automatic expiry                                                                                                                                                  | DeepBlock owns the card. Other windows stay untouched.                                                                    |
+| 1.0    | Versioned candidate, dependency notices, native and recovery checks                                                                                                                                                | Production distribution requires the remaining release evidence below.                                                    |
 
 ## Reproduce the checks
 
