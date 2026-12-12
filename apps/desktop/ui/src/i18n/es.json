@@ -676,9 +676,9 @@
     "title": "Semana",
     "previous": "Semana anterior",
     "next": "Semana siguiente",
-    "current": "Esta semana",
+    "current": "Hoy",
     "total": "Planes guardados · {{time}} programadas, sin bloques cancelados ni cambios sin guardar",
-    "partial": "El total semanal estará disponible cuando se carguen los siete días.",
+    "partial": "El total se mostrará cuando se carguen todos los días.",
     "retry": "Volver a cargar el día"
   },
   "commands": {
@@ -709,7 +709,7 @@
     "clear": "Quitar calendario",
     "loading": "Leyendo calendario…",
     "failed": "No se puede leer el calendario. Revisa el tamaño, las zonas horarias y las repeticiones.",
-    "empty": "No hay eventos esta semana.",
+    "empty": "No hay eventos en este período.",
     "allDay": "Todo el día",
     "untitled": "Evento sin título",
     "copy": "Copiar al planificador"
@@ -784,5 +784,23 @@
     "cancel": "Cancelar",
     "planned": "Planificadas para este día",
     "all": "Todos los proyectos"
+  },
+  "capacity": {
+    "url": "Dirección HTTPS o WebCal",
+    "load": "Consultar una vez",
+    "failed": "No se pudo cargar el calendario. Prueba con un archivo local.",
+    "month": "Mes",
+    "week": "Semana",
+    "start": "Disponible desde",
+    "end": "Reservar tiempo desde",
+    "gap": "{{time}} disponibles",
+    "conflict": "Compromisos solapados",
+    "pick": "Elige o arrastra una tarea para proponer una hora",
+    "offer": "Proponer a las {{time}}",
+    "full": "Sin hueco disponible",
+    "copy": "Copiar a fecha",
+    "copyDay": "Proponer una copia",
+    "next": "Mes siguiente",
+    "previous": "Mes anterior"
   }
 }

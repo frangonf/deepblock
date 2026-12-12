@@ -3,12 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { formatTime, formatMinutes, todayString } from '@/lib/utils';
+import { readCalendar } from '@/lib/feed';
 import type { Occurrence } from '@/lib/calendar';
 
-export function CalendarContext({ first, last }: { first: string; last: string }) {
+export function CalendarContext({ first, last, report }: { first: string; last: string; report: (events: Occurrence[] | null) => void }) {
   const { t } = useTranslation();
   const [file, setFile] = useState<File>();
-  const [state, setState] = useState<{ file: File; first: string; events?: Occurrence[] }>();
+  const [state, setState] = useState<{ file: File; first: string; last: string; events?: Occurrence[] }>();
+  const [url,setUrl] = useState('');
+  const [loading,setLoading] = useState(false);
+  const [failed,setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!file) return;
@@ -17,25 +21,46 @@ export function CalendarContext({ first, last }: { first: string; last: string }
     function finish(events?: Occurrence[]) {
       clearTimeout(timer);
       worker.terminate();
-      setState({ first, file: source, events });
+      setState({ first, last, file: source, events });
+      report(events ?? null);
     }
     const timer = setTimeout(() => finish(), 5000);
     worker.onmessage = event => finish(event.data ?? undefined);
     worker.onerror = () => finish();
     worker.postMessage({ file, first, last });
     return () => { clearTimeout(timer); worker.terminate(); };
-  }, [file, first, last]);
+  }, [file, first, last, report]);
   return <details className="rounded border border-line p-4">
     <summary className="cursor-pointer font-medium">{t('calendar.title')}</summary>
     <p className="my-3 text-sm text-muted">{t('calendar.hint')}</p>
-    <input ref={input} type="file" accept=".ics,text/calendar" className="max-w-full text-sm" aria-label={t('calendar.file')}
-      onChange={event => { setFile(event.target.files?.[0]); setState(undefined); }} />
-    {file && <Button variant="ghost" onClick={() => {
+    <form className="mb-3 flex flex-wrap gap-2" onSubmit={async e => {
+      e.preventDefault();
+      if (loading) return;
+      setLoading(true);
+      setFailed(false);
+      report(null);
+      setState(undefined);
+      setFile(undefined);
+      if (input.current) input.current.value = '';
+      try { setFile(await readCalendar(url, AbortSignal.timeout(10000))); }
+      catch { setFailed(true); }
+      finally { setLoading(false); }
+    }}>
+      <input className="db-control min-w-0 flex-1 p-2" type="password" autoComplete="off" disabled={loading} placeholder={t('capacity.url')} aria-label={t('capacity.url')} value={url} onChange={e => setUrl(e.target.value)}/>
+      <Button variant="outline" type="submit" disabled={!url.trim() || loading}>{t('capacity.load')}</Button>
+    </form>
+    {failed && <p role="alert">{t('capacity.failed')}</p>}
+    <input disabled={loading} ref={input} type="file" accept=".ics,text/calendar" className="max-w-full text-sm" aria-label={t('calendar.file')}
+      onChange={event => { setFile(event.target.files?.[0]); report(event.target.files?.length ? null : []); setState(undefined); setFailed(false); setUrl(''); }} />
+    {(file || failed) && <Button variant="ghost" onClick={() => {
       if (input.current) input.current.value = '';
       setFile(undefined);
       setState(undefined);
+      setFailed(false);
+      setUrl('');
+      report([]);
     }}>{t('calendar.clear')}</Button>}
-    {file && (state?.file !== file || state.first !== first ? <p role="status">{t('calendar.loading')}</p>
+    {file && (state?.file !== file || state.first !== first || state.last !== last ? <p role="status">{t('calendar.loading')}</p>
       : !state.events ? <p role="alert">{t('calendar.failed')}</p>
       : !state.events.length ? <p role="status">{t('calendar.empty')}</p>
       : <ul>{state.events.map(({ date, start, duration, label }, index) =>
