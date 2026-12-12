@@ -250,6 +250,23 @@ The separate planner task finds `isFixed`, `collisions`, `changes` and `openAlte
 
 Inspect `apps/desktop/ui/reports/mutation/planner.html` or `planner.json` after a run. In the initial sample, the remaining revision comparison cases involve a defensive guard on keys drawn from the union of both maps and empty field lists on added or removed blocks. Recheck these assumptions if the comparison changes. The sample measures only those functions.
 
+## ActivityWatch through the CLI and browser
+
+The regular Playwright suite builds `deepb`, starts `deepb serve` with a disposable SQLite database and runs a browser audit against a loopback ActivityWatch API fixture. Run just this flow from the repository root with the usual Playwright ports available.
+
+```bash
+mise exec -- pnpm -C apps/desktop/ui exec playwright test activitywatch.spec.ts
+```
+
+To run the same assertions through the real ActivityWatch query engine, supply an absolute path to a trusted [ActivityWatch release](https://github.com/ActivityWatch/activitywatch/releases) server executable. Tested with `aw-server-rust` v0.14.3 on Linux x86_64.
+
+```bash
+DEEPBLOCK_TEST_AW_SERVER=/absolute/path/to/aw-server-rust \
+  mise exec -- pnpm -C apps/desktop/ui exec playwright test activitywatch.spec.ts
+```
+
+This mode starts a separate testing process on loopback with temporary storage and legacy import disabled. It verifies a fresh device ID before posting synthetic window and AFK events. No watcher runs, and the test accepts no URL for an existing installation. Eight minutes in Code followed by 22 minutes away with another app open should produce 480 active seconds in Code. The test also checks an unavailable endpoint, repeated audits, voluntary outcomes, a future block, the previous revision, browser reload and server restart. Live desktop capture and OS permissions need separate checks.
+
 ## Daily planning and review checks
 
 On a production web build with disposable storage, open Notes directly with
