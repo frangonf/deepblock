@@ -135,7 +135,7 @@ pub(super) async fn restore_revision(
     let result = revision.clone();
     if matches!(request.mode, Mode::Commit) {
         state.commit_edit_async(plan).await?;
-        state.events.send_refresh("plan_revised");
+        state.events.send_day("plan_revised", &date);
     }
     Ok(Json(result))
 }

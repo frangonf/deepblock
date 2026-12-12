@@ -1,3 +1,4 @@
+import { affectedByDay, type LocalEvent, missedChange } from '@/lib/local-events';
 import { Commands } from '@/components/Commands';
 import { isTauriRuntime } from '@/lib/runtime';
 import { useRecordingStatus, changeRecording } from '@/lib/recording';
@@ -157,14 +158,29 @@ function DatasetApp() {
           disconnectToastShown = false;
           reconnectDelayMs = 250;
           if (isReconnect) {
-            void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => {});
+            void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => currentSocket.close());
           }
         };
+        let lastSequence: number | undefined;
         currentSocket.onmessage = (event) => {
-          const payload = JSON.parse(event.data) as { event?: string };
+          if (cancelled || socket !== currentSocket) return;
+          const payload = JSON.parse(event.data) as LocalEvent;
+          const gap = missedChange(lastSequence, payload.sequence);
+          lastSequence = payload.sequence;
+          if (gap) {
+            void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => currentSocket.close());
+            return;
+          }
           if (payload.event === 'dataset_replaced') void refreshDatasetIdentity().catch(() => {});
           if (payload.event === 'refresh') {
-            void queryClient.invalidateQueries();
+            const date = payload.date;
+            if (date) {
+              void queryClient.invalidateQueries({ predicate: q => affectedByDay(q.queryKey, date) });
+            } else if (payload.type?.startsWith('backlog_')) {
+              void queryClient.invalidateQueries({ queryKey: ['backlog'] });
+            } else {
+              void queryClient.invalidateQueries();
+            }
           }
           if (payload.event === 'mode_changed') {
             void queryClient.invalidateQueries({ queryKey: ['mode'] });

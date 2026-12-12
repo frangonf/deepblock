@@ -50,7 +50,7 @@ pub async fn revise_plan(
     append_revision(&mut plan, request.reason, copy_mode)?;
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("plan_revised");
+    state.events.send_day("plan_revised", &plan.date);
 
     Ok(Json(plan))
 }
@@ -60,7 +60,7 @@ pub async fn undo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
     let previous_plan = state.step_history_async(date, false).await?;
-    state.events.send_refresh("plan_undo");
+    state.events.send_day("plan_undo", &previous_plan.date);
 
     Ok(Json(previous_plan))
 }
@@ -70,7 +70,7 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
     let next_plan = state.step_history_async(date, true).await?;
-    state.events.send_refresh("plan_redo");
+    state.events.send_day("plan_redo", &next_plan.date);
 
     Ok(Json(next_plan))
 }
@@ -231,7 +231,7 @@ pub async fn replan_batch(
     }
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("plan_replanned");
+    state.events.send_day("plan_replanned", &plan.date);
 
     Ok(Json(plan))
 }

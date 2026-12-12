@@ -327,8 +327,8 @@ export async function setMode(mode: InteractionMode): Promise<ModeResponse> {
   });
 }
 
-export async function getPlan(date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(date ? `/plan/${date}` : '/plan/today');
+export async function getPlan(date?: string, signal?: AbortSignal): Promise<DayPlan> {
+  return apiFetch<DayPlan>(date ? `/plan/${date}` : '/plan/today', { signal });
 }
 
 function withDate(path: string, date?: string): string {

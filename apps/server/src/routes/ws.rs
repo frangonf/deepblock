@@ -81,7 +81,8 @@ pub async fn handle_socket_with(mut socket: WebSocket, state: AppState, keepaliv
                         break;
                     }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                // Reconnect forces a dataset check and full cache reconciliation.
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => break,
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             },
             _ = ping_ticker.tick() => {

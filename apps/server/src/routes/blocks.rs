@@ -408,7 +408,7 @@ pub async fn add_block(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("block_added");
+    state.events.send_day("block_added", &plan.date);
 
     Ok(Json(plan))
 }
@@ -464,7 +464,7 @@ pub async fn delete_block(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("block_deleted");
+    state.events.send_day("block_deleted", &plan.date);
 
     Ok(Json(plan))
 }
@@ -538,7 +538,7 @@ pub async fn patch_block(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("block_updated");
+    state.events.send_day("block_updated", &plan.date);
 
     Ok(Json(plan))
 }
@@ -625,7 +625,7 @@ pub async fn move_block(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("block_moved");
+    state.events.send_day("block_moved", &plan.date);
 
     Ok(Json(plan))
 }
@@ -695,7 +695,7 @@ pub async fn reposition_block(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("block_repositioned");
+    state.events.send_day("block_repositioned", &plan.date);
 
     Ok(Json(plan))
 }
@@ -749,7 +749,7 @@ pub async fn add_artifact(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("artifact_added");
+    state.events.send_day("artifact_added", &plan.date);
 
     Ok(Json(plan))
 }
@@ -812,7 +812,7 @@ pub async fn remove_artifact(
     });
 
     let plan = state.commit_edit_async(plan).await?;
-    state.events.send_refresh("artifact_removed");
+    state.events.send_day("artifact_removed", &plan.date);
 
     Ok(Json(plan))
 }

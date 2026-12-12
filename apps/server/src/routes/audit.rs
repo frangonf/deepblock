@@ -42,7 +42,7 @@ pub async fn audit_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan
         }
     }
     state.save_plan_async(&current).await?;
-    state.events.send_refresh("plan_audited");
+    state.events.send_day("plan_audited", &current.date);
 
     Ok(Json(current))
 }
