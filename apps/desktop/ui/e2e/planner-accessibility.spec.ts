@@ -21,14 +21,13 @@ test('keyboard planning and fixed-time message meet automated accessibility chec
   const date = '2062-02-05';
   await planScene(request, date);
   await openScene(page, date, 'en', 'dark');
-  const outline = page.getByTestId('calendar-event').filter({ hasText: 'Outline' });
+  const target = page.getByRole('button', { name: 'Outline 08:00 – 09:00 · 1h focus proposed', exact: true });
   await expect(page.locator('.planner-time-label--hour').first()).toHaveText('00:00');
   await page.getByTestId('planner-calendar-column').evaluate((node) => {
     node.scrollTop = node.scrollHeight / 3 - 16;
   });
-  await expect(outline).toBeInViewport();
+  await expect(target).toBeInViewport();
   await audit(page, 'Calendar');
-  const target = outline.locator('xpath=ancestor::*[@data-event-id][1]');
   await target.focus();
   await target.press('Enter');
   await page.getByLabel('Duration (minutes)', { exact: true }).fill('90');
