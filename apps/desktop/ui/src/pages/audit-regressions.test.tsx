@@ -37,7 +37,7 @@ it('keeps a rejected block edit open and reports the scheduling error', async ()
   expect(await screen.findByRole('alert')).toHaveTextContent('Cascade exceeds 24:00');
   expect(close).not.toHaveBeenCalled();
 });
-it('renders line breaks in the note prompt', async () => { vi.mocked(api.getNote).mockResolvedValue({ content: '' }); page(<NotesPage />); const editor = await screen.findByRole('textbox'); expect(editor.getAttribute('placeholder')).toContain('\n\n'); expect(editor.getAttribute('placeholder')).not.toContain('\\n'); });
+it('renders line breaks in the note prompt', async () => { vi.mocked(api.getNote).mockResolvedValue({ content: '', version: 'empty' }); page(<NotesPage />); const editor = await screen.findByRole('textbox'); expect(editor.getAttribute('placeholder')).toContain('\n\n'); expect(editor.getAttribute('placeholder')).not.toContain('\\n'); });
 it('shows one useful empty backlog state', async () => { vi.mocked(api.getBacklog).mockResolvedValue([]); page(<BacklogPage />); expect(await screen.findByText('Your backlog is clear')).toBeInTheDocument(); expect(screen.queryByText('No tasks here yet.')).not.toBeInTheDocument(); });
 it('provides task-oriented help', () => { page(<HelpPage />); expect(screen.getByRole('link', { name: 'Open planner' })).toBeInTheDocument(); expect(screen.getByText('Save a revised plan')).toBeInTheDocument(); expect(screen.queryByText(/webdriver/)).not.toBeInTheDocument(); });
 it('allows a future draft and saves to the selected date', async () => {

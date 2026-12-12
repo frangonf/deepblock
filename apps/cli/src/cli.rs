@@ -170,6 +170,8 @@ pub enum NoteCommand {
         date: Option<String>,
         #[arg(long)]
         content: String,
+        #[arg(long)]
+        base_version: Option<String>,
     },
 }
 
@@ -402,7 +404,7 @@ mod tests {
 
         match cli.command {
             Some(Command::Note {
-                command: NoteCommand::Save { date, content },
+                command: NoteCommand::Save { date, content, .. },
             }) => {
                 assert_eq!(date.as_deref(), Some("2026-04-16"));
                 assert_eq!(content, "Ship it");

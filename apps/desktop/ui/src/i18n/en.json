@@ -452,7 +452,12 @@
     "loadingNote": "Loading note…",
     "loadFailed": "Could not load this note. Try again before editing.",
     "saveFailed": "Save failed. Your edits are retained; retry saving.",
-    "saved": "Saved"
+    "saved": "Saved",
+    "conflict": "This note changed elsewhere. Compare the saved text below with your draft in the editor.",
+    "empty": "Empty note",
+    "useSaved": "Discard my draft and use saved text",
+    "keepMine": "Replace saved text with my draft",
+    "paused": "Autosave paused"
   },
   "reality": {
     "activityAudit": "Activity audit",

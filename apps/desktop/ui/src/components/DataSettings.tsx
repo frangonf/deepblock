@@ -102,9 +102,7 @@ export function DataSettings() {
       .getQueryCache()
       .findAll({ queryKey: ["note-draft"] })) {
       if (query.state.data != null)
-        entries[`query:${JSON.stringify(query.queryKey)}`] = String(
-          query.state.data,
-        );
+        entries[`query:${JSON.stringify(query.queryKey)}`] = JSON.stringify(query.state.data);
     }
     const content = JSON.stringify(entries, null, 2);
     if (isTauriRuntime()) {

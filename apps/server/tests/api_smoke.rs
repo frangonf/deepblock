@@ -1208,3 +1208,32 @@ async fn language_is_request_scoped_and_note_creation_preserves_existing_markdow
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(state.load_note(&today_string()).unwrap().unwrap(), note);
 }
+
+#[tokio::test]
+async fn concurrent_note_writes_detect_conflicts_and_allow_lost_ack_retries() {
+    let dir = tempdir().unwrap();
+    let app = app(AppState::for_test(dir.path()));
+    let path = "/notes/2044-02-11";
+    let (_, saved) = request(&app, "GET", path, None).await;
+    let write = |text| {
+        request(
+            &app,
+            "PUT",
+            path,
+            Some(serde_json::json!({
+                "content":text, "base_version":saved["version"]
+            })),
+        )
+    };
+    let (a, b) = tokio::join!(write("A"), write("B"));
+    let (winner, loser) = if a.0 == StatusCode::OK {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    assert_eq!(winner.0, StatusCode::OK);
+    assert_eq!(loser.0, StatusCode::CONFLICT);
+    assert_eq!(loser.1["detail_code"], "note_changed");
+    assert_eq!(request(&app, "GET", path, None).await.1, winner.1);
+    assert_eq!(write(winner.1["content"].as_str().unwrap()).await, winner);
+}

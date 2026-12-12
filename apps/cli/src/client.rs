@@ -293,13 +293,17 @@ impl DeepBlockClient {
         &self,
         date: Option<&str>,
         content: String,
+        base_version: Option<String>,
     ) -> Result<NoteContentResponse> {
         let date = date.map(ToOwned::to_owned).unwrap_or_else(today_string);
 
         self.send_json(
             self.client
                 .put(format!("{}/notes/{date}", self.base_url))
-                .json(&SaveNoteRequest { content }),
+                .json(&SaveNoteRequest {
+                    content,
+                    base_version,
+                }),
         )
         .await
     }
