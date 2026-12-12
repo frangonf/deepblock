@@ -1,4 +1,5 @@
 mod portability;
+mod recording;
 use portability::{desktop_export_bundle, desktop_export_drafts, desktop_import_preview};
 use std::time::{Duration, Instant};
 
@@ -248,6 +249,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(managed_children)
+        .manage(recording::Recorder::default())
         .manage(runtime_state.clone())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -301,6 +303,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            recording::recording_status,
+            recording::recording_control,
+            recording::recording_samples,
             desktop_metadata,
             desktop_distribution_status,
             desktop_install_bundled_cli,

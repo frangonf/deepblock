@@ -1,4 +1,6 @@
 import { Commands } from '@/components/Commands';
+import { isTauriRuntime } from '@/lib/runtime';
+import { useRecordingStatus, changeRecording } from '@/lib/recording';
 import { useLocalClock } from '@/hooks/use-local-clock';
 import { useTranslation } from 'react-i18next';
 import { displayValue, translate } from '@/i18n';
@@ -10,6 +12,7 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart4,
+  Radio,
   CalendarDays,
   BookOpenText,
   KanbanSquare,
@@ -39,6 +42,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 const ActivityWatchPage = lazy(() => import('@/pages/ActivityWatchPage').then((module) => ({ default: module.ActivityWatchPage })));
 const PlannerPage = lazy(() => import('@/pages/PlannerPage').then((module) => ({ default: module.PlannerPage })));
+const RecordingPage = lazy(() => import('@/pages/RecordingPage').then(module => ({ default: module.RecordingPage })));
 const WeekPage = lazy(() => import('@/pages/WeekPage').then(module => ({ default: module.WeekPage })));
 const ComparePage = lazy(() => import('@/pages/ComparePage').then((module) => ({ default: module.ComparePage })));
 const RealityPage = lazy(() => import('@/pages/RealityPage').then((module) => ({ default: module.RealityPage })));
@@ -57,6 +61,7 @@ type NavItem = {
 
 function routeTitle(pathname: string) {
   switch (pathname) {
+    case '/recording': return translate('record.title');
     case '/week': return translate('week.title');
     case '/compare':
       return translate('app.compareRevisions');
@@ -93,6 +98,8 @@ function DatasetApp() {
     { to: '/settings', label: t('app.settings'), icon: Settings2 },
     { to: '/help', label: t('app.help'), icon: BookOpenText },
   ];
+  const recorder = useRecordingStatus();
+  if (isTauriRuntime()) navItems.push({ to: '/recording', label: t('record.title'), icon: Radio });
   useNoteUnloadWarning();
   const location = useLocation();
   const [selectedDate] = useSelectedDate();
@@ -211,6 +218,8 @@ function DatasetApp() {
       <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <header className="app-header">
         <span className="min-w-0 truncate text-sm text-muted">{t('app.workspace')} {title}</span>
+        {recorder.data && recorder.data.state !== 'off' && <NavLink to="/recording" title={t(`record.${recorder.data.state}`)}
+          aria-label={t(`record.${recorder.data.state}`)} className="shrink-0 text-danger"><Radio className="size-5" /></NavLink>}
         <Commands date={selectedDate} />
         <Button
           variant="ghost"
@@ -248,6 +257,7 @@ function DatasetApp() {
             <Routes>
               <Route path="/" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
               <Route path="/planner" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
+              {isTauriRuntime() && <Route path="/recording" element={<RecordingPage />} />}
               <Route path="/week" element={<WeekPage />} />
               <Route path="/compare" element={<ComparePage />} />
               <Route path="/reality" element={<RealityPage />} />
@@ -273,7 +283,10 @@ export default function App() {
   useEffect(() => {
     let active = true;
     void initializeDataset().then(() => { if (active) setReady(true); }).catch((error: unknown) => { if (active) setError(String(error)); });
-    const replaced = () => setChanged(true);
+    const replaced = () => {
+      if (isTauriRuntime()) void changeRecording('stop').catch(() => {});
+      setChanged(true);
+    };
     window.addEventListener(datasetChangedEvent, replaced);
     return () => { active = false; window.removeEventListener(datasetChangedEvent, replaced); };
   }, []);

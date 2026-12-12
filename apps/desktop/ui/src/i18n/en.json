@@ -654,7 +654,8 @@
     "homeMissing": "HOME is not set",
     "runtimeLock": "Could not access the ActivityWatch process.",
     "binaryMissing": "Bundled binary path not found.",
-    "launchFailed": "Could not open the installed ActivityWatch app."
+    "launchFailed": "Could not open the installed ActivityWatch app.",
+    "recordingFailed": "Could not access local recording. Check storage and desktop access."
   },
   "suggestions": {
     "adjust_estimate": "Adjust the next revision or update your estimates for this kind of work.",
@@ -711,5 +712,27 @@
     "allDay": "All day",
     "untitled": "Untitled event",
     "copy": "Copy to planner"
+  },
+  "record": {
+    "title": "Recording",
+    "privacy": "Only if you start recording, DeepBlock samples the foreground app identifier every 15 seconds, including while hidden. No window titles, URLs, keys or screenshots. Samples stay on this device outside backups. Data older than seven days is removed on access. Quit or stop to end recording.",
+    "off": "Recording is off",
+    "starting": "Waiting for a foreground sample",
+    "paused": "Recording paused",
+    "recording": "Recording foreground apps",
+    "unavailable": "Recording requested but a sample was unavailable. Stop to end the session.",
+    "unsupported": "Requires macOS or Linux X11 with xprop.",
+    "exclusions": "Exclude exact app identifiers, separated by commas",
+    "start": "Start local recording",
+    "stop": "Stop",
+    "pause": "Pause",
+    "resume": "Resume",
+    "erase": "Delete observations",
+    "confirm": "Stop and delete all local observations",
+    "cancel": "Cancel",
+    "timeline": "Foreground timeline",
+    "coverage": "A window in front does not imply attention. Switches, exclusions and gaps are unknown. Times outside the observations are unmeasured.",
+    "empty": "No observed intervals for this day.",
+    "unknown": "Unknown"
   }
 }

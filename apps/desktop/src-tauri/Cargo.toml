@@ -18,6 +18,9 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
 deepblock-server = { path = "../../server" }
+chrono.workspace = true
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
+uuid.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
