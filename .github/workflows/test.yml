@@ -149,6 +149,9 @@ jobs:
     if: needs.actions.outputs.lightweight-only != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    env:
+      # Playwright compiles the Rust server; see the Rust jobs for why mbx is off.
+      MBX_DISABLE: "1"
     permissions:
       contents: read # Check out shared UI and backend fixtures.
     steps:
@@ -166,6 +169,12 @@ jobs:
           mise install --locked node pnpm rust mr-boxington shellcheck
           mise exec -- rustup component add rust-docs
           pnpm install --frozen-lockfile
+      - name: Restore Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v1-rust
+          # Pull requests can read main's cache but not each other's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Audit dependencies
         run: pnpm audit -r
       - name: Helper quality gates

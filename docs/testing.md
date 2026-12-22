@@ -284,7 +284,7 @@ Jobs:
 - **Workflow lint:** actionlint + locked ShellCheck + strict zizmor audit (`mise run actions:audit` over `.github`).
 - **Rust lint:** fmt and clippy.
 - **Rust tests:** locked workspace and doc tests.
-- **Rust caching:** both Rust jobs run plain Cargo (`MBX_DISABLE=1`) so `rust-cache` can keep compiled dependencies in `target/`. Only runs on `main` save the cache; PRs restore it.
+- **Rust caching:** both Rust jobs and Desktop UI run plain Cargo (`MBX_DISABLE=1`) so `rust-cache` can keep compiled dependencies in `target/`. Only runs on `main` save the cache; PRs restore it.
 - **Desktop UI:** `pnpm audit -r`, fail-fast helper lint/tests, license bundle/policy checks, and version checks before Chromium setup, then eslint, typecheck, unit tests, frontend build, and browser tests.
 
 `.github/workflows/release.yml` runs only on manual dispatch. It tests the selected commit, builds macOS ARM64 and Debian amd64 packages, runs native Linux and Debian 12/13 installation checks, and uploads a checksummed `release-candidate` Actions artifact. It does not publish a release. See [QA builds](releases.md).
