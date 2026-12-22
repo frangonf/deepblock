@@ -85,7 +85,7 @@ pnpm run test:e2e:tauri
 
 ### CI
 
-`.github/workflows/test.yml` runs on push to `main`, pull requests, and on manual dispatch (`workflow_dispatch`). Changes limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore` run only Workflow lint on PRs and skip the workflow on pushes to `main`. Other changes and manual dispatch run all jobs. Keep PR filtering at the job level so skipped jobs satisfy required checks. Jobs:
+`.github/workflows/test.yml` runs on push to `main`, pull requests, twice weekly on `main` (cache refresh), and on manual dispatch (`workflow_dispatch`). Changes limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore` run only Workflow lint on PRs and skip the workflow on pushes to `main`. Other changes, scheduled runs and manual dispatch run all jobs. Keep PR filtering at the job level so skipped jobs satisfy required checks. Jobs:
 
 - **Workflow lint** — `actionlint` (with locked `shellcheck`) over `.github/workflows/*.yml` and strict `zizmor --pedantic --no-ignores .github` audit (also run locally via `hk.pkl`)
 - **Rust lint** — Cargo formatting and clippy (`-D warnings`)
