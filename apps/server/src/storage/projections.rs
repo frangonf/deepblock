@@ -96,7 +96,7 @@ impl PlanningStore {
         };
         let mut stmt = db.prepare_cached(&format!(
             "SELECT c.date,c.block_id,c.label FROM block_search s
-            JOIN calendar_blocks c ON c.row_id=s.rowid WHERE {predicate}
+            JOIN calendar_blocks c ON c.row_id=s.rowid WHERE ({predicate}) AND c.cancelled=0
             ORDER BY c.date DESC,c.position LIMIT 100"
         ))?;
         Ok(stmt

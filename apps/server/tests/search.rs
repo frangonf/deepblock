@@ -82,3 +82,49 @@ async fn calendar_and_literal_search_follow_active_content_across_edits_and_reop
     .await;
     assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn search_skips_cancelled_blocks_for_long_and_short_terms() {
+    let dir = tempfile::tempdir().unwrap();
+    let router = app(AppState::for_test(dir.path()));
+    let edit = "/plan/replan?date=2055-02-02";
+    let (_, plan) = request(
+        &router,
+        "POST",
+        edit,
+        Some(json!({"operations":[
+            {"op":"create","label":"Review budget","start":"10:00","duration":30},
+            {"op":"create","label":"Budget call","start":"11:00","duration":30,"next_action":"Ask qz"}
+        ]})),
+    )
+    .await;
+    let blocks = plan["revisions"][0]["blocks"].as_array().unwrap();
+    let (review, call) = (
+        blocks[0]["id"].as_str().unwrap(),
+        blocks[1]["id"].as_str().unwrap(),
+    );
+    let search = async |query: &str| {
+        let (_, hits) = request(&router, "POST", "/search", Some(json!({"query":query}))).await;
+        let mut ids: Vec<_> = hits
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|hit| hit["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort_by_key(|id| review != id);
+        ids
+    };
+    assert_eq!(search("budget").await, [review, call]);
+    assert_eq!(search("qz").await, [call]);
+
+    let set = async |status: &str| {
+        let update = json!({"op":"update","block_id":call,"status":status});
+        request(&router, "POST", edit, Some(json!({"operations":[update]}))).await
+    };
+    set("cancelled").await;
+    assert_eq!(search("budget").await, [review]);
+    // Terms under three characters bypass the trigram index.
+    assert!(search("qz").await.is_empty());
+    set("proposed").await;
+    assert_eq!(search("qz").await, [call]);
+}
