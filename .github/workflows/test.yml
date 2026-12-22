@@ -9,6 +9,10 @@ on:
       - "README.md"
       - "AGENTS.md"
       - ".gitignore"
+  schedule:
+    # Dependabot auto-merges start no run on main, and unused caches expire after
+    # 7 days. These runs keep the caches that PRs restore current.
+    - cron: "17 5 * * 2,5"
   pull_request: {} # Keep required PR checks reporting; filter jobs below.
 
 permissions: {}
