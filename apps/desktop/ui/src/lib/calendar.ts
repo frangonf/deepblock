@@ -11,7 +11,6 @@ export function calendarWeek(text: string, first: string, last: string): Occurre
   const days = Array.from({ length: 31 }, (_, i) => shiftDate(first, i)).filter(date => date <= last);
   const midnight = (date: string) => new Date(date + 'T00:00:00').getTime();
   const limit = midnight(shiftDate(last, 1));
-  let budget = 20000;
 
   function checkZones(component: ICAL.Component) {
     for (const field of ['dtstart', 'dtend']) {
@@ -65,7 +64,9 @@ export function calendarWeek(text: string, first: string, last: string): Occurre
     const replacements = overrides.get(uidOf(component)) ?? new Map<string, ICAL.Component>();
     // Without an explicit list, ical.js applies every override in the file to every series.
     const event = new ICAL.Event(component, { exceptions: [...replacements.values()] });
-    const iterator = event.iterator();
+    // Limit each series separately so one long calendar history cannot use up the others' share.
+    let budget = 20000;
+    const iterator = event.iterator(nearbyStart(event, midnight(first)));
     for (let time = iterator.next(); time; time = iterator.next()) {
       if (--budget < 0) throw new RangeError();
       if (time.toJSDate().getTime() >= limit) break;
@@ -75,6 +76,28 @@ export function calendarWeek(text: string, first: string, last: string): Occurre
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? -1) - (b.start ?? -1));
+}
+
+// A daily or weekly rule repeats in whole-day steps, so skipping a multiple of its interval
+// keeps the same dates. Rules that count occurrences or combine other parts start at the beginning.
+function nearbyStart(event: ICAL.Event, from: number) {
+  const { component, startDate } = event;
+  const rules = component.getAllProperties('rrule');
+  const rule = rules[0]?.getFirstValue();
+  if (rules.length !== 1 || !(rule instanceof ICAL.Recur) || component.hasProperty('rdate')) return startDate;
+  const period = rule.freq === 'DAILY' ? 1 : rule.freq === 'WEEKLY' ? 7 : 0;
+  if (!period || rule.count || Object.keys(rule.parts).some(part => part !== 'BYDAY')) return startDate;
+  // A change to later occurrences can shift them by any amount.
+  if (event.rangeExceptions.length) return startDate;
+  const step = period * rule.interval;
+  const day = 86400000;
+  // Stay two days clear of the window, beyond any timezone or daylight saving difference.
+  const gap = (from - startDate.toJSDate().getTime()) / day - event.duration.toSeconds() / 86400 - 2;
+  const steps = Math.floor(gap / step);
+  if (!(steps > 0)) return startDate;
+  const start = startDate.clone();
+  start.adjust(steps * step, 0, 0, 0);
+  return start;
 }
 
 function isCancelled(component: ICAL.Component) {

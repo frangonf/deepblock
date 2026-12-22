@@ -53,3 +53,31 @@ it('carries a change to this and later occurrences forward', () => {
 it('rejects overrides with a missing timezone definition', () => {
   expect(() => calendar(weekly('team'), ['UID:team','RECURRENCE-ID:20510508T100000','DTSTART;TZID=Unknown:20510508T150000'])).toThrow();
 });
+it('reads many daily series that started years ago', () => {
+  const series = Array.from({ length: 40 }, (_, index) =>
+    ['UID:' + index,'SUMMARY:Standup','DTSTART:19900101T090000','DTEND:19900101T091500','RRULE:FREQ=DAILY']);
+  expect(calendar(...series)).toHaveLength(280);
+});
+it('gives each counted series its own limit', () => {
+  const series = Array.from({ length: 3 }, (_, index) =>
+    ['UID:' + index,'SUMMARY:Standup','DTSTART:20250101T090000','DTEND:20250101T091500','RRULE:FREQ=DAILY;COUNT=15000']);
+  expect(calendar(...series)).toHaveLength(21);
+  expect(() => calendar(['UID:dense','SUMMARY:Dense','DTSTART:20510101T000000','RRULE:FREQ=MINUTELY'])).toThrow();
+});
+it.each([
+  ['DTSTART:20320301T093000', 'RRULE:FREQ=DAILY;INTERVAL=3'],
+  ['DTSTART:20320302T093000', 'RRULE:FREQ=DAILY;INTERVAL=2;BYDAY=MO,WE,FR'],
+  ['DTSTART:20320304T093000', 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'],
+  ['DTSTART:20320304T093000', 'RRULE:FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=SU,TH'],
+  ['DTSTART:20320318T093000', 'RRULE:FREQ=WEEKLY;INTERVAL=3;UNTIL=20510511T000000;BYDAY=TU,WE'],
+  ['DTSTART;VALUE=DATE:20320301', 'RRULE:FREQ=DAILY;INTERVAL=5'],
+  ['DTSTART:20320308T220000', 'DURATION:P3D', 'RRULE:FREQ=WEEKLY;INTERVAL=2'],
+  ['DTSTART:20320301T093000', 'RRULE:FREQ=DAILY', 'EXDATE:20320305T093000,20510509T093000,20510512T093000'],
+])('skips ahead without changing the dates of %s %s', (...lines) => {
+  // An RDATE long before the window disables skipping and adds nothing visible.
+  const event = ['UID:one','SUMMARY:One',...lines];
+  const early = lines[0].includes('DATE:') ? 'RDATE;VALUE=DATE:20320302' : 'RDATE:20320302T093000';
+  const expected = calendar([...event, early]);
+  expect(expected).not.toEqual([]);
+  expect(calendar(event)).toEqual(expected);
+});
