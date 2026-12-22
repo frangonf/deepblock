@@ -62,10 +62,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Reclaim runner disk for Rust checks
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghcup
-          df -h /
       - name: Install desktop development dependencies
         timeout-minutes: 8
         uses: $/.github/actions/setup-apt
@@ -83,6 +79,9 @@ jobs:
           mise exec -- rustup component add rustfmt clippy
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Pull requests can read main's cache but not each other's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: mise exec -- cargo fmt --all -- --check
       - name: Clippy
@@ -103,10 +102,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Reclaim runner disk for Rust tests
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghcup
-          df -h /
       - name: Install desktop development dependencies
         timeout-minutes: 8
         uses: $/.github/actions/setup-apt
@@ -126,6 +121,9 @@ jobs:
           tool: cargo-nextest@0.9.150
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Pull requests can read main's cache but not each other's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
         run: |
           df -h . "$RUNNER_TEMP"
