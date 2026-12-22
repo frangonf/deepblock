@@ -986,6 +986,11 @@
     "found": "{{value}} archivos disponibles",
     "id": "Identificador de tarea cifrada",
     "preview": "Descifrar para revisar",
+    "remove": "Quitar de la bandeja",
+    "removeHint": "Se eliminará el archivo cifrado para todos los dispositivos. Las tareas aceptadas no se borran.",
+    "removeConfirm": "Eliminar archivo",
+    "keep": "Conservar archivo",
+    "removed": "Se quitó de la bandeja.",
     "error": "Comprueba el origen, el token, la conexión y la frase de acceso."
   },
   "canvas": {

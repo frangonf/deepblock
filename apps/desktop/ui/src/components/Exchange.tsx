@@ -29,7 +29,7 @@ export function Exchange({preview}:{preview:(data:ImportPreview)=>void}) {
     {!isTauriRuntime() && <a className="underline" href="/capture.html" target="_blank" rel="noreferrer">{t('exchange.quick')}</a>}
     {!globalThis.crypto?.subtle ? <p>{t('exchange.unsupported')}</p> :
     <fieldset className="mt-3 grid min-w-0 gap-3 text-sm" disabled={busy}>
-      {entry ? <>
+      {entry && <>
         <p className="break-all">{entry.label}</p>
         <Button onClick={()=>void run(async()=>{
           await acceptCapture(entry.id,entry.label);
@@ -38,7 +38,9 @@ export function Exchange({preview}:{preview:(data:ImportPreview)=>void}) {
           show(t('exchange.imported'));
         })}>{t('exchange.add')}</Button>
         <Button variant="ghost" onClick={()=>review(undefined)}>{t('dataSettings.cancel')}</Button>
-      </> : <>
+      </>}
+      {/* Stay mounted during review so the inbox returns with the same file selected. */}
+      <div className={entry ? 'hidden' : 'contents'}>
         <label>{t('exchange.passphrase')}<Input type="password" autoComplete="off" value={secret} onChange={e=>enter(e.target.value)}/></label>
         <label>{t('exchange.open')}<Input className="max-w-full" type="file" accept=".json" disabled={secret.trim().length<16} onChange={e=>{
           const file=e.target.files?.[0];
@@ -64,7 +66,7 @@ export function Exchange({preview}:{preview:(data:ImportPreview)=>void}) {
           } else saveEnvelope(content);
           show(t('exchange.saved'));
         })}>{t('exchange.snapshot')}</Button>
-      </>}
+      </div>
       <p role="status">{busy?t('planner.saving'):message}</p>
     </fieldset>}
   </details>;

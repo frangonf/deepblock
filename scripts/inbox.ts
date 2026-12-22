@@ -1,7 +1,7 @@
 // Standalone opt-in courier. It has no connection to the planning API.
 import {createServer} from 'node:http';
 import {randomUUID,timingSafeEqual} from 'node:crypto';
-import {mkdirSync,writeFileSync,readFileSync,readdirSync,lstatSync} from 'node:fs';
+import {mkdirSync,writeFileSync,readFileSync,readdirSync,lstatSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 
 const validId=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -34,7 +34,7 @@ export function inbox(directory:string,token:string,origins:string[]) {
       res.setHeader('Access-Control-Allow-Origin',origin);
       res.setHeader('Vary','Origin');
       res.setHeader('Access-Control-Allow-Headers','authorization,content-type');
-      res.setHeader('Access-Control-Allow-Methods','GET,POST');
+      res.setHeader('Access-Control-Allow-Methods','GET,POST,DELETE');
     }
     if(req.method==='OPTIONS') return send(204);
     const supplied=Buffer.from(req.headers.authorization??'');
@@ -53,13 +53,18 @@ export function inbox(directory:string,token:string,origins:string[]) {
         writeFileSync(join(directory,id),data,{flag:'wx',mode:0o600});
         return send(201,{id});
       }
-      if(req.method!=='GET') return send(405);
+      const remove=req.method==='DELETE' && req.url!=='/inbox';
+      if(req.method!=='GET' && !remove) return send(405);
       if(req.url==='/inbox') return send(200,readdirSync(directory).filter(name=>validId.test(name)).slice(0,500));
       const id=req.url?.startsWith('/inbox/')?req.url.slice(7):'';
       if(!validId.test(id)) return send(404);
       const file=join(directory,id);
-      const stat=lstatSync(file);
-      if(!stat.isFile() || stat.size>limit) return send(404);
+      const stat=lstatSync(file,{throwIfNoEntry:false});
+      if(!stat?.isFile() || stat.size>limit) return send(404);
+      if(remove) {
+        unlinkSync(file);
+        return send(204);
+      }
       return send(200,JSON.parse(envelope(readFileSync(file,'utf8'))));
     } catch {return send(400);}
   });

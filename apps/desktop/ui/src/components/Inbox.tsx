@@ -15,19 +15,30 @@ export function Inbox({send,receive,ready}:Props) {
   const [current,choose]=useState('');
   const [busy,wait]=useState(false);
   const [message,show]=useState('');
-  function reset() { display([]);choose('');show(''); }
-  async function request(action:'send'|'list'|'read') {
+  // The ID awaiting confirmation. Choosing another file withdraws the request.
+  const [removing,confirmRemoval]=useState('');
+  function reset() { display([]);choose('');confirmRemoval('');show(''); }
+  async function request(action:'send'|'list'|'read'|'remove') {
     wait(true);show('');
     try {
       const url=new URL(address);
       if (url.protocol!=='https:' || url.origin!==address || !/^[0-9a-f]{64}$/.test(token)) throw new TypeError();
-      if(action==='read' && !validId.test(current)) throw new TypeError();
+      const single=action==='read' || action==='remove';
+      if(single && !validId.test(current)) throw new TypeError();
       const body=action==='send' && send?await send():undefined;
-      const response=await fetch(url.origin+'/inbox'+(action==='read'?'/'+current:''),{
-        method:body?'POST':'GET',body,
+      const response=await fetch(url.origin+'/inbox'+(single?'/'+current:''),{
+        method:action==='remove'?'DELETE':body?'POST':'GET',body,
         headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
         cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(10000),
       });
+      if(action==='remove') {
+        // Another device may have removed it already.
+        if(!response.ok && response.status!==404) throw new TypeError();
+        const remaining=files.filter(id=>id!==current);
+        display(remaining);choose(remaining[0]??'');confirmRemoval('');
+        show(t('inbox.removed'));
+        return;
+      }
       const reader=response.body?.getReader();
       if(!response.ok || !reader) throw new TypeError();
       const decoder=new TextDecoder();
@@ -62,10 +73,15 @@ export function Inbox({send,receive,ready}:Props) {
       <label>{t('inbox.token')}<Input type="password" autoComplete="off" value={token} onChange={e=>{reset();setToken(e.target.value);}}/></label>
       <Button variant="outline" type="button" disabled={!address || !token || (!!send && !ready)} onClick={()=>void request(send?'send':'list')}>{send?t('inbox.send'):t('inbox.refresh')}</Button>
       {!!files.length && <>
-        <Select aria-label={t('inbox.id')} value={current} onChange={e=>choose(e.target.value)}>
+        <Select aria-label={t('inbox.id')} value={current} onChange={e=>{choose(e.target.value);confirmRemoval('');}}>
           {files.map(id=><option key={id} value={id}>{id}</option>)}
         </Select>
         <Button type="button" disabled={!ready} onClick={()=>void request('read')}>{t('inbox.preview')}</Button>
+        {removing===current ? <>
+          <p>{t('inbox.removeHint')}</p>
+          <Button variant="danger" type="button" onClick={()=>void request('remove')}>{t('inbox.removeConfirm')}</Button>
+          <Button variant="outline" type="button" onClick={()=>confirmRemoval('')}>{t('inbox.keep')}</Button>
+        </> : <Button variant="outline" type="button" onClick={()=>confirmRemoval(current)}>{t('inbox.remove')}</Button>}
       </>}
       <p className="break-all" role="status">{message}</p>
     </fieldset>

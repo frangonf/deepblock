@@ -986,6 +986,11 @@
     "found": "{{value}} files available",
     "id": "Encrypted task ID",
     "preview": "Decrypt for review",
+    "remove": "Remove from inbox",
+    "removeHint": "This deletes the encrypted file for every device. Accepted tasks stay in the backlog.",
+    "removeConfirm": "Remove file",
+    "keep": "Keep file",
+    "removed": "Removed from the inbox.",
     "error": "Check the origin, token, connection and passphrase."
   },
   "canvas": {
