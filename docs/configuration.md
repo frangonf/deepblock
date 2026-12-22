@@ -221,6 +221,10 @@ The settings editor sends only changed fields. A concurrent change to another
 field survives a save. The default block duration must be 15–480 minutes and
 within the configured block limits. Rounding must be at least one minute.
 
+Earlier versions could save block settings outside these ranges. On startup the
+server moves such values to the nearest allowed one and logs a warning. The file
+keeps its original values until the next settings change is saved.
+
 Read the storage generation before updating settings. The example uses `jq`
 to extract the generation from storage status.
 
