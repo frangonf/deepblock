@@ -56,6 +56,9 @@ jobs:
     if: needs.actions.outputs.lightweight-only != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    env:
+      # mbx builds outside target/, which left rust-cache with no compiled crates.
+      MBX_DISABLE: "1"
     permissions:
       contents: read # Check out code for Rust quality gates.
     steps:
@@ -80,6 +83,7 @@ jobs:
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          prefix-key: v1-rust
           # Pull requests can read main's cache but not each other's.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
@@ -94,6 +98,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
+      # mbx builds outside target/, which left rust-cache with no compiled crates.
+      MBX_DISABLE: "1"
       # Bound test artifact/linker size on hosted runners; assertions stay enabled.
       CARGO_PROFILE_TEST_DEBUG: "0"
     permissions:
@@ -122,6 +128,7 @@ jobs:
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          prefix-key: v1-rust
           # Pull requests can read main's cache but not each other's.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
