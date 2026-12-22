@@ -22,7 +22,7 @@ pub enum Command {
         #[arg(long)]
         date: Option<String>,
     },
-    /// Preview a JSON batch on stdin. Use --apply to save one revision.
+    /// Preview a JSON batch on stdin. Use --apply to save one revision. Can move fixed times.
     Replan {
         #[arg(long)]
         date: Option<String>,
@@ -321,8 +321,8 @@ fn spanish_help(help: &str) -> String {
             "Abre el planificador diario interactivo",
         ),
         (
-            "Preview a JSON batch on stdin. Use --apply to save one revision",
-            "Previsualiza un lote JSON de la entrada estándar. Usa --apply para guardar una revisión",
+            "Preview a JSON batch on stdin. Use --apply to save one revision. Can move fixed times",
+            "Previsualiza un lote JSON de la entrada estándar. Usa --apply para guardar una revisión. Puede mover horas fijas",
         ),
         (
             "Plan and review your day locally with DeepBlock",
