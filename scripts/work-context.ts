@@ -1,30 +1,37 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync, renameSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, renameSync, readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+// Keep in step with SOURCES in the desktop recorder.
+const sources = ['git','tmux','ssh','nvim','vscode','browser','github','gitlab','agent'] as const;
+export type Source = typeof sources[number];
 export type Signal = {
-  source: 'git'|'tmux'|'ssh'|'nvim'|'vscode'|'browser'|'github'|'gitlab'|'agent';
+  source: Source;
   app: string; surface: string; alias: string;
 };
+
+// One file per source, so producers cannot overwrite or clear each other's hints.
+function hintFile(directory: string, source: Source) {
+  if (!sources.includes(source)) throw new TypeError('Unknown source');
+  return join(directory,`context-${source}.json`);
+}
 
 export function publish(signal: Signal, directory: string, at=Date.now()) {
   const {source,app,surface,alias} = signal;
   if (!app || app.length>256 || ![surface,alias].every(s => /^[a-zA-Z0-9._-]{1,48}$/.test(s))) {
     throw new TypeError('Expected an app identifier and short aliases');
   }
+  const file = hintFile(directory,source);
   mkdirSync(directory,{recursive:true,mode:0o700});
   const tmp = join(directory,randomUUID());
   writeFileSync(tmp,JSON.stringify({at,source,app,surface,alias}),{flag:'wx',mode:0o600});
-  renameSync(tmp,join(directory,'context.json'));
+  renameSync(tmp,file);
 }
 
-export function clearHint(directory:string) {
-  mkdirSync(directory,{recursive:true,mode:0o700});
-  const tmp=join(directory,randomUUID());
-  writeFileSync(tmp,'{}',{flag:'wx',mode:0o600});
-  renameSync(tmp,join(directory,'context.json'));
+export function clearHint(directory:string, ...owned:Source[]) {
+  for (const source of owned) rmSync(hintFile(directory,source),{force:true});
 }
 
 type Rule = { root:string; branch?:string; alias:string };
@@ -58,9 +65,9 @@ if (import.meta.main) {
   const poll = () => {
     let currentView;
     try { currentView = current(source,rules); } catch { currentView = undefined; }
-    // A missing match immediately invalidates the last hint.
+    // A missing match immediately invalidates this producer's last hint.
     if (!currentView?.alias) {
-      clearHint(desktopDirectory());
+      clearHint(desktopDirectory(),source);
       return;
     }
     publish({source,app,surface:currentView.surface,alias:currentView.alias},desktopDirectory());

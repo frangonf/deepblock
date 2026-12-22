@@ -1,9 +1,12 @@
 import {endianness} from 'node:os';
 import {clearHint,desktopDirectory,publish} from './work-context.ts';
+import type {Source} from './work-context.ts';
+
+const owned:Source[]=['browser','github','gitlab'];
 
 export async function forward(stream:AsyncIterable<Buffer>,app:string,directory:string) {
   let pending=Buffer.alloc(0);
-  clearHint(directory);
+  clearHint(directory,...owned);
   try {
     for await(const part of stream) {
       pending=Buffer.concat([pending,part]);
@@ -13,13 +16,13 @@ export async function forward(stream:AsyncIterable<Buffer>,app:string,directory:
         if(pending.length<size+4) break;
         const {at,source,surface,alias}=JSON.parse(pending.subarray(4,size+4).toString('utf8'));
         const age=Date.now()-at;
-        if(!['browser','github','gitlab'].includes(source) || typeof surface!=='string'|| typeof alias!=='string' ||
+        if(!owned.includes(source) || typeof surface!=='string'|| typeof alias!=='string' ||
            !Number.isSafeInteger(at) || age<0 || age>10000) throw new TypeError();
         publish({app,source,surface,alias},directory,at);
         pending=pending.subarray(4+size);
       }
     }
-  } finally {clearHint(directory);}
+  } finally {clearHint(directory,...owned);}
 }
 if(import.meta.main) {
   const [app,expected,origin]=process.argv.slice(2);

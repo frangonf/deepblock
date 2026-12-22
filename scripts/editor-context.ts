@@ -31,7 +31,7 @@ export function readEditor(directory:string,surface:string|null,now=Date.now()):
 export async function receive(stream:AsyncIterable<Buffer|string>,directory:string,app:string,aliases:string[]) {
   let partial='';
   let latest=0;
-  clearHint(directory);
+  clearHint(directory,'nvim');
   try {
     for await(const chunk of stream) {
       partial+=chunk.toString();
@@ -41,14 +41,14 @@ export async function receive(stream:AsyncIterable<Buffer|string>,directory:stri
       for(const line of lines) {
         const hint:Hint=JSON.parse(line);
         if(!validate(hint,Date.now()) || hint.at<latest || !aliases.includes(hint.alias)) {
-          clearHint(directory);
+          clearHint(directory,'nvim');
           continue;
         }
         latest=hint.at;
         publish({source:'nvim',app,surface:hint.surface,alias:hint.alias},directory,hint.at);
       }
     }
-  } finally {clearHint(directory);}
+  } finally {clearHint(directory,'nvim');}
 }
 
 if(import.meta.main) {

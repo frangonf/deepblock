@@ -12,6 +12,10 @@ use uuid::Uuid;
 
 const ERROR: &str = "recordingFailed";
 const INTERVAL: Duration = Duration::from_secs(15);
+// Keep in step with the sources in scripts/work-context.ts.
+const SOURCES: [&str; 9] = [
+    "git", "tmux", "ssh", "nvim", "vscode", "browser", "github", "gitlab", "agent",
+];
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Clone, Default)]
@@ -108,18 +112,7 @@ impl Hint {
         if self.app != app
             || !(0..=10000).contains(&age)
             || age as u128 > elapsed.as_millis()
-            || !matches!(
-                self.source.as_str(),
-                "git"
-                    | "tmux"
-                    | "ssh"
-                    | "nvim"
-                    | "vscode"
-                    | "browser"
-                    | "github"
-                    | "gitlab"
-                    | "agent"
-            )
+            || !SOURCES.contains(&self.source.as_str())
             || [&self.alias, &self.surface].iter().any(|v| {
                 v.is_empty()
                     || v.len() > 48
@@ -135,6 +128,31 @@ impl Hint {
             self.source, self.surface, self.alias
         ))
     }
+}
+
+/// Each source owns one file. The newest valid hint for the foreground app wins.
+fn current_hint(
+    directory: &std::path::Path,
+    app: &str,
+    now: i64,
+    elapsed: Duration,
+) -> Option<String> {
+    SOURCES
+        .iter()
+        .filter_map(|source| {
+            let file = directory.join(format!("context-{source}.json"));
+            let info = file.symlink_metadata().ok()?;
+            if !info.is_file() || info.len() > 2048 {
+                return None;
+            }
+            let hint: Hint = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+            if hint.source != *source {
+                return None;
+            }
+            Some((hint.at, hint.resolve(app, now, elapsed)?))
+        })
+        .max_by_key(|(at, _)| *at)
+        .map(|(_, name)| name)
 }
 
 fn supported() -> bool {
@@ -358,13 +376,7 @@ impl Inner {
                 && session.contextual.eq_ignore_ascii_case(&source.app)
             {
                 let now = Utc::now().timestamp_millis();
-                let file = path.join("context.json");
-                let info = file.symlink_metadata().ok()?;
-                if !info.is_file() || info.len() > 2048 {
-                    return None;
-                }
-                let hint: Hint = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
-                source.app = hint.resolve(&source.app, now, session.started.elapsed())?;
+                source.app = current_hint(path, &source.app, now, session.started.elapsed())?;
             }
             Some(source)
         });
@@ -587,6 +599,37 @@ mod tests {
         }
         assert!(resolve("browser", "github", "tab", "review", 19000).is_none());
         assert!(resolve("kitty", "git", "shell", "/private/path", 19000).is_none());
+    }
+
+    #[test]
+    fn each_source_keeps_its_own_hint() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |file: &str, source: &str, app: &str, at: i64| {
+            let hint = serde_json::json!({
+                "at": at, "app": app, "source": source, "alias": "work", "surface": "main",
+            });
+            std::fs::write(
+                dir.path().join(format!("context-{file}.json")),
+                hint.to_string(),
+            )
+            .unwrap();
+        };
+        let resolve = |app: &str| current_hint(dir.path(), app, 20000, Duration::from_secs(8));
+        assert_eq!(resolve("kitty"), None);
+        write("browser", "browser", "Chromium", 18000);
+        write("tmux", "tmux", "kitty", 19000);
+        assert_eq!(
+            resolve("Chromium").unwrap(),
+            "Chromium · browser · main · work"
+        );
+        assert_eq!(resolve("kitty").unwrap(), "kitty · tmux · main · work");
+        // The newest valid hint wins. Stale, damaged and mislabeled files are skipped.
+        write("nvim", "nvim", "kitty", 19500);
+        assert_eq!(resolve("kitty").unwrap(), "kitty · nvim · main · work");
+        write("nvim", "nvim", "kitty", 1000);
+        write("git", "agent", "kitty", 19900);
+        std::fs::write(dir.path().join("context-ssh.json"), "{").unwrap();
+        assert_eq!(resolve("kitty").unwrap(), "kitty · tmux · main · work");
     }
 
     #[test]
