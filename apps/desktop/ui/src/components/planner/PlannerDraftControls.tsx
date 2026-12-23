@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Ellipsis, Redo2, Undo2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -19,8 +20,18 @@ export function PlannerDraftControls({ onInspect, dirty, saving, conflict, error
   onRedo?: () => void;
 }) {
   const { t } = useTranslation();
+  const bar = useRef<HTMLDivElement>(null);
+  // Tell notifications how much of the window's lower edge is taken.
+  useEffect(() => {
+    if (!bar.current || typeof ResizeObserver === 'undefined') return;
+    const page = document.documentElement.style;
+    const observer = new ResizeObserver(([entry]) =>
+      page.setProperty('--db-save-bar', `${Math.max(0, window.innerHeight - entry.target.getBoundingClientRect().top)}px`));
+    observer.observe(bar.current);
+    return () => { observer.disconnect(); page.removeProperty('--db-save-bar'); };
+  }, []);
   return (
-    <div className="planner-draft-controls" data-dirty={dirty}>
+    <div ref={bar} className="planner-draft-controls" data-dirty={dirty}>
       {error && dirty && !conflict && <p role="alert" className="status-danger rounded-[var(--db-radius)] border p-2 text-sm">{error} {t('planner.retrySave')}</p>}
       {conflict && (
         <div role="alert" data-testid="planner-draft-conflict" className="status-warning rounded-[var(--db-radius)] border p-2 text-sm">

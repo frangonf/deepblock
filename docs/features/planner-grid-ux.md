@@ -20,7 +20,8 @@ Switching views, dates, or routes preserves each draft in per-tab session storag
 A conflicting saved plan requires explicitly applying retained edits to the latest
 plan, or discarding them. Editing freezes while a save is in flight. Completion
 clears only the submitted day's draft, even if browser history switches to another
-day before the save finishes.
+day before the save finishes. Notifications appear above the save row, so they
+never cover its buttons.
 
 For an empty editable day, open **Plan actions → Use a day as a template**.
 The previous day is selected initially. Choose any other saved day to preview

@@ -374,3 +374,36 @@ test('text left when a day ends waits until it is discarded', async ({ page, req
   await expect(page.getByRole('button', { name: 'Add block', exact: true })).toBeEnabled();
   await expect(notice).toHaveCount(0);
 });
+
+for (const width of [1280, 390]) {
+  test(`notifications leave the save controls free at ${width}px`, async ({ page, request }) => {
+    const date = width === 390 ? '2062-01-02' : '2062-01-01';
+    const [alpha] = await save(request, date, [block('Alpha', '09:00')]);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/planner?date=' + date);
+    await card(page, 'Alpha').click();
+    await editor(page).getByLabel('Label', { exact: true }).fill('Mine');
+    await page.getByText('Apply to draft').click();
+    // Another window saves first, and this one only hears about it from its own save.
+    await page.route('**/plan/replan**', async route => {
+      await save(request, date, [{ op: 'update', block_id: alpha.id, status: 'done' }]);
+      await route.continue();
+    }, { times: 1 });
+    await page.getByTestId('planner-commit-replan').click();
+    const apply = page.getByRole('button', { name: 'Apply edits to latest plan' });
+    const notification = page.locator('[data-sonner-toast]').first();
+    await expect(apply).toBeVisible();
+    await expect(notification).toBeVisible();
+    // Resting the pointer on a notification keeps it open.
+    await notification.hover();
+    await expect.poll(async () => {
+      const [toast, controls] = await Promise.all([notification.boundingBox(), page.locator('.planner-draft-controls').boundingBox()]);
+      return toast!.y + toast!.height <= controls!.y;
+    }).toBe(true);
+    await apply.click();
+    await page.getByTestId('planner-commit-replan').click();
+    await expect(page.getByText('All changes saved')).toBeVisible();
+    const saved = await (await request.get(plan + date)).json();
+    expect(saved.revisions.at(-1).blocks).toMatchObject([{ label: 'Mine', status: 'done' }]);
+  });
+}
