@@ -19,6 +19,7 @@ test('release builds do not restore cached compiler state or tool binaries', () 
     assert.match(build, /cache: false/);
     assert.doesNotMatch(build, /uses: Swatinem\/rust-cache@/);
   }
+  assert.match(workflow, /^env:\n(?: {2}#.*\n)* {2}MBX_DISABLE: '1'$/m);
 });
 
 test('PR CI stays enabled and filters only the expensive jobs', () => {
@@ -26,6 +27,13 @@ test('PR CI stays enabled and filters only the expensive jobs', () => {
   for (const name of ['rust-lint', 'rust-test', 'desktop-ui']) {
     assert.match(job(name, ci), /if: needs\.actions\.outputs\.lightweight-only != 'true'/);
   }
+});
+
+test('Desktop UI runs license and helper checks before browser tests', () => {
+  const ui = job('desktop-ui', ci);
+  const licenses = ui.indexOf('mise run licenses:bundle');
+  const browser = ui.indexOf('pnpm -C apps/desktop/ui run test:web');
+  assert.ok(licenses >= 0 && browser > licenses, 'Fail fast on license/helper checks before Playwright');
 });
 
 test('Debian packages are available even if the subsequent native test fails', () => {

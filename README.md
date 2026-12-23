@@ -1,44 +1,30 @@
 # DeepBlock
 
-Local time blocking with daily plan revisions, reviews, and shared browser and desktop clients.
+DeepBlock is a local time-blocking notebook. Plan your day, revise it as circumstances change and look back at the decisions you made. The desktop app, browser and terminal share one local backend. The core workflow works offline.
 
-DeepBlock is a personal, source-first project. It is being tested through everyday use. Maintenance is best-effort, and packaged builds are for QA.
+**Feature freeze · 1.0.0-rc.1** · Packaged builds are for testing only. The [review baseline](docs/reference/review-baseline.md) names the exact commit under review and what has been tested on it. [Start an isolated session](docs/how-to/review-candidate.md) before trying it on personal data.
 
-## Overview
+[Documentation](docs/README.md) · [Your first plan](docs/tutorials/first-plan.md) · [Recover a plan](docs/how-to/recover-a-plan.md) · [Roadmap](docs/project-analysis/roadmap-status.md)
 
-DeepBlock is a local notebook for planning and reflecting on how you spend your day. Create time blocks, revise the schedule as circumstances change, keep notes and a backlog, and review planned versus reported work. Optional [ActivityWatch](https://activitywatch.net/) data adds computer-activity context.
+## What it does
 
-In the shared UI, notes autosave after a brief pause; plan changes still require an explicit revision save. Day review accepts optional actual minutes, self-rated focus, and completion, including for past days without rewriting their schedules. ActivityWatch describes computer activity, not actual task duration or measured attention quality.
+- **Plan and revise.** Plan the day in advance, then change it as the day unfolds. Edits stay in a draft until you save. Each save keeps the earlier versions, in the spirit of the time-block planning that [Cal Newport](https://calnewport.com/writing/) popularized. Read [why DeepBlock keeps revisions](docs/explanation/revisions.md).
+- **Look back.** Compare versions of a day. If you want, record actual minutes, focus and completion. Leaving time open is a valid choice and [has no score](docs/project-analysis/mindful-self-direction.md).
+- **Write notes.** Daily Markdown notes save by themselves and never change the plan.
+- **Keep your data.** Plans live in local SQLite, notes in Markdown and settings in TOML. [Export everything](docs/features/storage-portability.md) as a ZIP or a plain folder.
 
-DeepBlock follows the time-block planning method [Cal Newport](https://calnewport.com/writing/) popularized: plan the day in advance, then revise it as the day unfolds. Revisions are kept for later reflection. The [product principles](docs/project-analysis/mindful-self-direction.md) put mindful self-direction at the center: choose commitments, adapt deliberately, and learn from the day. Goals and completion provide context; leaving time open is a valid choice.
-
-The [Rust](https://www.rust-lang.org/) backend stores structured planning data in local SQLite, with Markdown notes and TOML settings. Settings provides complete ZIP bundles, previewed data replacement and automatic recovery; notes stay Markdown files in each bundle. Its `deepb` CLI, browser client, and [Tauri](https://tauri.app/) desktop app use the same API. The browser and desktop share one [React](https://react.dev/) UI.
-
-> [!NOTE]
-> Browser flows and ad-hoc desktop bundles were tested locally on macOS ARM64 with Rust 1.98.1, [Node.js](https://nodejs.org/) 26.10.0, and [pnpm](https://pnpm.io/) 12.8.1. The v0.2.0 release passed Debian 12/13 installation and end-to-end release checks; this evidence applies to that release source. Production notarization remains pending. See [planning baseline](docs/project-analysis/planning-baseline.md).
-
-## Contents
-
-- [Prerequisites](#prerequisites)
-- [Install](#install)
-- [Quickstart](#quickstart)
-- [Configuration](#configuration)
-- [Repository layout](#repository-layout)
-- [Development and testing](#development-and-testing)
-- [Notes and distribution](#notes-and-distribution)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [Maintainer and support](#maintainer-and-support)
-- [License](#license)
+The backend is written in [Rust](https://www.rust-lang.org/). The browser and [Tauri](https://tauri.app/) desktop app share one [React](https://react.dev/) interface, and `deepb` works from the terminal.
 
 ## Prerequisites
 
 - [Git](https://git-scm.com/).
 - [mise](https://mise.jdx.dev/installing-mise.html) 2026.9.15 or newer. It installs the toolchains pinned in [mise.toml](mise.toml) and [mise.lock](mise.lock).
 - macOS: Xcode command-line tools, as described in [Tauri's platform prerequisites](https://v2.tauri.app/start/prerequisites/).
-- Debian 12/13: the bootstrap step below installs native dependencies. See [Linux development](docs/linux-development.md) for the packaging and validation limits.
+- Debian 12/13: the bootstrap step below installs native dependencies. See [Linux development](docs/linux-development.md).
 
 ## Install
+
+A default clone starts on `main`. For the frozen candidate, [get the exact source](docs/how-to/review-candidate.md#get-the-exact-source) first and skip the two clone and directory commands below.
 
 ```bash
 git clone https://github.com/frangonf/deepblock.git
@@ -65,9 +51,14 @@ DEEPBLOCK_DEV_LOCAL=1 mise run dev
 
 Open the printed browser URL, normally [localhost:5173](http://localhost:5173). You should see the **Planner** page with an **Add block** action. Rust listens on loopback port 8000; Vite proxies `/api` HTTP and WebSocket traffic to it. Stop both services with Ctrl-C.
 
-Starting the application creates its local storage directories. Use the [configuration guide](docs/configuration.md) to isolate development data if you already have an installation.
+Starting the application creates its local storage directories. Use the [environment variables](docs/configuration.md#environment-variables) to isolate development data if you already have an installation.
 
-## Configuration
+For keyboard planning in a terminal, keep the local server running and open
+`mise exec -- cargo run --locked -p deepblock-cli -- tui` in another shell.
+The [terminal planner](docs/features/terminal-planner.md) supports draft edits,
+revision history, dated CLI commands and JSON batch previews.
+
+## Where your data lives
 
 | Files                     | Default location                  |
 | ------------------------- | --------------------------------- |
@@ -75,10 +66,9 @@ Starting the application creates its local storage directories. Use the [configu
 | Plans, notes, and backlog | `~/.local/share/deepblock/`       |
 | Runtime ownership records | `~/.local/state/deepblock/`       |
 
-`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME` override the corresponding roots. See [Configuration](docs/configuration.md) for server ports, revision strategies, and planner preferences.
+`XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` override these roots. See [configuration](docs/configuration.md) for every setting. [ActivityWatch](docs/how-to/connect-activitywatch.md) and desktop reminders are optional.
 
-- **ActivityWatch:** optional local activity data for audits and reviews. Install and run ActivityWatch separately; follow the [configuration guide](docs/configuration.md#activitywatch).
-- **Desktop reminders:** time-based notifications before blocks start or end, configured in desktop Settings. See [notification settings](docs/configuration.md#notifications).
+One backend owns each data directory. Stop it before starting another. See [storage and request safety](docs/storage-and-request-safety.md).
 
 ## Repository layout
 
@@ -125,7 +115,7 @@ mise run test
 mise run build
 ```
 
-`build` compiles the Rust workspace and shared frontend. `mise run licenses:check` checks the dependency license policy and verifies that [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) is current. Regenerate it with `mise run licenses:notices`. See [Testing](docs/testing.md) for focused suites and opt-in native desktop checks.
+`build` compiles the Rust workspace and shared frontend. `lint` includes the dependency license check. See [testing](docs/testing.md) for focused suites and native desktop checks.
 
 ### Cleanup
 
@@ -147,44 +137,16 @@ removes this project's target without cleaning other projects' targets.
 lockfiles and application data. After `clean:web` or `clean`, run
 `mise run install` before building again.
 
-## Notes and distribution
+## Packages
 
-- One backend owns each storage root. Stop an existing owner before replacing it; see [Storage and request safety](docs/storage-and-request-safety.md).
-- macOS packaging targets ARM64 `.app`, `.dmg`, and CLI/server archives. The app bundles `deepb`; ActivityWatch is bring-your-own unless explicitly staged.
-- Debian packaging targets separate desktop, CLI, and server packages. Headless packages avoid GTK/WebKit; installation does not start a service. Compatibility remains provisional until the Debian jobs pass.
-- Use the [manual Release workflow](docs/releases.md) to build temporary QA artifacts for another machine. It does not publish GitHub Releases. See the [personal QA checklist](docs/testing.md#personal-qa-across-machines).
+- **macOS (ARM64):** `.app`, `.dmg` and CLI/server archives. Build locally with `mise run build:desktop:bundle`. Local bundles are signed ad hoc and not notarized, so macOS asks you to approve them. See [desktop distribution](docs/desktop-distribution.md).
+- **Debian (amd64):** separate desktop, CLI and server packages. Build with `mise run build:debian`. See [Linux development](docs/linux-development.md#debian-artifacts).
 
-To build a local macOS app and DMG:
-
-```bash
-mise run build:desktop:bundle
-```
-
-> [!NOTE]
-> Local bundles default to ad-hoc signing. Tauri's skipped-notarization warning is expected without Apple credentials; it does not establish notarization. Downloaded ad-hoc builds require Gatekeeper approval. See [Desktop distribution](docs/desktop-distribution.md).
-
-## Documentation
-
-- [Product principles](docs/project-analysis/mindful-self-direction.md): notebook simplicity, voluntary reflection, and user-controlled assistance
-- [Shared UI runtime](docs/shared-ui-runtime.md): browser and Tauri boundaries
-- [Automatic revisions](docs/features/automatic-revisions.md): revision behavior
-- [Planner grid UX](docs/features/planner-grid-ux.md): calendar and draft workflows
-- [Storage portability](docs/features/storage-portability.md): migration, export and backup/restore
-- [Explicit intentions](docs/features/explicit-intentions.md): project/goal context and dated CLI feedback
-- [Multi-day review](docs/features/multi-day-review.md): range baselines and feedback coverage
-- [Module boundaries](docs/features/advanced-module-contracts.md): optional-worker contracts and validation limits
-- [Data management UI](docs/features/data-management-ui.md): bundle contents, recovery, project editing, and intent history
-- [Core planning trust](docs/features/core-planning-trust.md): implemented work, decisions, and tradeoffs
-
-Completed foundations and future direction:
-
-- [Feature gaps](docs/project-analysis/feature-gap-analysis.md): remaining work
-- [Completed planning foundations](docs/project-analysis/pre-advanced-roadmap.md): delivered planning, storage, review, and module-boundary work, with ongoing validation notes
-- [Advanced DeepBlock vision](docs/project-analysis/advanced-deepblock-vision.md): one product with orthogonal recording, project context, intent assessment, and workspace assistance
+The [manual Release workflow](docs/releases.md) builds temporary packages for another machine. It does not publish a GitHub release.
 
 ## Contributing
 
-Open a [pull request](https://github.com/frangonf/deepblock/pulls) for focused changes. Run the quality gates above before submitting; [AGENTS.md](AGENTS.md) describes repository conventions.
+During the [feature freeze](docs/reference/review-baseline.md#what-can-change), keep work focused on review, testing, documentation and confirmed blockers. Run the quality gates above before opening a [pull request](https://github.com/frangonf/deepblock/pulls). See [AGENTS.md](AGENTS.md) for repository conventions and [where documentation goes](docs/README.md#adding-or-changing-a-page).
 
 ## Maintainer and support
 
@@ -192,4 +154,4 @@ Maintained by Fran González. Use the [issue tracker](https://github.com/frangon
 
 ## License
 
-[MIT](LICENSE). See the [third-party dependency license inventory](THIRD-PARTY-NOTICES.md) for the Rust workspace and production UI.
+[MIT](LICENSE). Third-party dependency license inventories (`dist/licenses/THIRD-PARTY-NOTICES.md`) and full upstream license texts (`dist/licenses/THIRD-PARTY-LICENSES.txt`) are generated from the locked dependencies via `mise run licenses:notices` and `mise run licenses:bundle`.

@@ -1,9 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { developmentConfig } from './dev-config.ts';
+import { developmentConfig, viteCliArgs } from './dev-config.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const ui = fileURLToPath(new URL('../apps/desktop/ui/', import.meta.url));
@@ -61,7 +61,12 @@ try {
       if (!ready && !stopping) throw new Error('Backend did not start. Check ports and the storage writer lock.');
     }
   }
-  if (mode !== 'server' && !stopping) launch(process.execPath, [fileURLToPath(new URL('../apps/desktop/ui/node_modules/vite/bin/vite.js', import.meta.url)), ...(mode === 'preview' ? ['preview'] : []), '--host', config.host, '--port', String(config.frontendPort), '--strictPort'], ui);
+  if (mode !== 'server' && !stopping) {
+    const viteBin = fileURLToPath(new URL('../apps/desktop/ui/node_modules/vite/bin/vite.js', import.meta.url));
+    const helpArgs = mode === 'preview' ? ['preview', '--help'] : ['--help'];
+    const helpText = spawnSync(process.execPath, [viteBin, ...helpArgs], { cwd: ui, encoding: 'utf8' }).stdout ?? '';
+    launch(process.execPath, [viteBin, ...viteCliArgs(mode as 'all' | 'web' | 'preview', config.host, config.frontendPort, helpText)], ui);
+  }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   await stop(1);

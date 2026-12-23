@@ -18,9 +18,24 @@ const apiProxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The calendar worker is loaded after file selection. Discovering its
+  // dependency then triggers a dev reload and discards the selected file.
+  optimizeDeps: { include: ['ical.js'] },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+    },
+  },
+  build: {
+    rolldownOptions: {
+      input: { main:path.resolve(import.meta.dirname,'index.html'),capture:path.resolve(import.meta.dirname,'capture.html') },
+      output: {
+        // Keep both languages immediately available offline and cache their
+        // text separately from the executable application shell.
+        codeSplitting: {
+          groups: [{ name: 'translations', test: /[\\/]src[\\/]i18n[\\/](en|es)\.json$/ }],
+        },
+      },
     },
   },
   server: {

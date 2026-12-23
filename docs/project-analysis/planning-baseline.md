@@ -49,6 +49,12 @@ These measure the synchronous storage operation, not end-to-end network or GUI
 latency. [Post-SQLite storage and optional-worker load results](../features/advanced-module-contracts.md#measured-budgets-and-evidence)
 are recorded separately. Hardware/workload changes require a fresh baseline.
 
+## Candidate rehearsal on Debian 13
+
+On 2026-12-12, a Linux amd64 run used an isolated temporary dataset with one revision and a Markdown note, created by a pre-version-bump debug server on the same development stack. The 1.0.0-rc.1 release-profile server preserved both through startup, ZIP replacement, recovery and restart. This rehearsal covers the candidate storage schema. The original shipped 0.2.0 binary was not used.
+
+For 100 sequential GET /plan/2098-01-03 reads over loopback, including decoding responses, p50 was 649 µs and p95 was 5031 µs. A separate debug-profile storage test in the same run measured p50/p95 of 283/4607 µs for plan writes and 59/160 µs for note writes. Build and browser jobs shared the machine. These samples describe one workload under contention. See [candidate checks](v1-readiness.md) to reproduce them.
+
 ## Distribution evidence
 
 In the private development repository, the 2026-10-08 checks passed Rust

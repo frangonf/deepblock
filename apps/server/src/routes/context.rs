@@ -70,7 +70,7 @@ pub async fn get_effective_intent(
     validate_date_param(&date)?;
     let at = query.at.unwrap_or_else(|| chrono::Utc::now().to_rfc3339());
     let parsed = chrono::DateTime::parse_from_rfc3339(&at)
-        .map_err(|_| AppError::BadRequest("Intent lookup requires an RFC3339 timestamp".into()))?;
+        .map_err(|_| AppError::BadRequest(crate::messages::intent_time()))?;
     let at = parsed
         .with_timezone(&chrono::Utc)
         .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);

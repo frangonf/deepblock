@@ -20,16 +20,12 @@ pub async fn get_activitywatch_summary(
 ) -> AppResult<Json<ActivityWatchSummaryResponse>> {
     let settings = state.settings.read().await.clone();
     if !settings.activitywatch.enabled {
-        return Err(AppError::NotFound(
-            "ActivityWatch is disabled in the current configuration".to_string(),
-        ));
+        return Err(AppError::NotFound(crate::messages::activity_disabled()));
     }
 
     let client = ActivityWatchClient::new(&settings.activitywatch);
     if !client.is_available().await {
-        return Err(AppError::NotFound(
-            "ActivityWatch is not currently reachable".to_string(),
-        ));
+        return Err(AppError::NotFound(crate::messages::activity_unreachable()));
     }
 
     Ok(Json(client.explorer_summary().await?))

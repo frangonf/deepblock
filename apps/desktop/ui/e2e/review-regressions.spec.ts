@@ -109,6 +109,7 @@ test('list creation retains every field exposed in the form', async ({ page, req
   await page.getByRole('button', { name: 'Add block', exact: true }).click();
   await page.getByLabel('Label', { exact: true }).fill(label);
   await page.getByLabel('Start', { exact: true }).fill('16:00');
+  await page.getByRole('dialog').getByText('Block details').click();
   await page.getByRole('dialog').locator('select').nth(1).selectOption('done');
   await page.getByLabel('Focus rating', { exact: true }).fill('4');
   await page.getByLabel('Next action', { exact: true }).fill('Ship');

@@ -1,7 +1,11 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(name = "deepb", about = "Rust CLI scaffold for DeepBlock", version)]
+#[command(
+    name = "deepb",
+    about = "Plan and review your day locally with DeepBlock",
+    version
+)]
 pub struct Cli {
     #[arg(long, global = true, env = "DEEPBLOCK_SERVER_URL")]
     pub server: Option<String>,
@@ -13,6 +17,18 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Open the interactive day planner.
+    Tui {
+        #[arg(long)]
+        date: Option<String>,
+    },
+    /// Preview a JSON batch on stdin. Use --apply to save one revision. Can move fixed times.
+    Replan {
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        apply: bool,
+    },
     /// Annotate voluntary feedback without revising the schedule.
     Outcome {
         block_id: String,
@@ -41,6 +57,8 @@ pub enum Command {
         date: Option<String>,
     },
     Add {
+        #[arg(long)]
+        date: Option<String>,
         label: String,
         #[arg(long)]
         start: String,
@@ -50,6 +68,8 @@ pub enum Command {
         block_type: String,
     },
     Edit {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
         #[arg(long)]
         label: Option<String>,
@@ -71,19 +91,28 @@ pub enum Command {
         content_path: Option<String>,
     },
     Delete {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
     },
+    /// Swap a block with the one before or after it. Other blocks keep their times.
     Move {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
         #[arg(value_parser = ["up", "down"])]
         direction: String,
     },
     Reposition {
+        #[arg(long)]
+        date: Option<String>,
         block_id: String,
         #[arg(long)]
         start: String,
     },
     Artifact {
+        #[arg(long, global = true)]
+        date: Option<String>,
         #[command(subcommand)]
         command: ArtifactCommand,
     },
@@ -94,6 +123,8 @@ pub enum Command {
         copy_mode: Option<String>,
     },
     Compare {
+        #[arg(long)]
+        date: Option<String>,
         #[arg(long)]
         base: Option<String>,
         #[arg(long)]
@@ -129,13 +160,31 @@ pub enum Command {
     },
     Status,
     Stop,
-    Review,
+    Review {
+        #[arg(long)]
+        date: Option<String>,
+    },
+    /// Preview an earlier schedule. Use --apply to append it as a new revision.
+    RestoreRevision {
+        source: String,
+        /// Limit the restore to this block ID. Repeat to select more blocks.
+        #[arg(long = "block", value_name = "ID")]
+        blocks: Vec<String>,
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        apply: bool,
+    },
     Check,
     Open,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum StorageCommand {
+    /// Write a portable folder of plain JSON, Markdown and TOML.
+    ExportText {
+        destination: std::path::PathBuf,
+    },
     Export {
         destination: std::path::PathBuf,
     },
@@ -170,6 +219,8 @@ pub enum NoteCommand {
         date: Option<String>,
         #[arg(long)]
         content: String,
+        #[arg(long)]
+        base_version: Option<String>,
     },
 }
 
@@ -208,6 +259,120 @@ pub enum ConfigCommand {
 pub enum AwCommand {
     Status,
     Doctor,
+}
+
+impl Cli {
+    pub fn parse_localized() -> Self {
+        use clap::error::{ContextKind, ErrorKind};
+        if !deepblock_server::messages::spanish() {
+            return Self::parse();
+        }
+        Self::try_parse().unwrap_or_else(|error| {
+            let code = error.exit_code();
+            match error.kind() {
+                ErrorKind::DisplayVersion => error.exit(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+                    let help = spanish_help(&error.to_string());
+                    if error.use_stderr() {
+                        eprint!("{help}");
+                    } else {
+                        print!("{help}");
+                    }
+                }
+                kind => {
+                    let message = match kind {
+                        ErrorKind::InvalidValue | ErrorKind::ValueValidation => "Valor no válido",
+                        ErrorKind::UnknownArgument => "Argumento desconocido",
+                        ErrorKind::InvalidSubcommand => "Subcomando no válido",
+                        ErrorKind::ArgumentConflict => "Argumentos incompatibles",
+                        ErrorKind::MissingRequiredArgument => "Falta un argumento obligatorio",
+                        ErrorKind::MissingSubcommand => "Falta un subcomando",
+                        ErrorKind::InvalidUtf8 => "Texto UTF-8 no válido",
+                        _ => "Error al leer el comando",
+                    };
+                    eprintln!("Error: {message}.");
+                    for key in [
+                        ContextKind::InvalidSubcommand,
+                        ContextKind::InvalidArg,
+                        ContextKind::InvalidValue,
+                    ] {
+                        if let Some(value) = error.get(key) {
+                            eprintln!("{value}");
+                        }
+                    }
+                    eprintln!("Consulta las opciones con deepb --help.");
+                }
+            }
+            std::process::exit(code)
+        })
+    }
+}
+
+// Clap generates these headings and built-in flag descriptions in English.
+// Keep subcommand names, flags and argument values identical in both languages.
+fn spanish_help(help: &str) -> String {
+    let mut result = help.to_owned();
+    for (english, spanish) in [
+        (
+            "Swap a block with the one before or after it. Other blocks keep their times",
+            "Intercambia un bloque con el anterior o el siguiente. Los demás conservan su hora",
+        ),
+        (
+            "Preview an earlier schedule. Use --apply to append it as a new revision",
+            "Previsualiza un horario anterior. Usa --apply para añadirlo como una nueva revisión",
+        ),
+        (
+            "Open the interactive day planner",
+            "Abre el planificador diario interactivo",
+        ),
+        (
+            "Preview a JSON batch on stdin. Use --apply to save one revision. Can move fixed times",
+            "Previsualiza un lote JSON de la entrada estándar. Usa --apply para guardar una revisión. Puede mover horas fijas",
+        ),
+        (
+            "Plan and review your day locally with DeepBlock",
+            "Interfaz de línea de comandos de DeepBlock",
+        ),
+        (
+            "Annotate voluntary feedback without revising the schedule",
+            "Registra resultados opcionales sin cambiar el horario",
+        ),
+        (
+            "Offline migration, export and recovery (stop the server first)",
+            "Migración, exportación y recuperación sin conexión (detén primero el servidor)",
+        ),
+        (
+            "Print this message or the help of the given subcommand(s)",
+            "Muestra este mensaje o la ayuda del subcomando indicado",
+        ),
+        (
+            "Print help (see more with '--help')",
+            "Muestra la ayuda (más detalles con '--help')",
+        ),
+        (
+            "Print help (see a summary with '-h')",
+            "Muestra la ayuda (resumen con '-h')",
+        ),
+        (
+            "Limit the restore to this block ID. Repeat to select more blocks",
+            "Limita la restauración a este ID de bloque. Repite la opción para elegir más bloques",
+        ),
+        ("Print help", "Muestra la ayuda"),
+        ("Print version", "Muestra la versión"),
+        ("Usage:", "Uso:"),
+        ("Commands:", "Comandos:"),
+        ("Options:", "Opciones:"),
+        ("Arguments:", "Argumentos:"),
+        ("[OPTIONS]", "[OPCIONES]"),
+        ("[COMMAND]", "[COMANDO]"),
+        ("<COMMAND>", "<COMANDO>"),
+        ("[possible values:", "[valores posibles:"),
+        ("[default:", "[por defecto:"),
+        ("[env:", "[variable:"),
+    ] {
+        result = result.replace(english, spanish);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -308,7 +473,7 @@ mod tests {
 
         match cli.command {
             Some(Command::Note {
-                command: NoteCommand::Save { date, content },
+                command: NoteCommand::Save { date, content, .. },
             }) => {
                 assert_eq!(date.as_deref(), Some("2026-04-16"));
                 assert_eq!(content, "Ship it");
@@ -320,7 +485,7 @@ mod tests {
     #[test]
     fn parses_review_command() {
         let cli = Cli::parse_from(["deepb", "review"]);
-        assert!(matches!(cli.command, Some(Command::Review)));
+        assert!(matches!(cli.command, Some(Command::Review { date: None })));
     }
 
     #[test]
@@ -369,6 +534,7 @@ mod tests {
         match cli.command {
             Some(Command::Artifact {
                 command: ArtifactCommand::Remove { block_id, artifact },
+                ..
             }) => {
                 assert_eq!(block_id, "block-1");
                 assert_eq!(artifact, "https://example.com/pr/1");

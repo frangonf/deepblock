@@ -6,6 +6,11 @@ steps {
         check = "mise run lint:scripts && mise run test:scripts"
         exclusive = true
     }
+    ["unused-code"] {
+        glob = List("**/*.{ts,tsx,css}", "**/package.json", "knip.jsonc", "mise.toml")
+        check = "mise run lint:unused"
+        exclusive = true
+    }
     ["workflows"] {
         glob = List(".github/**/*.{yml,yaml}")
         check = "mise run actionlint && mise run actions:audit"
@@ -14,6 +19,11 @@ steps {
     ["version-agreement"] {
         glob = List("Cargo.toml", "Cargo.lock", "apps/**/Cargo.toml", "package.json", "apps/desktop/ui/package.json", "apps/desktop/src-tauri/tauri.conf.json")
         check = "mise run version:check"
+        exclusive = true
+    }
+    ["licenses"] {
+        glob = List("Cargo.toml", "Cargo.lock", "apps/**/Cargo.toml", "package.json", "pnpm-lock.yaml", "apps/desktop/ui/package.json", "scripts/licenses.ts", "scripts/licenses-core.ts")
+        check = "mise run licenses:check"
         exclusive = true
     }
     ["desktop-ui-lint"] {

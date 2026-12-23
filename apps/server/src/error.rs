@@ -1,3 +1,4 @@
+use crate::messages::{self, Message};
 use axum::{
     Json,
     http::StatusCode,
@@ -12,11 +13,11 @@ pub type AppResult<T> = Result<T, AppError>;
 #[derive(Debug, Error)]
 pub enum AppError {
     #[error("{0}")]
-    BadRequest(String),
+    BadRequest(Message),
     #[error("{0}")]
-    NotFound(String),
+    NotFound(Message),
     #[error("{0}")]
-    Conflict(String),
+    Conflict(Message),
     #[error("Database error: {0}")]
     Database(#[from] rusqlite::Error),
     #[error("I/O error: {0}")]
@@ -35,23 +36,29 @@ pub enum AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, detail) = match self {
-            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, json!(message)),
-            Self::NotFound(message) => (StatusCode::NOT_FOUND, json!(message)),
-            Self::Conflict(message) => (StatusCode::CONFLICT, json!(message)),
+        let (status, code, message) = match self {
+            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, "invalid_request", message),
+            Self::NotFound(message) => (StatusCode::NOT_FOUND, "not_found", message),
+            Self::Conflict(message) => (StatusCode::CONFLICT, "conflict", message),
             other => {
                 // Never leak internal failure details (filesystem paths,
                 // upstream hosts, parse internals) to clients; log them for
                 // local diagnosis instead.
                 error!(error = %other, "internal error while handling request");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    json!("Internal server error"),
-                )
+                return (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({
+                    "code": "internal_error",
+                    "detail": messages::text("Internal server error", "Error interno del servidor"),
+                }))).into_response();
             }
         };
 
-        (status, Json(json!({ "detail": detail }))).into_response()
+        (
+            status,
+            Json(
+                json!({ "code": code, "detail_code": message.code, "detail": message.to_string() }),
+            ),
+        )
+            .into_response()
     }
 }
 
@@ -73,24 +80,52 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         let body = response_body(response).await;
-        assert_eq!(body, "{\"detail\":\"Internal server error\"}");
+        assert_eq!(
+            body,
+            "{\"code\":\"internal_error\",\"detail\":\"Internal server error\"}"
+        );
     }
 
     #[tokio::test]
-    async fn bad_request_keeps_its_message() {
-        let response = AppError::BadRequest("Invalid time '99:99'".to_string()).into_response();
-
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        let body = response_body(response).await;
-        assert_eq!(body, "{\"detail\":\"Invalid time '99:99'\"}");
-    }
-
-    #[tokio::test]
-    async fn not_found_keeps_its_message() {
-        let response = AppError::NotFound("Block 'x' was not found".to_string()).into_response();
-
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        let body = response_body(response).await;
-        assert_eq!(body, "{\"detail\":\"Block 'x' was not found\"}");
+    async fn public_errors_keep_status_and_codes_in_both_languages() {
+        for (error, status, code, detail_code, detail) in [
+            (
+                AppError::BadRequest(messages::invalid_time(&"99:99")),
+                StatusCode::BAD_REQUEST,
+                "invalid_request",
+                "invalid_time",
+                "Invalid time '99:99', expected HH:MM",
+            ),
+            (
+                AppError::Conflict(messages::context_changed()),
+                StatusCode::CONFLICT,
+                "conflict",
+                "context_changed",
+                "Context changed; reload before saving",
+            ),
+            (
+                AppError::NotFound(messages::block_missing(&"x")),
+                StatusCode::NOT_FOUND,
+                "not_found",
+                "block_missing",
+                "Block 'x' was not found",
+            ),
+        ] {
+            let response = error.into_response();
+            assert_eq!(response.status(), status);
+            let body: serde_json::Value =
+                serde_json::from_str(&response_body(response).await).unwrap();
+            assert_eq!(
+                body,
+                json!({"code":code,"detail_code":detail_code,"detail":detail})
+            );
+        }
+        let error = AppError::NotFound(messages::block_missing(&"x"));
+        let response = messages::in_language("es-ES", async { error.into_response() }).await;
+        let body: serde_json::Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(
+            body,
+            json!({"code":"not_found","detail_code":"block_missing","detail":"No se encontró el bloque «x»"})
+        );
     }
 }

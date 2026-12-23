@@ -1,5 +1,7 @@
 # Advanced DeepBlock vision and implementation direction
 
+> The [1.0 candidate](../project-analysis/v1-readiness.md) adds opt-in desktop observations, local context rules, effective-intent comparisons and a manual focus card. The original analysis below records the earlier baseline and broader advanced goals.
+
 **Status: agreed product direction with proposed advanced implementation phases.** The Rust/Tauri runtime implements planning, review, manual project/goal context, intent history, SQLite storage, and portable recovery. First-party production recording, automatic project discovery/context enrichment, inferred intent assessment, and workspace assistance remain future capabilities. The delivered foundation is summarized in [Completed planning foundations](pre-advanced-roadmap.md#completed-work).
 
 **Decision date: 2026-10-07.** Preserve this direction as the basis for implementation proposals; record changes to settled decisions explicitly. Upstream capabilities and licenses must be checked against the exact versions selected for implementation.
@@ -58,7 +60,7 @@ DeepBlock must work with recording disabled. Recording must be testable and cons
 
 ## Relationship to the current repository
 
-The foundation is already useful: daily plan revisions, recoverable notes, a backlog, voluntary outcomes, comparison, review, a Rust Axum server, a Rust CLI, and a shared browser/Tauri UI. ActivityWatch currently provides optional local enrichment for on-demand audits. Desktop reminders are time-based. Real-time interventions have no production event source yet. See [Configuration](../configuration.md), [Core planning trust](../features/core-planning-trust.md), and [Feature gaps](feature-gap-analysis.md).
+The foundation is already useful: daily plan revisions, recoverable notes, a backlog, voluntary outcomes, comparison, review, a Rust Axum server, a Rust CLI, and a shared browser/Tauri UI. ActivityWatch currently provides optional local enrichment for on-demand audits. Desktop reminders are time-based. Real-time interventions have no production event source yet. See [Configuration](../configuration.md), [Core planning trust](../features/core-planning-trust.md), and the [roadmap](roadmap-status.md).
 
 Preserve the current save contracts: notes autosave, UI scheduling changes explicitly commit a revision, and outcomes annotate feedback independently. Sensor observations must not silently revise plans, assert completion, or replace self-reported focus and duration. A voice command that changes scheduling must use the same deliberate planning contract.
 
@@ -390,8 +392,8 @@ portable recovery, explicit intentions and dated feedback, multi-day review,
 optional module boundaries, and data-management workflows.
 
 Build new capabilities on those contracts and preserve the existing design,
-future-day planning, draft recovery, and outcome behavior. A focused current/next-block
-view, full Kanban, calendar ingestion, complete cross-client mutation convergence,
+future-day planning, draft recovery, and outcome behavior. Focus now includes the current and next blocks.
+Full Kanban, calendar ingestion, complete cross-client mutation convergence,
 and additional distribution platforms remain separate product decisions.
 
 Observation-envelope research, macOS 27 capability investigation, and disposable

@@ -139,9 +139,7 @@ impl WorkerHost {
         policy: TransmissionPolicy,
     ) -> AppResult<Self> {
         if capacity == 0 || capacity > 64 {
-            return Err(AppError::BadRequest(
-                "Worker queue capacity must be 1–64".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::queue_capacity()));
         }
         let provider_id = processor.id().to_string();
         let locations = processor.locations();
@@ -208,7 +206,7 @@ impl WorkerHost {
 
     pub fn submit(&self, task: ProcessingTask) -> AppResult<JobTicket> {
         if !self.enabled.load(Ordering::SeqCst) || self.paused.load(Ordering::SeqCst) {
-            return Err(AppError::Conflict("Worker disabled or paused".into()));
+            return Err(AppError::Conflict(crate::messages::worker_paused()));
         }
         if task.api_version != MODULE_API_VERSION
             || uuid::Uuid::parse_str(&task.request_id).is_err()
@@ -222,17 +220,13 @@ impl WorkerHost {
             || task.timeout_ms > 30_000
             || serde_json::to_vec(&task.payload)?.len() > MAX_PAYLOAD_BYTES
         {
-            return Err(AppError::BadRequest(
-                "Invalid processing contract, deadline or payload size".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::invalid_job()));
         }
         if !self.locations.contains(&task.location)
             || (task.location != ExecutionLocation::DeviceLocal
                 && !self.policy.permitted_external.contains(&task.location))
         {
-            return Err(AppError::BadRequest(
-                "Execution location is unsupported or transmission is not permitted".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::execution_denied()));
         }
         let mut jobs = self
             .jobs
@@ -240,9 +234,7 @@ impl WorkerHost {
             .map_err(|_| std::io::Error::other("Worker jobs lock poisoned"))?;
         if let Some(previous) = jobs.get(&task.idempotency_key) {
             if previous.task != task {
-                return Err(AppError::Conflict(
-                    "Idempotency key already belongs to a different task".into(),
-                ));
+                return Err(AppError::Conflict(crate::messages::duplicate_job()));
             }
             return Ok(JobTicket {
                 status: previous.status.subscribe(),
@@ -257,7 +249,7 @@ impl WorkerHost {
             if let Some(key) = finished {
                 jobs.remove(&key);
             } else {
-                return Err(AppError::Conflict("Worker result capacity reached".into()));
+                return Err(AppError::Conflict(crate::messages::result_capacity()));
             }
         }
         let (status, ticket_status) = watch::channel(JobStatus::Queued);
@@ -269,7 +261,7 @@ impl WorkerHost {
                 cancellation: cancel_receiver,
                 queued_at: Instant::now(),
             })
-            .map_err(|_| AppError::Conflict("Worker queue saturated or unavailable".into()))?;
+            .map_err(|_| AppError::Conflict(crate::messages::queue_full()))?;
         jobs.insert(
             task.idempotency_key.clone(),
             JobRecord {
@@ -386,14 +378,14 @@ pub struct ModuleRegistry {
 impl ModuleRegistry {
     pub fn register(&self, module_id: &str, host: Arc<WorkerHost>) -> AppResult<()> {
         if !["recording", "processing", "assessment", "assistance"].contains(&module_id) {
-            return Err(AppError::BadRequest("Unknown module identity".into()));
+            return Err(AppError::BadRequest(crate::messages::unknown_module()));
         }
         let mut hosts = self
             .hosts
             .lock()
             .map_err(|_| std::io::Error::other("Module registry poisoned"))?;
         if hosts.contains_key(module_id) {
-            return Err(AppError::Conflict("Module already registered".into()));
+            return Err(AppError::Conflict(crate::messages::duplicate_module()));
         }
         hosts.insert(module_id.into(), host);
         Ok(())

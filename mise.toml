@@ -3,6 +3,11 @@
 
 min_version = "2026.9.15"
 
+[settings]
+experimental = true
+lockfile = true
+minimum_release_age = "1d"
+
 [monorepo]
 config_roots = ["apps/cli", "apps/desktop", "apps/server"]
 
@@ -91,8 +96,8 @@ description = "Lint and typecheck the desktop UI"
 run = "cd apps/desktop/ui && pnpm run lint && pnpm run typecheck"
 
 [tasks."actions:audit"]
-description = "Audit GitHub Actions workflows with zizmor"
-run = "if [ -d .github/workflows ]; then zizmor .github --offline --persona=auditor; else echo 'No .github/workflows/ found, skipping.'; fi"
+description = "Audit GitHub Actions workflows and Dependabot config with strict zizmor settings"
+run = "if [ -d .github ]; then zizmor --pedantic --no-ignores .github; else echo 'No .github/ found, skipping.'; fi"
 
 [tasks.actionlint]
 description = "Lint GitHub Actions workflows with actionlint"
@@ -100,7 +105,7 @@ run = "if [ -d .github/workflows ]; then actionlint .github/workflows/*.yml; els
 
 [tasks.lint]
 description = "Run all linters"
-depends = ["lint:rust", "lint:desktop", "lint:scripts", "licenses:check", "actions:audit", "actionlint"]
+depends = ["lint:rust", "lint:desktop", "lint:scripts", "lint:unused", "licenses:check", "actions:audit", "actionlint"]
 
 [tasks."test:rust"]
 description = "Run Rust unit and integration tests"
@@ -109,6 +114,22 @@ run = "cargo test --locked --workspace"
 [tasks."test:desktop"]
 description = "Run shared UI unit and browser end-to-end tests"
 run = "cd apps/desktop/ui && pnpm run test:unit && pnpm run test:web"
+
+[tasks."test:planner:fast"]
+description = "Run planner and draft unit tests and generated UI cases"
+run = "pnpm -C apps/desktop/ui exec vitest run --maxWorkers=2 src/components/planner src/hooks/use-planner-draft src/hooks/alternative-draft src/hooks/planner-sequences src/lib/quick-block src/lib/comparison"
+
+[tasks."test:planner:web"]
+description = "Check critical planning, revision and accessibility journeys"
+run = "pnpm -C apps/desktop/ui exec playwright test planning-day.spec.ts fixed-time.spec.ts revision-timeline.spec.ts restore-revision.spec.ts plan-alternatives.spec.ts planner-visual.spec.ts planner-accessibility.spec.ts"
+
+[tasks."bench:planner"]
+description = "Measure a dense planner day and a long saved history (local only)"
+run = "pnpm -C apps/desktop/ui exec playwright test --config playwright.bench.config.ts"
+
+[tasks."test:mutation:planner"]
+description = "Measure targeted planner mutations with Vitest (local only)"
+run = "node scripts/planner-mutations.ts"
 
 [tasks.test]
 description = "Run all unit and integration tests"
@@ -180,6 +201,17 @@ depends = ["lint", "test", "build"]
 description = "Typecheck and lint native Node TypeScript scripts"
 run = "pnpm exec tsc -p scripts/tsconfig.json && apps/desktop/ui/node_modules/.bin/eslint -c apps/desktop/ui/eslint.config.js scripts && shellcheck scripts/*.sh apps/desktop/ui/scripts/*.sh"
 
+[tasks."lint:unused"]
+description = "Find unused TypeScript files, exports, dependencies and import cycles"
+run = """
+#!/usr/bin/env bash
+set -e
+
+pnpm exec knip --no-progress
+pnpm exec knip --no-progress --production
+pnpm exec knip --no-progress --cycles
+"""
+
 [tasks."test:scripts"]
 description = "Test development and release helpers directly under Node"
 run = "node --test scripts/tests/*.test.ts"
@@ -189,11 +221,11 @@ description = "Fail on Rust or desktop-UI dependency licenses outside the accept
 run = "node scripts/licenses.ts check"
 
 [tasks."licenses:notices"]
-description = "Regenerate THIRD-PARTY-NOTICES.md from locked dependencies"
+description = "Generate dist/licenses/THIRD-PARTY-NOTICES.md from locked dependencies"
 run = "node scripts/licenses.ts generate"
 
 [tasks."licenses:bundle"]
-description = "Verify and collect upstream license texts for distribution"
+description = "Verify license policy and generate distribution notices and upstream license texts"
 run = "node scripts/licenses.ts distribution"
 
 [tasks."version:check"]
@@ -305,7 +337,7 @@ mutation_all
 
 [tasks."test:property:rust"]
 description = "Run Rust scheduling and revision properties"
-run = "cargo test --locked -p deepblock-server --lib property_"
+run = "cargo test --locked -p deepblock-server --lib --test planner_sequences property_"
 
 [tasks."test:property:ui"]
 description = "Run shared UI property tests"

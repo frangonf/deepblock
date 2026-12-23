@@ -1,4 +1,8 @@
+mod assistance;
+mod capture;
 mod portability;
+mod recording;
+mod workspace;
 use portability::{desktop_export_bundle, desktop_export_drafts, desktop_import_preview};
 use std::time::{Duration, Instant};
 
@@ -85,16 +89,16 @@ fn verify_embedded_backend(paths: &DeepBlockPaths, url: &str) -> AppResult<()> {
             return Ok(());
         }
     }
-    Err(AppError::BadRequest("The embedded backend did not acquire the expected runtime; refusing to connect to another storage owner.".into()))
+    Err(AppError::BadRequest(
+        deepblock_server::messages::embedded_owner(),
+    ))
 }
 
 fn first_available_embedded_port() -> AppResult<u16> {
     DESKTOP_EMBEDDED_PORT_CANDIDATES
         .into_iter()
         .find(|port| std::net::TcpListener::bind((DEFAULT_DESKTOP_SERVER_HOST, *port)).is_ok())
-        .ok_or_else(|| {
-            AppError::BadRequest("No free embedded backend port is available (5605–5609).".into())
-        })
+        .ok_or_else(|| AppError::BadRequest(deepblock_server::messages::no_port()))
 }
 
 fn select_desktop_runtime_state(
@@ -128,7 +132,6 @@ async fn determine_desktop_runtime_state() -> AppResult<DesktopRuntimeState> {
     Ok(select_desktop_runtime_state(url.as_deref(), port))
 }
 
-#[cfg(target_os = "macos")]
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
@@ -248,12 +251,16 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(managed_children)
+        .manage(workspace::Switches::default())
+        .manage(assistance::Pins::default())
+        .manage(recording::Recorder::default())
         .manage(runtime_state.clone())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
-            #[cfg(not(target_os = "macos"))]
-            let _ = (window, event);
+            if window.label()=="main" && matches!(event,tauri::WindowEvent::Destroyed) {
+                assistance::close_all(window.app_handle());
+            }
 
             #[cfg(target_os = "macos")]
             if window.label() != "main" {
@@ -269,6 +276,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            capture::install(app.handle());
             let runtime = app.state::<DesktopRuntimeState>().inner().clone();
             let api_base = runtime.api_base_url.clone();
             let embedded = runtime.embedded_server.is_some();
@@ -301,6 +309,14 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            recording::recording_status,
+            recording::recording_control,
+            recording::recording_samples,
+            workspace::workspace_focus,
+            assistance::focus_card,
+            assistance::pin_focus,
+            assistance::unpin_focus,
+            capture::capture_shortcut,
             desktop_metadata,
             desktop_distribution_status,
             desktop_install_bundled_cli,

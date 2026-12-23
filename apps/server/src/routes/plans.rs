@@ -14,22 +14,45 @@ use crate::{
     },
     revision::{append_revision, normalize_blocks},
     routes::blocks::{
-        PlanDateQuery, active_block_index, block_update_details, displace_overlapping_blocks,
-        resolve_plan_date, validate_block_request,
+        active_block_index, block_update_details, displace_overlapping_blocks, resolve_plan_date,
+        validate_block_request,
     },
     state::AppState,
 };
 
-pub async fn get_today_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>> {
-    Ok(Json(state.load_today_plan_async().await?))
+#[derive(Default, serde::Deserialize)]
+pub struct PlanQuery {
+    date: Option<String>,
+    #[serde(default)]
+    active: bool,
+}
+
+async fn read_plan(state: &AppState, date: String, active: bool) -> AppResult<(DayPlan, usize)> {
+    if active {
+        state
+            .io(move |s| s.planning_store()?.load_active(&date))
+            .await
+    } else {
+        Ok((state.load_plan_async(&date).await?, 0))
+    }
+}
+
+pub async fn get_today_plan(
+    State(state): State<AppState>,
+    Query(query): Query<PlanQuery>,
+) -> AppResult<Json<DayPlan>> {
+    Ok(Json(
+        read_plan(&state, today_string(), query.active).await?.0,
+    ))
 }
 
 pub async fn get_plan_by_date(
     State(state): State<AppState>,
     axum::extract::Path(date): axum::extract::Path<String>,
+    Query(query): Query<PlanQuery>,
 ) -> AppResult<Json<DayPlan>> {
     crate::models::validate_date_param(&date)?;
-    Ok(Json(state.load_plan_async(&date).await?))
+    Ok(Json(read_plan(&state, date, query.active).await?.0))
 }
 
 pub async fn revise_plan(
@@ -40,8 +63,6 @@ pub async fn revise_plan(
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
     let mut plan = state.load_plan_async(&date).await?;
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
 
     let copy_mode = request.copy_mode.unwrap_or(if request.copy_future_blocks {
         crate::models::RevisionCopyMode::All
@@ -51,8 +72,8 @@ pub async fn revise_plan(
 
     append_revision(&mut plan, request.reason, copy_mode)?;
 
-    state.commit_plan_async(&plan, &history).await?;
-    state.events.send_refresh("plan_revised");
+    let plan = state.commit_edit_async(plan).await?;
+    state.events.send_day("plan_revised", &plan.date);
 
     Ok(Json(plan))
 }
@@ -61,14 +82,8 @@ pub async fn undo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let date = today_string();
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
-    let current_plan = state.load_plan_async(&date).await?;
-    let mut history = state.load_history_async(&date).await?;
-    let previous_plan = history
-        .undo(&current_plan)
-        .ok_or_else(|| AppError::BadRequest("Nothing to undo".to_string()))?;
-
-    state.commit_plan_async(&previous_plan, &history).await?;
-    state.events.send_refresh("plan_undo");
+    let previous_plan = state.step_history_async(date, false).await?;
+    state.events.send_day("plan_undo", &previous_plan.date);
 
     Ok(Json(previous_plan))
 }
@@ -77,14 +92,8 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     let date = today_string();
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
-    let current_plan = state.load_plan_async(&date).await?;
-    let mut history = state.load_history_async(&date).await?;
-    let next_plan = history
-        .redo(&current_plan)
-        .ok_or_else(|| AppError::BadRequest("Nothing to redo".to_string()))?;
-
-    state.commit_plan_async(&next_plan, &history).await?;
-    state.events.send_refresh("plan_redo");
+    let next_plan = state.step_history_async(date, true).await?;
+    state.events.send_day("plan_redo", &next_plan.date);
 
     Ok(Json(next_plan))
 }
@@ -94,25 +103,51 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
 /// operation fails, nothing is persisted.
 pub async fn replan_batch(
     State(state): State<AppState>,
-    Query(date_query): Query<PlanDateQuery>,
+    Query(date_query): Query<PlanQuery>,
     Json(request): Json<ReplanRequest>,
 ) -> AppResult<Json<DayPlan>> {
     let date = resolve_plan_date(date_query.date)?;
     let date_lock = state.lock_for_date(&date);
     let _date_guard = date_lock.lock().await;
 
-    let mut plan = state.load_plan_async(&date).await?;
+    let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
     if request
-        .base_revision
+        .submission_id
         .as_ref()
-        .is_some_and(|base| Some(base) != plan.active_revision())
+        .is_some_and(|id| id.is_empty() || id.len() > 64)
     {
-        return Err(AppError::Conflict("The plan changed since this draft started. Your draft has not been saved; review the current plan before retrying.".into()));
+        return Err(AppError::BadRequest(crate::messages::submission_id()));
     }
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
+    apply_replan(&mut plan, request, offset, false)?;
+    let plan = if date_query.active {
+        let position = offset + plan.revisions.len() - 1;
+        plan.revisions.drain(..plan.revisions.len() - 1);
+        state
+            .io(move |s| s.planning_store()?.append_head(plan, position))
+            .await?
+    } else {
+        state.commit_edit_async(plan).await?
+    };
+    state.events.send_day("plan_replanned", &plan.date);
+    Ok(Json(plan))
+}
 
-    let untouched_bootstrap = plan.revisions.len() == 1
+/// Run the commit algorithm on an isolated copy. Draft references stay
+/// addressable across edits until the server allocates persistent block IDs.
+pub fn preview_replan(base: &DayPlan, request: ReplanRequest) -> AppResult<DayPlan> {
+    let mut preview = base.clone();
+    apply_replan(&mut preview, request, 0, true)?;
+    Ok(preview)
+}
+
+pub(super) fn start_revision(
+    plan: &mut DayPlan,
+    offset: usize,
+    reason: Option<String>,
+    copy_mode: Option<RevisionCopyMode>,
+) -> AppResult<()> {
+    let untouched_bootstrap = offset == 0
+        && plan.revisions.len() == 1
         && plan.change_log.is_empty()
         && plan.active_revision().is_some_and(|revision| {
             revision.id == "A"
@@ -122,17 +157,38 @@ pub async fn replan_batch(
     if untouched_bootstrap {
         let initial = &mut plan.revisions[0];
         initial.created_at = now_timestamp();
-        if request.reason.is_some() {
-            initial.reason = request.reason;
+        if reason.is_some() {
+            initial.reason = reason;
         }
     } else {
-        append_revision(
-            &mut plan,
-            request.reason,
-            request.copy_mode.unwrap_or(RevisionCopyMode::All),
+        crate::revision::append_revision_at(
+            plan,
+            offset + plan.revisions.len(),
+            reason,
+            copy_mode.unwrap_or(RevisionCopyMode::All),
         )?;
     }
 
+    Ok(())
+}
+
+fn apply_replan(
+    plan: &mut DayPlan,
+    request: ReplanRequest,
+    offset: usize,
+    preview: bool,
+) -> AppResult<()> {
+    if request
+        .base_revision
+        .as_ref()
+        .is_some_and(|base| Some(base) != plan.active_revision())
+    {
+        return Err(AppError::Conflict(crate::messages::draft_conflict()));
+    }
+
+    start_revision(plan, offset, request.reason, request.copy_mode)?;
+
+    let logged = plan.change_log.len();
     // Client (draft) identifiers created inside this batch, mapped to the
     // server-generated block ids they resolve to.
     let mut created_ids: BTreeMap<String, String> = BTreeMap::new();
@@ -146,20 +202,22 @@ pub async fn replan_batch(
     for operation in &request.operations {
         match operation {
             ReplanOperation::Create { block_id, fields } => {
-                let label = fields.label.clone().ok_or_else(|| {
-                    AppError::BadRequest("create operation requires a label".to_string())
-                })?;
-                let start = fields.start.clone().ok_or_else(|| {
-                    AppError::BadRequest("create operation requires a start".to_string())
-                })?;
-                let duration = fields.duration.ok_or_else(|| {
-                    AppError::BadRequest("create operation requires a duration".to_string())
-                })?;
+                let label = fields
+                    .label
+                    .clone()
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_label()))?;
+                let start = fields
+                    .start
+                    .clone()
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_start()))?;
+                let duration = fields
+                    .duration
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_duration()))?;
                 validate_block_request(&start, duration)?;
 
                 let active_revision = plan
                     .active_revision_mut()
-                    .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
                 let mut block = Block::from_request(
                     AddBlockRequest {
                         label,
@@ -175,6 +233,14 @@ pub async fn replan_batch(
                 block.apply_update(fields.clone());
 
                 if let Some(client_id) = block_id {
+                    if preview {
+                        if client_id.is_empty()
+                            || active_revision.blocks.iter().any(|b| b.id == *client_id)
+                        {
+                            return Err(AppError::BadRequest(crate::messages::block_id()));
+                        }
+                        block.id.clone_from(client_id);
+                    }
                     created_ids.insert(client_id.clone(), block.id.clone());
                 }
                 let entry = ChangeLogEntry {
@@ -190,10 +256,10 @@ pub async fn replan_batch(
             }
             ReplanOperation::Update { block_id, payload } => {
                 let resolved_id = resolve_id(&created_ids, block_id);
-                let block_index = active_block_index(&plan, &resolved_id)?;
+                let block_index = active_block_index(plan, &resolved_id)?;
                 let active_revision = plan
                     .active_revision_mut()
-                    .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
                 let block = &mut active_revision.blocks[block_index];
                 let before = block.clone();
                 block.apply_update(payload.clone());
@@ -211,9 +277,7 @@ pub async fn replan_batch(
                     .active_revision()
                     .and_then(|revision| revision.blocks.iter().find(|b| b.id == resolved_id))
                     .cloned()
-                    .ok_or_else(|| {
-                        AppError::NotFound(format!("Block '{block_id}' was not found"))
-                    })?;
+                    .ok_or_else(|| AppError::NotFound(crate::messages::block_missing(&block_id)))?;
                 let details = block_update_details(&before, &after);
 
                 plan.change_log.push(ChangeLogEntry {
@@ -226,11 +290,11 @@ pub async fn replan_batch(
             }
             ReplanOperation::Delete { block_id } => {
                 let resolved_id = resolve_id(&created_ids, block_id);
-                let block_index = active_block_index(&plan, &resolved_id)?;
+                let block_index = active_block_index(plan, &resolved_id)?;
 
                 let active_revision = plan
                     .active_revision_mut()
-                    .ok_or_else(|| AppError::BadRequest("No active revision found".to_string()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
                 let removed = active_revision.blocks.remove(block_index);
 
                 let mut details = BTreeMap::new();
@@ -246,8 +310,13 @@ pub async fn replan_batch(
         }
     }
 
-    state.commit_plan_async(&plan, &history).await?;
-    state.events.send_refresh("plan_replanned");
+    if let Some(id) = request.submission_id {
+        for entry in &mut plan.change_log[logged..] {
+            entry
+                .details
+                .insert("submission_id".to_string(), Value::String(id.clone()));
+        }
+    }
 
-    Ok(Json(plan))
+    Ok(())
 }

@@ -1,6 +1,6 @@
-# Calendar Ingestion (`.ics` / WebCal)
+# Proposal: calendar subscriptions
 
-**Status: proposal.** Calendar feeds are optional context for the integrated planner. Apply the [product principles](../project-analysis/mindful-self-direction.md); connecting an external calendar is not required to plan or reflect.
+> **Proposal, not current behavior.** DeepBlock can already [preview a calendar file or fetch a feed once](../../how-to/preview-calendar-events.md). This page describes persistent feeds that the server would fetch and cache. The `[calendar]` settings and `deepb calendar` commands below do not exist. Apply the [product principles](../mindful-self-direction.md). Planning must never need a calendar.
 
 ## Why this document exists
 

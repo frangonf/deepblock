@@ -23,13 +23,17 @@ DeepBlock is now a Rust/Tauri localhost time-blocking system built around **revi
 - `docs/storage-and-request-safety.md`
 - `docs/features/automatic-revisions.md`
 - `docs/features/planner-grid-ux.md`
+- `docs/features/task-board.md`
 - `docs/project-analysis/mindful-self-direction.md`
-- `docs/project-analysis/feature-gap-analysis.md`
+- `docs/project-analysis/roadmap-status.md`
+- `docs/reference/review-baseline.md`
+
+`docs/README.md` lists every page by purpose and says where new pages go (Diátaxis: tutorial, how-to, reference, explanation). Keep unbuilt ideas in `docs/project-analysis/proposals/`. Leave dated records tied to their commit.
 
 ## Tooling
 
 - Rust toolchain: `cargo`
-- Rust build cache: `mr-boxington` (`mbx`) — Cargo invoked through mise tasks/shims is cached automatically via the `rust` tool option in `mise.toml`. Root `.mbx.toml` disables cached build-script execution so tauri-build keeps its ACL `links` metadata (`tauri::generate_context!` panics otherwise). Supported platforms: macOS ARM64 and Linux x64; Linux ARM64 and Windows x64 are expected to work (mbx ships binaries) once adopted
+- Rust build cache: `mr-boxington` (`mbx`) — Cargo invoked through mise tasks/shims is cached automatically via the `rust` tool option in `mise.toml`. GitHub workflows set `MBX_DISABLE=1` and use plain Cargo. Root `.mbx.toml` disables cached build-script execution so tauri-build keeps its ACL `links` metadata (`tauri::generate_context!` panics otherwise). Supported platforms: macOS ARM64 and Linux x64; Linux ARM64 and Windows x64 are expected to work (mbx ships binaries) once adopted
 - Desktop UI: `pnpm` (workspace root + `apps/desktop/ui`; npm lockfile removed)
 - Task runner: `mise` (locked toolchain in `mise.lock`; install with `mise install`)
 - Git hooks: `hk` (install via `mise run hooks:install`)
@@ -65,8 +69,10 @@ mise run lint
 mise run test
 mise run build
 mise run build:desktop:bundle
+mise run lint:unused          # unused TypeScript files, exports and dependencies, and import cycles (included in mise run lint)
 mise run licenses:check       # dependency license gate (included in mise run lint)
-mise run licenses:notices     # regenerate THIRD-PARTY-NOTICES.md after dependency changes
+mise run licenses:notices     # generate dist/licenses/THIRD-PARTY-NOTICES.md from locked dependencies
+mise run licenses:bundle      # verify licenses and generate dist/licenses/ notices + upstream texts
 mise run test:property         # generated Rust/TypeScript invariants
 mise run test:mutation         # opt-in local mutation suites; potentially slow
 ```
@@ -84,12 +90,12 @@ pnpm run test:e2e:tauri
 
 ### CI
 
-`.github/workflows/test.yml` runs on push to `main`, pull requests, and on manual dispatch (`workflow_dispatch`). Changes limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore` run only Workflow lint on PRs and skip the workflow on pushes to `main`. Other changes and manual dispatch run all jobs. Keep PR filtering at the job level so skipped jobs satisfy required checks. Jobs:
+`.github/workflows/test.yml` runs on push to `main`, pull requests, twice weekly on `main` (cache refresh), and on manual dispatch (`workflow_dispatch`). Changes limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore` run only Workflow lint on PRs and skip the workflow on pushes to `main`. Other changes, scheduled runs and manual dispatch run all jobs. Keep PR filtering at the job level so skipped jobs satisfy required checks. Jobs:
 
-- **Workflow lint** — `actionlint` over `.github/workflows/` (catches workflow syntax errors; the `zizmor` security audit runs **local-only** via `mise run actions:audit` / the pre-commit hook)
+- **Workflow lint** — `actionlint` (with locked `shellcheck`) over `.github/workflows/*.yml` and strict `zizmor --pedantic --no-ignores .github` audit (also run locally via `hk.pkl`)
 - **Rust lint** — Cargo formatting and clippy (`-D warnings`)
 - **Rust tests** — locked workspace tests via nextest and Cargo doc tests
-- **Desktop UI** — eslint, project-reference typecheck, Vitest, Playwright, Vite build, Node helper lint/tests, and license and version checks
+- **Desktop UI** — `pnpm audit -r`, fail-fast helper lint/tests, license bundle/policy checks (`licenses:bundle`), and version checks before Chromium setup, then eslint, project-reference typecheck, Vitest, Vite build, and Playwright
 
 `.github/workflows/release.yml` runs on manual dispatch only. It tests the selected SHA, builds ad-hoc macOS ARM64 and Debian 12 amd64 packages, tests installation on Debian 12/13, and uploads a checksum-verified `release-candidate` Actions artifact. It does not use signing secrets or publish GitHub Releases. See `docs/releases.md` for build and download instructions. macOS-only checks do not establish Debian support.
 

@@ -1,3 +1,5 @@
+import { displayValue } from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,6 +28,7 @@ type Edit = {
   base: ContextCatalog;
 };
 export function ContextSettings() {
+  const { t } = useTranslation();
   const client = useQueryClient();
   const query = useQuery({ queryKey: ["context"], queryFn: getContext });
   const [name, setName] = useState("");
@@ -38,9 +41,9 @@ export function ContextSettings() {
   }, [name, goal, edit]);
   const mutation = useMutation({
     mutationFn: async (kind: "project" | "goal" | "edit") => {
-      if (!query.data) throw new Error("Reload context before saving.");
+      if (!query.data) throw new Error(t('contextSettings.reloadBeforeSave'));
       if (kind === "edit") {
-        if (!edit) throw new Error("Choose a project or goal to edit.");
+        if (!edit) throw new Error(t('contextSettings.chooseAProjectOrGoalTo'));
         const catalog =
           edit.kind === "project"
             ? {
@@ -105,17 +108,16 @@ export function ContextSettings() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Projects and goals</CardTitle>
+        <CardTitle>{t('contextSettings.projectsAndGoals')}</CardTitle>
         <CardDescription>
-          Optional context for personal, employer and client work. Goals can
-          span projects.
+          {t('contextSettings.description')}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid min-w-0 gap-4">
         {query.isError && (
           <p role="alert">
-            Could not load context.{" "}
-            <Button onClick={() => void query.refetch()}>Retry</Button>
+            {t('contextSettings.couldNotLoadContext')}{" "}
+            <Button onClick={() => void query.refetch()}>{t('app.retry')}</Button>
           </p>
         )}
         {mutation.error && <p role="alert">{mutation.error.message}</p>}
@@ -127,36 +129,36 @@ export function ContextSettings() {
           }}
         >
           <Input
-            aria-label="Project name"
+            aria-label={t('contextSettings.projectName')}
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Project name"
+            placeholder={t('contextSettings.projectName')}
           />
           <Select
-            aria-label="Project ownership"
+            aria-label={t('contextSettings.projectOwnership')}
             value={ownership}
             onChange={(e) =>
               setOwnership(e.target.value as Project["ownership"])
             }
           >
-            <option value="personal">Personal</option>
-            <option value="employer">Employer</option>
-            <option value="client">Client</option>
+            <option value="personal">{t('contextSettings.personal')}</option>
+            <option value="employer">{t('contextSettings.employer')}</option>
+            <option value="client">{t('contextSettings.client')}</option>
           </Select>
           <Button disabled={!query.data || !name.trim() || mutation.isPending}>
-            Add project
+            {t('contextSettings.addProject')}
           </Button>
         </form>
         <ul className="grid gap-2 text-sm text-muted">
           {query.data?.projects.map((p) => (
             <li key={p.id}>
               <span>
-                {p.name} · {p.ownership}
+                {p.name} · {displayValue(p.ownership)}
               </span>{" "}
               <Button
                 variant="outline"
-                aria-label={`Edit project ${p.name}`}
+                aria-label={t('contextSettings.editProject', { name: p.name })}
                 disabled={mutation.isPending}
                 onClick={() =>
                   query.data &&
@@ -169,7 +171,7 @@ export function ContextSettings() {
                   })
                 }
               >
-                Edit
+                {t('contextSettings.edit')}
               </Button>
             </li>
           ))}
@@ -182,14 +184,14 @@ export function ContextSettings() {
           }}
         >
           <Input
-            aria-label="Goal label"
+            aria-label={t('contextSettings.goalLabel')}
             required
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
-            placeholder="Intended outcome"
+            placeholder={t('contextSettings.intendedOutcome')}
           />
           <Button disabled={!query.data || !goal.trim() || mutation.isPending}>
-            Add goal
+            {t('contextSettings.addGoal')}
           </Button>
         </form>
         <ul className="grid gap-2 text-sm text-muted">
@@ -198,7 +200,7 @@ export function ContextSettings() {
               <span>{g.label}</span>{" "}
               <Button
                 variant="outline"
-                aria-label={`Edit goal ${g.label}`}
+                aria-label={t('contextSettings.editGoal', { name: g.label })}
                 disabled={mutation.isPending}
                 onClick={() =>
                   query.data &&
@@ -211,28 +213,28 @@ export function ContextSettings() {
                   })
                 }
               >
-                Edit
+                {t('contextSettings.edit')}
               </Button>
             </li>
           ))}
         </ul>
         {edit && (
           <form
-            className="grid gap-2 rounded border border-line p-3"
+            className="grid gap-2 rounded-[var(--db-radius)] border border-line p-3"
             onSubmit={(e) => {
               e.preventDefault();
               mutation.mutate("edit");
             }}
           >
             <Input
-              aria-label="Edited context label"
+              aria-label={t('contextSettings.editedContextLabel')}
               value={edit.label}
               onChange={(e) => setEdit({ ...edit, label: e.target.value })}
               required
             />
             {edit.kind === "project" && (
               <Select
-                aria-label="Edited project ownership"
+                aria-label={t('contextSettings.editedProjectOwnership')}
                 value={edit.ownership}
                 onChange={(e) =>
                   setEdit({
@@ -241,14 +243,14 @@ export function ContextSettings() {
                   })
                 }
               >
-                <option value="personal">Personal</option>
-                <option value="employer">Employer</option>
-                <option value="client">Client</option>
+                <option value="personal">{t('contextSettings.personal')}</option>
+                <option value="employer">{t('contextSettings.employer')}</option>
+                <option value="client">{t('contextSettings.client')}</option>
               </Select>
             )}
             <div className="flex gap-2">
               <Button disabled={!edit.label.trim() || mutation.isPending}>
-                Save context edit
+                {t('contextSettings.saveContextEdit')}
               </Button>
               <Button
                 type="button"
@@ -259,7 +261,7 @@ export function ContextSettings() {
                   mutation.reset();
                 }}
               >
-                Cancel edit
+                {t('contextSettings.cancelEdit')}
               </Button>
               {mutation.error && (
                 <Button
@@ -273,14 +275,10 @@ export function ContextSettings() {
                     }
                   }}
                 >
-                  Review against latest context
+                  {t('contextSettings.reviewLatest')}
                 </Button>
               )}
             </div>
-            <p className="text-sm text-muted">
-              Identity stays unchanged. Older intent snapshots keep their
-              recorded labels.
-            </p>
           </form>
         )}
       </CardContent>

@@ -1,0 +1,58 @@
+name: Dependabot auto-merge
+
+# Patch and minor Dependabot updates merge on their own once the required
+# checks pass; major updates wait for a manual review.
+#
+# The ruleset requires branches to be up to date before merging. dependabot.yml
+# opens each ecosystem on its own day so their PRs do not fall behind each other.
+# If one still does, comment "@dependabot rebase" on it.
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  enable-auto-merge:
+    name: Enable auto-merge
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # auto-merge merges the pull request into main
+      pull-requests: write # enable or disable auto-merge on the pull request
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # Every dependency in the pull request must be a patch or minor bump.
+      # Below 1.0 a minor bump can break (and below 0.1 a patch bump can), so
+      # those wait for review too. Security updates carry no update-type in
+      # their metadata; fetch-metadata derives it from the versions instead.
+      - name: Enable auto-merge for patch and minor updates
+        env:
+          UPDATED_DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          eligible=$(jq 'length > 0 and all(.[];
+            (.prevVersion | ltrimstr("v")) as $prev
+            | if ($prev | startswith("0.0.")) then false
+              elif ($prev | startswith("0.")) then .updateType == "version-update:semver-patch"
+              else .updateType == "version-update:semver-patch" or .updateType == "version-update:semver-minor"
+              end)' <<<"$UPDATED_DEPENDENCIES")
+          if [ "$eligible" = "true" ]; then
+            gh pr merge --auto --squash "$PR_URL"
+          elif [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            # Dependabot updated the pull request in place into a larger bump.
+            echo "Not a patch or minor update: disabling auto-merge."
+            gh pr merge --disable-auto "$PR_URL"
+          else
+            echo "Not a patch or minor update: leaving it for manual review."
+          fi

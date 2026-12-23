@@ -1,5 +1,9 @@
 # Linux development and Debian packages
 
+## Desktop observations
+
+Desktop packages and the build bootstrap include x11-utils. The opt-in [recorder](features/local-recording.md) uses xprop for the active application class and workspace number on X11. Wayland sessions do not expose this capability. The headless server and CLI have no dependency on X11.
+
 ## Browser development on a server
 
 Use Debian 12 or 13, an unprivileged development account, and a trusted LAN or VPN. Install [mise](https://mise.jdx.dev/installing-mise.html), then run from the repository root:

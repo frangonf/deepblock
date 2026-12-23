@@ -1,6 +1,7 @@
 use std::{fs, process::Command};
 
 use anyhow::{Result, anyhow};
+use deepblock_server::messages::{spanish, text};
 use deepblock_server::{
     config::{DeepBlockPaths, ServerRuntime, load_settings},
     models::{
@@ -17,13 +18,43 @@ use deepblock_server::{
 use reqwest::{Client, RequestBuilder};
 use serde::de::DeserializeOwned;
 
+/// A rejected request with the server's localized detail. `reqwest::Error` cannot
+/// carry that detail, so keep the status next to it for callers that need it.
+#[derive(Debug)]
+struct RejectedRequest {
+    status: u16,
+    detail: String,
+}
+
+impl std::fmt::Display for RejectedRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Error HTTP {}: {}", self.status, self.detail)
+    }
+}
+
+impl std::error::Error for RejectedRequest {}
+
+/// The HTTP status behind a failed request, in either language.
+pub(crate) fn error_status(error: &anyhow::Error) -> Option<u16> {
+    if let Some(rejected) = error.downcast_ref::<RejectedRequest>() {
+        return Some(rejected.status);
+    }
+    let status = error.downcast_ref::<reqwest::Error>()?.status()?;
+    Some(status.as_u16())
+}
+
 pub struct DeepBlockClient {
     base_url: String,
+    date: Option<String>,
     client: Client,
     generation: tokio::sync::OnceCell<String>,
 }
 
 impl DeepBlockClient {
+    pub(crate) fn generation(&self) -> Option<&str> {
+        self.generation.get().map(String::as_str)
+    }
+
     async fn send_json<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
         let generation = self
             .generation
@@ -31,6 +62,7 @@ impl DeepBlockClient {
                 let value: serde_json::Value = self
                     .client
                     .get(format!("{}/storage/status", self.base_url))
+                    .header("Accept-Language", text("en", "es"))
                     .send()
                     .await?
                     .error_for_status()?
@@ -40,22 +72,42 @@ impl DeepBlockClient {
                     .as_str()
                     .map(str::to_owned)
                     .ok_or_else(|| {
-                        anyhow!("Backend does not expose dataset generation; update the backend")
+                        anyhow!(text("Backend does not expose dataset generation; update the backend", "El servidor no indica la generación de los datos. Actualiza el servidor"))
                     })
             })
             .await?;
+        let request = if let Some(date) = &self.date {
+            request.query(&[("date", date)])
+        } else {
+            request
+        };
         let response = request
             .header("x-deepblock-dataset-generation", generation)
+            .header("Accept-Language", text("en", "es"))
             .send()
-            .await?
-            .error_for_status()?;
+            .await?;
+        if spanish() && !response.status().is_success() {
+            let status = response.status().as_u16();
+            let body = response.text().await?;
+            let payload = serde_json::from_str::<serde_json::Value>(&body).ok();
+            let detail = payload
+                .as_ref()
+                .and_then(|v| v["detail"].as_str())
+                .unwrap_or(&body)
+                .to_owned();
+            return Err(RejectedRequest { status, detail }.into());
+        }
+        let response = response.error_for_status()?;
         if response
             .headers()
             .get("x-deepblock-dataset-generation")
             .and_then(|v| v.to_str().ok())
             .is_some_and(|value| value != generation)
         {
-            return Err(anyhow!("Dataset changed; rerun the command"));
+            return Err(anyhow!(text(
+                "Dataset changed; rerun the command",
+                "Los datos han cambiado. Vuelve a ejecutar el comando"
+            )));
         }
         Ok(response.json().await?)
     }
@@ -77,9 +129,74 @@ impl DeepBlockClient {
     pub fn new(base_url: String) -> Self {
         Self {
             base_url,
+            date: None,
             client: Client::new(),
             generation: tokio::sync::OnceCell::new(),
         }
+    }
+
+    pub fn for_date(mut self, date: Option<String>) -> Result<Self> {
+        if let Some(value) = &date {
+            deepblock_server::models::validate_date_param(value)?;
+        }
+        self.date = date;
+        Ok(self)
+    }
+
+    pub fn for_schedule(self, date: Option<String>) -> Result<Self> {
+        let client = self.for_date(date)?;
+        if client.date.as_ref().is_some_and(|d| d < &today_string()) {
+            return Err(anyhow!(text(
+                "Past days are read-only",
+                "Los días anteriores son de solo lectura"
+            )));
+        }
+        Ok(client)
+    }
+
+    pub async fn restore_revision(
+        &self,
+        plan: &DayPlan,
+        source: &str,
+        blocks: &[String],
+        apply: bool,
+    ) -> Result<deepblock_server::models::Revision> {
+        let revision = plan
+            .revisions
+            .iter()
+            .find(|r| r.id == source)
+            .ok_or_else(|| anyhow!(text("Unknown revision", "Revisión desconocida")))?;
+        let mut payload = serde_json::json!({"source_revision": revision,"base_revision":plan.active_revision(),
+            "mode":if apply{"commit"}else{"preview"}});
+        if !blocks.is_empty() {
+            payload["mode"] = serde_json::json!(if apply {
+                "commit_selected"
+            } else {
+                "preview_selected"
+            });
+            payload["block_ids"] = serde_json::json!(blocks);
+        }
+        self.send_json(
+            self.client
+                .post(format!("{}/plan/restore-revision", self.base_url))
+                .query(&[("date", &plan.date)])
+                .json(&payload),
+        )
+        .await
+    }
+
+    pub async fn replan(
+        &self,
+        date: &str,
+        request: &deepblock_server::models::ReplanRequest,
+    ) -> Result<DayPlan> {
+        self.send_json(
+            self.client
+                .post(format!("{}/plan/replan", self.base_url))
+                .query(&[("date", date)])
+                .json(request),
+        )
+        .await
     }
 
     pub async fn health(&self) -> Result<HealthResponse> {
@@ -147,7 +264,12 @@ impl DeepBlockClient {
         let direction = match direction.as_str() {
             "up" => -1,
             "down" => 1,
-            _ => return Err(anyhow!("invalid direction: {direction}")),
+            _ => {
+                return Err(anyhow!(
+                    "{}: {direction}",
+                    text("invalid direction", "dirección no válida")
+                ));
+            }
         };
 
         self.send_json(
@@ -272,13 +394,17 @@ impl DeepBlockClient {
         &self,
         date: Option<&str>,
         content: String,
+        base_version: Option<String>,
     ) -> Result<NoteContentResponse> {
         let date = date.map(ToOwned::to_owned).unwrap_or_else(today_string);
 
         self.send_json(
             self.client
                 .put(format!("{}/notes/{date}", self.base_url))
-                .json(&SaveNoteRequest { content }),
+                .json(&SaveNoteRequest {
+                    content,
+                    base_version,
+                }),
         )
         .await
     }
@@ -303,6 +429,8 @@ impl DeepBlockClient {
                 .patch(format!("{}/backlog/{task_id}", self.base_url))
                 .json(&UpdateBacklogTaskRequest {
                     status: parse_backlog_status(&status)?,
+                    base: None,
+                    details: None,
                 }),
         )
         .await
@@ -355,9 +483,10 @@ impl DeepBlockClient {
             return Ok(());
         }
         #[allow(unreachable_code)]
-        Err(anyhow!(
-            "opening the UI is not supported on this platform yet"
-        ))
+        Err(anyhow!(text(
+            "opening the UI is not supported on this platform yet",
+            "No se puede abrir la interfaz en esta plataforma"
+        )))
     }
 }
 
@@ -391,7 +520,10 @@ pub fn parse_block_type(value: &str) -> Result<BlockType> {
         "shallow" => Ok(BlockType::Shallow),
         "urgent" => Ok(BlockType::Urgent),
         "break" => Ok(BlockType::Break),
-        _ => Err(anyhow!("invalid block type: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid block type", "tipo de bloque no válido")
+        )),
     }
 }
 
@@ -400,7 +532,10 @@ fn parse_copy_mode(value: &str) -> Result<RevisionCopyMode> {
         "all" => Ok(RevisionCopyMode::All),
         "from_now" => Ok(RevisionCopyMode::FromNow),
         "empty" => Ok(RevisionCopyMode::Empty),
-        _ => Err(anyhow!("invalid copy mode: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid copy mode", "modo de copia no válido")
+        )),
     }
 }
 
@@ -408,7 +543,10 @@ fn parse_mode(value: &str) -> Result<deepblock_server::models::InteractionMode> 
     match value {
         "focus" => Ok(deepblock_server::models::InteractionMode::Focus),
         "reflect" => Ok(deepblock_server::models::InteractionMode::Reflect),
-        _ => Err(anyhow!("invalid mode: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid mode", "modo no válido")
+        )),
     }
 }
 
@@ -418,7 +556,10 @@ pub fn parse_block_status(value: &str) -> Result<BlockStatus> {
         "confirmed" => Ok(BlockStatus::Confirmed),
         "cancelled" => Ok(BlockStatus::Cancelled),
         "done" => Ok(BlockStatus::Done),
-        _ => Err(anyhow!("invalid block status: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid block status", "estado de bloque no válido")
+        )),
     }
 }
 
@@ -427,23 +568,28 @@ fn parse_backlog_status(value: &str) -> Result<BacklogStatus> {
         "todo" => Ok(BacklogStatus::Todo),
         "inprogress" => Ok(BacklogStatus::InProgress),
         "done" => Ok(BacklogStatus::Done),
-        _ => Err(anyhow!("invalid backlog status: {value}")),
+        _ => Err(anyhow!(
+            "{}: {value}",
+            text("invalid backlog status", "estado de tarea no válido")
+        )),
     }
 }
 
 pub fn read_pid() -> Result<u32> {
     let paths = DeepBlockPaths::resolve()?;
     if !storage_is_owned(&paths)? {
-        return Err(anyhow!(
-            "No running storage owner is recorded; refusing to use a stale PID file."
-        ));
+        return Err(anyhow!(text(
+            "No running storage owner is recorded; refusing to use a stale PID file.",
+            "No hay ningún proceso activo registrado para los datos. No se usará un archivo PID obsoleto."
+        )));
     }
     let runtime = persist::read_json_file::<ServerRuntime>(&paths.server_runtime_file())?;
     let pid: u32 = fs::read_to_string(paths.pid_file())?.trim().parse()?;
     if pid == 0 || pid != runtime.pid {
-        return Err(anyhow!(
-            "Runtime ownership records do not agree; refusing to signal a process."
-        ));
+        return Err(anyhow!(text(
+            "Runtime ownership records do not agree; refusing to signal a process.",
+            "Los registros del proceso no coinciden. No se enviará ninguna señal."
+        )));
     }
     Ok(pid)
 }
@@ -457,15 +603,21 @@ pub fn stop_server_process() -> Result<()> {
             sys::signal::{Signal, kill},
             unistd::Pid,
         };
-        let pid = i32::try_from(pid).map_err(|_| anyhow!("Invalid process identifier"))?;
+        let pid = i32::try_from(pid).map_err(|_| {
+            anyhow!(text(
+                "Invalid process identifier",
+                "Identificador de proceso no válido"
+            ))
+        })?;
         kill(Pid::from_raw(pid), Signal::SIGTERM)?;
         return Ok(());
     }
 
     #[allow(unreachable_code)]
-    Err(anyhow!(
-        "deepb stop is only implemented on unix-like platforms in this scaffold"
-    ))
+    Err(anyhow!(text(
+        "deepb stop is only implemented on unix-like platforms in this scaffold",
+        "deepb stop solo está disponible en plataformas Unix"
+    )))
 }
 
 #[cfg(test)]

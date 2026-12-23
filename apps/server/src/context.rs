@@ -52,9 +52,7 @@ impl Default for ContextCatalog {
 impl ContextCatalog {
     pub fn validate(&self) -> AppResult<()> {
         if self.schema_version != CONTRACT_VERSION {
-            return Err(AppError::BadRequest(
-                "Unsupported context schema version".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::context_version()));
         }
         for entries in [
             self.projects
@@ -67,9 +65,7 @@ impl ContextCatalog {
             for (id, label) in entries {
                 if uuid::Uuid::parse_str(id).is_err() || label.trim().is_empty() || !ids.insert(id)
                 {
-                    return Err(AppError::BadRequest(
-                        "Context requires unique UUIDs and nonempty labels".into(),
-                    ));
+                    return Err(AppError::BadRequest(crate::messages::context_labels()));
                 }
             }
         }

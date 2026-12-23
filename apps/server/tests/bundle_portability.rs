@@ -80,7 +80,7 @@ fn bundle_and_actual_legacy_json_files_restore_all_logical_data() {
     assert!(zip.by_name("notes/2026-01-07.md").is_ok());
     let mut planning = String::new();
     use std::io::Read;
-    zip.by_name("planning.json")
+    zip.by_name("plans/2026-01-05.json")
         .unwrap()
         .read_to_string(&mut planning)
         .unwrap();
@@ -348,8 +348,17 @@ fn schema_one_upgrade_preserves_data_and_persists_generation() {
     drop(state);
     let connection =
         rusqlite::Connection::open(deepblock_server::storage::PlanningStore::path(&paths)).unwrap();
+    // Reconstruct the old inline history representation as well as its schema.
+    for (date, day) in &expected.days {
+        connection
+            .execute(
+                "UPDATE days SET document=?1 WHERE date=?2",
+                rusqlite::params![serde_json::to_string(day).unwrap(), date],
+            )
+            .unwrap();
+    }
     connection
-        .execute_batch("DROP TABLE dataset; PRAGMA user_version=1;")
+        .execute_batch("DROP TABLE calendar_blocks; DROP TABLE block_search; DROP TABLE revision_links; DROP TABLE revision_content; DROP TABLE day_snapshots; ALTER TABLE days DROP COLUMN has_history; DROP TABLE dataset; PRAGMA user_version=1;")
         .unwrap();
     drop(connection);
     let store = deepblock_server::storage::PlanningStore::open(&paths).unwrap();
@@ -365,7 +374,7 @@ fn checksum_future_version_missing_entry_and_symlink_are_rejected() {
     use std::io::Write;
     for (version, name, symlink, declared_size) in [
         (1, "planning.json", false, 2),
-        (2, "planning.json", false, 2),
+        (3, "planning.json", false, 2),
         (1, "notes/2026-01-05.md", true, 2),
         (1, "planning.json", false, bundle::MAX_JSON + 1),
     ] {
@@ -391,4 +400,111 @@ fn checksum_future_version_missing_entry_and_symlink_are_rejected() {
         zip.finish().unwrap();
         assert!(bundle::read(&path).is_err());
     }
+}
+
+#[test]
+fn text_directory_preserves_history_and_rejects_tampering() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    seed(&state);
+    let mut portable = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    for _ in 0..130 {
+        let mut intent = portable.intents[0].clone();
+        intent.version = uuid::Uuid::new_v4().to_string();
+        portable.intents.push(intent);
+    }
+    let root = dir.path().join("text");
+    bundle::write_directory(&root, &portable).unwrap();
+    assert!(root.join("intents/00000001.json").exists());
+    assert_eq!(bundle::read_directory(&root).unwrap(), portable);
+    assert!(bundle::write_directory(&root, &portable).is_err());
+    let unexpected = root.join("extra.txt");
+    std::fs::write(&unexpected, b"extra").unwrap();
+    assert!(bundle::read_directory(&root).is_err());
+    std::fs::remove_file(unexpected).unwrap();
+    let day = root.join("plans/2026-01-05.json");
+    std::fs::write(&day, b"{}").unwrap();
+    assert!(bundle::read_directory(&root).is_err());
+    #[cfg(unix)]
+    {
+        let real = dir.path().join("copy");
+        std::fs::write(
+            &real,
+            serde_json::to_vec_pretty(&portable.days["2026-01-05"]).unwrap(),
+        )
+        .unwrap();
+        std::fs::remove_file(&day).unwrap();
+        std::os::unix::fs::symlink(real, day).unwrap();
+        assert!(bundle::read_directory(&root).is_err());
+    }
+}
+
+#[test]
+fn reads_a_version_one_zip_with_inline_history() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    seed(&state);
+    let mut portable = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    portable.configuration = None;
+    portable.notes.clear();
+    let dest = dir.path().join("old.zip");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&dest).unwrap());
+    let bytes = serde_json::to_vec(&portable).unwrap();
+    let manifest = json!({"bundle_version":1,"files":{"planning.json":{"size":bytes.len(),"sha256":bundle::digest(&bytes)}}});
+    zip.start_file("planning.json", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(&bytes).unwrap();
+    zip.start_file("manifest.json", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(manifest.to_string().as_bytes()).unwrap();
+    zip.finish().unwrap();
+    assert_eq!(bundle::read(&dest).unwrap(), portable);
+}
+
+#[test]
+fn history_pages_round_trip_with_independent_stack_order_and_reject_gaps() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    seed(&state);
+    let mut data = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    let day = data.days.get_mut("2026-01-05").unwrap();
+    let history = day.history.as_mut().unwrap();
+    for i in 1..=20 {
+        let mut frame = day.plan.clone();
+        frame.revisions[0].reason = Some(i.to_string());
+        history.undo.push_back(frame.clone());
+        history.redo.push_front(frame);
+    }
+    let folder = dir.path().join("archive");
+    bundle::write_directory(&folder, &data).unwrap();
+    assert_eq!(bundle::read_directory(&folder).unwrap(), data);
+    let zip = dir.path().join("copy.zip");
+    bundle::write(&zip, &data).unwrap();
+    assert_eq!(bundle::read(&zip).unwrap(), data);
+    // Keep file digests valid but leave a hole in the logical sequence.
+    let path = folder.join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let part = "undo/2026-01-05-00000008.json";
+    std::fs::remove_file(folder.join(part)).unwrap();
+    manifest["files"]
+        .as_object_mut()
+        .unwrap()
+        .remove(part)
+        .unwrap();
+    std::fs::write(path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    assert!(bundle::read_directory(&folder).is_err());
 }

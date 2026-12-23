@@ -62,3 +62,10 @@ test('clean-system smoke pre-creates every XDG directory level with user ownersh
     );
   }
 });
+
+test('desktop packages and the Xvfb fixture include the X11 observation helper', () => {
+  const config = JSON.parse(readFileSync(new URL('../../apps/desktop/src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  assert.ok(config.bundle.linux.deb.depends.includes('x11-utils'));
+  assert.match(readFileSync(new URL('../bootstrap-debian.sh', import.meta.url), 'utf8'), /\bx11-utils\b/);
+  assert.match(smoke, /test -x \/usr\/bin\/xprop/);
+});

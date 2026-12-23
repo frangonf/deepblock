@@ -1,4 +1,12 @@
 //! Canonical structured planning storage. Never shared with observation workers.
+mod projections;
+pub use projections::Calendar;
+mod revisions;
+#[cfg(test)]
+mod snapshot_tests;
+mod snapshots;
+#[cfg(test)]
+mod wal_tests;
 use crate::{
     config::DeepBlockPaths,
     context::{ContextCatalog, IntentSnapshot},
@@ -19,7 +27,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 2;
+pub const DATABASE_VERSION: u32 = 5;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -47,9 +55,7 @@ pub struct PortablePlanning {
 impl PortablePlanning {
     pub fn validate(&self) -> AppResult<()> {
         if self.format_version != STORAGE_VERSION {
-            return Err(AppError::BadRequest(
-                "Unsupported portable format version".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::portable_version()));
         }
         let catalog: ContextCatalog = serde_json::from_value(
             self.resources
@@ -62,12 +68,13 @@ impl PortablePlanning {
             match key.as_str() {
                 "context" => {}
                 "backlog" => {
-                    let _: Vec<Backlog> = serde_json::from_value(value.clone())?;
+                    let tasks: Vec<Backlog> = serde_json::from_value(value.clone())?;
+                    crate::models::validate_tasks(&tasks)?;
                 }
                 "global" => {
                     let _: GlobalState = serde_json::from_value(value.clone())?;
                 }
-                _ => return Err(AppError::BadRequest("Unknown portable resource".into())),
+                _ => return Err(AppError::BadRequest(crate::messages::portable_resource())),
             }
         }
         for (date, day) in &self.days {
@@ -95,9 +102,7 @@ impl PortablePlanning {
                 || !self.days.contains_key(&intent.date)
                 || chrono::DateTime::parse_from_rfc3339(&intent.recorded_at).is_err()
             {
-                return Err(AppError::BadRequest(
-                    "Invalid portable intent snapshot".into(),
-                ));
+                return Err(AppError::BadRequest(crate::messages::portable_intent()));
             }
         }
         for date in self.notes.keys() {
@@ -112,23 +117,17 @@ impl PortablePlanning {
 
 fn validate_plan(date: &str, plan: &DayPlan) -> AppResult<()> {
     if plan.date != date || plan.schema_version != 1 || plan.revisions.is_empty() {
-        return Err(AppError::BadRequest(
-            "Invalid daily plan date or schema".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::plan_schema()));
     }
     let mut revisions = BTreeSet::new();
     for revision in &plan.revisions {
         if revision.id.is_empty() || !revisions.insert(&revision.id) {
-            return Err(AppError::BadRequest(
-                "Duplicate or empty revision identity".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::revision_id()));
         }
         let mut blocks = BTreeSet::new();
         for block in &revision.blocks {
             if block.id.is_empty() || !blocks.insert(&block.id) {
-                return Err(AppError::BadRequest(
-                    "Duplicate or empty block identity".into(),
-                ));
+                return Err(AppError::BadRequest(crate::messages::block_id()));
             }
         }
     }
@@ -158,7 +157,7 @@ pub fn validate_associations(
                 continue;
             }
             if !value.as_str().is_some_and(|id| ids.contains(&id)) {
-                return Err(AppError::BadRequest(format!("Unresolved {key}")));
+                return Err(AppError::BadRequest(crate::messages::unresolved(&key)));
             }
         }
     }
@@ -176,33 +175,56 @@ impl PlanningStore {
 
     pub fn open(paths: &DeepBlockPaths) -> AppResult<Self> {
         let target = Self::path(paths);
-        if !target.exists() {
+        if !target.try_exists()? {
+            // Never activate an unrelated database over recovery files.
+            for suffix in ["-wal", "-shm", "-journal"] {
+                if paths
+                    .data_root
+                    .join(format!("planning.sqlite3{suffix}"))
+                    .try_exists()?
+                {
+                    return Err(AppError::BadRequest(crate::messages::orphan_journal()));
+                }
+            }
             let legacy = read_legacy(paths)?;
             Self::activate(paths, &legacy)?;
         }
-        let connection =
+        let mut connection =
             Connection::open_with_flags(&target, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         connection.busy_timeout(Duration::from_secs(2))?;
         connection.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")?;
         let version: u32 = connection.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 1 {
-            connection.execute_batch("BEGIN IMMEDIATE; CREATE TABLE dataset (singleton INTEGER PRIMARY KEY CHECK(singleton=1), generation TEXT NOT NULL); PRAGMA user_version=2;")?;
-            connection.execute(
-                "INSERT INTO dataset VALUES (1,?1)",
-                [uuid::Uuid::new_v4().to_string()],
-            )?;
-            connection.execute_batch("COMMIT")?;
-        } else if version != DATABASE_VERSION {
-            return Err(AppError::BadRequest(
-                "Unsupported planning database version".into(),
-            ));
+        if !(1..=DATABASE_VERSION).contains(&version) {
+            return Err(AppError::BadRequest(crate::messages::database_version()));
         }
         let check: String = connection.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
         if check != "ok" {
-            return Err(AppError::BadRequest(
-                "Planning database integrity check failed".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::database_integrity()));
         }
+        if version < DATABASE_VERSION {
+            let tx =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            if version == 1 {
+                tx.execute_batch("CREATE TABLE dataset (singleton INTEGER PRIMARY KEY CHECK(singleton=1), generation TEXT NOT NULL);")?;
+                tx.execute(
+                    "INSERT INTO dataset VALUES (1,?1)",
+                    [uuid::Uuid::new_v4().to_string()],
+                )?;
+            }
+            if version < 4 {
+                snapshots::install(&tx, version)?;
+            }
+            projections::install(&tx)?;
+            tx.commit()?;
+        }
+        // Change journal mode only after validating the published database.
+        // SQLite replays committed frames on open. The WAL is never detached
+        // from the live database, even during whole-dataset replacement.
+        let mode: String = connection.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+        if !mode.eq_ignore_ascii_case("wal") {
+            return Err(AppError::BadRequest(crate::messages::wal_unavailable()));
+        }
+        connection.execute_batch("PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=1000;")?;
         let store = Self {
             connection: Mutex::new(connection),
         };
@@ -225,16 +247,15 @@ impl PlanningStore {
             connection.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;")?;
             let transaction = connection.transaction()?;
             transaction.execute_batch(include_str!("planning-schema.sql"))?;
+            snapshots::install(&transaction, 2)?;
             transaction.execute(
                 "INSERT INTO dataset VALUES (1,?1)",
                 [uuid::Uuid::new_v4().to_string()],
             )?;
-            for (date, day) in &portable.days {
-                transaction.execute(
-                    "INSERT INTO days VALUES (?1, ?2)",
-                    params![date, serde_json::to_string(day)?],
-                )?;
+            for day in portable.days.values() {
+                snapshots::replace(&transaction, day)?;
             }
+            projections::install(&transaction)?;
             for (key, document) in &portable.resources {
                 transaction.execute(
                     "INSERT INTO resources VALUES (?1, ?2)",
@@ -251,14 +272,14 @@ impl PlanningStore {
                 || retained.1 != portable.resources
                 || retained.2 != portable.intents
             {
-                return Err(AppError::BadRequest("Migration verification failed".into()));
+                return Err(AppError::BadRequest(
+                    crate::messages::migration_verification(),
+                ));
             }
             let result: String =
                 connection.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
             if result != "ok" {
-                return Err(AppError::BadRequest(
-                    "Migration integrity check failed".into(),
-                ));
+                return Err(AppError::BadRequest(crate::messages::migration_integrity()));
             }
         }
         staged.as_file().sync_all()?;
@@ -272,15 +293,45 @@ impl PlanningStore {
 
     pub fn load_day(&self, date: &str) -> AppResult<Option<StoredDayPlan>> {
         validate_date_param(date)?;
-        let document: Option<String> = self
-            .lock()?
+        snapshots::load(&*self.lock()?, date)
+    }
+
+    pub(crate) fn load_plan(&self, date: &str) -> AppResult<Option<DayPlan>> {
+        validate_date_param(date)?;
+        let connection = self.lock()?;
+        let document: Option<String> = connection
             .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
                 r.get(0)
             })
             .optional()?;
         document
-            .map(|s| serde_json::from_str(&s).map_err(Into::into))
+            .map(|s| revisions::read(&connection, &s, 0))
             .transpose()
+    }
+
+    pub(crate) fn load_active(&self, date: &str) -> AppResult<(DayPlan, usize)> {
+        validate_date_param(date)?;
+        let db = self.lock()?;
+        let document: Option<String> = db
+            .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        let Some(document) = document else {
+            return Ok((DayPlan::bootstrap(date), 0));
+        };
+        let (plan, offset) = revisions::read_view(&db, &document, 0, true)?;
+        validate_plan(date, &plan)?;
+        Ok((plan, offset))
+    }
+
+    pub(crate) fn append_head(&self, plan: DayPlan, position: usize) -> AppResult<DayPlan> {
+        validate_date_param(&plan.date)?;
+        validate_plan(&plan.date, &plan)?;
+        self.transact_plan(|tx| {
+            snapshots::append_head(tx, &plan, position)?;
+            Ok(plan)
+        })
     }
 
     pub fn generation(&self) -> AppResult<String> {
@@ -298,11 +349,9 @@ impl PlanningStore {
         let transaction = connection.transaction()?;
         transaction
             .execute_batch("DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
-        for (date, day) in &portable.days {
-            transaction.execute(
-                "INSERT INTO days VALUES (?1,?2)",
-                params![date, serde_json::to_string(day)?],
-            )?;
+        for day in portable.days.values() {
+            snapshots::replace(&transaction, day)?;
+            projections::refresh(&transaction, &day.plan)?;
         }
         for (key, document) in &portable.resources {
             transaction.execute(
@@ -326,7 +375,7 @@ impl PlanningStore {
             )
         {
             return Err(AppError::BadRequest(
-                "Replacement verification failed".into(),
+                crate::messages::replacement_verification(),
             ));
         }
         transaction.commit()?;
@@ -335,20 +384,73 @@ impl PlanningStore {
 
     pub fn commit_day(&self, day: &StoredDayPlan) -> AppResult<()> {
         validate_plan(&day.plan.date, &day.plan)?;
+        self.transact_plan(|tx| {
+            snapshots::replace(tx, day)?;
+            Ok(&day.plan)
+        })?;
+        Ok(())
+    }
+
+    pub(crate) fn save_plan(&self, plan: &DayPlan) -> AppResult<()> {
+        validate_date_param(&plan.date)?;
+        validate_plan(&plan.date, plan)?;
+        self.transact_plan(|tx| {
+            snapshots::write(tx, plan, true)?;
+            Ok(plan)
+        })?;
+        Ok(())
+    }
+
+    pub(crate) fn commit_edit(&self, plan: DayPlan) -> AppResult<DayPlan> {
+        validate_date_param(&plan.date)?;
+        validate_plan(&plan.date, &plan)?;
+        self.transact_plan(|tx| {
+            snapshots::edit(tx, &plan)?;
+            Ok(plan)
+        })
+    }
+
+    pub(crate) fn step_history(&self, date: &str, redo: bool) -> AppResult<DayPlan> {
+        validate_date_param(date)?;
+        self.transact_plan(|tx| snapshots::step(tx, date, redo))
+    }
+
+    fn transact_plan<T: std::borrow::Borrow<DayPlan>>(
+        &self,
+        change: impl FnOnce(&rusqlite::Transaction<'_>) -> AppResult<T>,
+    ) -> AppResult<T> {
         let mut connection = self.lock()?;
-        let transaction = connection.transaction()?;
-        let catalog: ContextCatalog = read_resource(&transaction, "context")?.unwrap_or_default();
-        for block in day
-            .plan
-            .active_revision()
-            .into_iter()
-            .flat_map(|r| &r.blocks)
-        {
+        let tx = connection.transaction()?;
+        let result = change(&tx)?;
+        let plan = result.borrow();
+        Self::finish_edit(&tx, plan)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
+    // Multi-day writes share the undo, projection and intent paths with a
+    // normal save. No observer sees a partially committed series or move.
+    pub(crate) fn append_heads(&self, changes: &[(DayPlan, usize)]) -> AppResult<()> {
+        let mut connection = self.lock()?;
+        let tx = connection.transaction()?;
+        for (plan, position) in changes {
+            validate_date_param(&plan.date)?;
+            validate_plan(&plan.date, plan)?;
+            snapshots::append_head(&tx, plan, *position)?;
+            Self::finish_edit(&tx, plan)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn finish_edit(tx: &rusqlite::Transaction<'_>, plan: &DayPlan) -> AppResult<()> {
+        let catalog: ContextCatalog = read_resource(tx, "context")?.unwrap_or_default();
+        for block in plan.active_revision().into_iter().flat_map(|r| &r.blocks) {
             validate_associations(&block.metadata, &catalog)?;
         }
-        transaction.execute("INSERT INTO days(date,document) VALUES (?1,?2) ON CONFLICT(date) DO UPDATE SET document=excluded.document", params![day.plan.date, serde_json::to_string(day)?])?;
-        append_changed_intent(&transaction, &day.plan, &catalog)?;
-        transaction.commit()?;
+        revisions::collect(tx, &plan.date)?;
+        projections::refresh(tx, plan)?;
+        append_changed_intent(tx, plan, &catalog)?;
         Ok(())
     }
 
@@ -368,7 +470,7 @@ impl PlanningStore {
             .prepare("SELECT document FROM days WHERE date >= ?1 AND date <= ?2 ORDER BY date")?;
         let mut days = Vec::new();
         for row in statement.query_map(params![start, end], |r| r.get::<_, String>(0))? {
-            days.push(serde_json::from_str::<StoredDayPlan>(&row?)?.plan);
+            days.push(revisions::read(&connection, &row?, 0)?);
         }
         Ok(days)
     }
@@ -407,9 +509,7 @@ impl PlanningStore {
         let transaction = connection.transaction()?;
         let current: ContextCatalog = read_resource(&transaction, "context")?.unwrap_or_default();
         if &current != expected {
-            return Err(AppError::Conflict(
-                "Context changed; reload before saving".into(),
-            ));
+            return Err(AppError::Conflict(crate::messages::context_changed()));
         }
         if current
             .projects
@@ -420,13 +520,15 @@ impl PlanningStore {
                 .iter()
                 .any(|g| !catalog.goals.iter().any(|n| n.id == g.id))
         {
-            return Err(AppError::BadRequest(
-                "Existing context identities must be retained".into(),
-            ));
+            return Err(AppError::BadRequest(crate::messages::context_ids()));
         }
         transaction.execute("INSERT INTO resources(key,document) VALUES ('context',?1) ON CONFLICT(key) DO UPDATE SET document=excluded.document", [serde_json::to_string(catalog)?])?;
-        for day in read_structured(&transaction)?.0.into_values() {
-            append_changed_intent(&transaction, &day.plan, catalog)?;
+        {
+            let mut days = transaction.prepare("SELECT document FROM days ORDER BY date")?;
+            for row in days.query_map([], |r| r.get::<_, String>(0))? {
+                let plan = revisions::read(&transaction, &row?, 0)?;
+                append_changed_intent(&transaction, &plan, catalog)?;
+            }
         }
         transaction.commit()?;
         Ok(())
@@ -458,6 +560,15 @@ impl PlanningStore {
             destination,
             Some(|_: rusqlite::backup::Progress| {}),
         )?;
+        // SQLite backup includes committed WAL frames. Publish a portable
+        // rollback-mode copy so read-only restores never require sidecars.
+        let copy =
+            Connection::open_with_flags(destination, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let mode: String = copy.query_row("PRAGMA journal_mode=DELETE", [], |r| r.get(0))?;
+        if !mode.eq_ignore_ascii_case("delete") {
+            return Err(AppError::BadRequest(crate::messages::backup_manifest()));
+        }
+        copy.close().map_err(|(_, e)| e)?;
         Ok(())
     }
 }
@@ -478,7 +589,7 @@ fn read_resource<T: serde::de::DeserializeOwned>(
 
 fn insert_intent(connection: &Connection, intent: &IntentSnapshot) -> AppResult<()> {
     let timestamp = chrono::DateTime::parse_from_rfc3339(&intent.recorded_at)
-        .map_err(|_| AppError::BadRequest("Invalid intent timestamp".into()))?
+        .map_err(|_| AppError::BadRequest(crate::messages::intent_timestamp()))?
         .with_timezone(&chrono::Utc)
         .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
     connection.execute(
@@ -523,10 +634,30 @@ type StructuredData = (
 );
 fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
     let mut days = BTreeMap::new();
-    let mut statement = connection.prepare("SELECT date,document FROM days ORDER BY date")?;
-    for row in statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
-        let (date, document) = row?;
-        days.insert(date, serde_json::from_str(&document)?);
+    let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    match version {
+        1 | 2 => {
+            // Previous offline backups must remain verifiable without upgrading
+            // the read-only backup file.
+            let mut statement =
+                connection.prepare("SELECT date,document FROM days ORDER BY date")?;
+            for row in
+                statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            {
+                let (date, document) = row?;
+                days.insert(date, serde_json::from_str(&document)?);
+            }
+        }
+        3..=DATABASE_VERSION => {
+            let mut statement = connection.prepare("SELECT date FROM days ORDER BY date")?;
+            for row in statement.query_map([], |r| r.get::<_, String>(0))? {
+                let date = row?;
+                let day = snapshots::load_version(connection, &date, version == 3)?
+                    .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
+                days.insert(date, day);
+            }
+        }
+        _ => return Err(AppError::BadRequest(crate::messages::database_version())),
     }
     let mut resources = BTreeMap::new();
     let mut statement = connection.prepare("SELECT key,document FROM resources ORDER BY key")?;
@@ -542,7 +673,7 @@ fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
     Ok((days, resources, intents))
 }
 
-fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
+pub(crate) fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
     let mut notes = BTreeMap::new();
     if paths.notes_dir().exists() {
         for entry in fs::read_dir(paths.notes_dir())? {
@@ -550,14 +681,12 @@ fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
             let path = entry.path();
             if path.extension().is_some_and(|e| e == "md") {
                 if !entry.file_type()?.is_file() {
-                    return Err(AppError::BadRequest(
-                        "Managed notes must be regular Markdown files".into(),
-                    ));
+                    return Err(AppError::BadRequest(crate::messages::note_files()));
                 }
                 let date = path
                     .file_stem()
                     .and_then(|s| s.to_str())
-                    .ok_or_else(|| AppError::BadRequest("Invalid note name".into()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::note_name()))?;
                 validate_date_param(date)?;
                 notes.insert(date.to_string(), fs::read_to_string(path)?);
             }
@@ -575,7 +704,7 @@ fn read_legacy(paths: &DeepBlockPaths) -> AppResult<PortablePlanning> {
                 let date = path
                     .file_stem()
                     .and_then(|s| s.to_str())
-                    .ok_or_else(|| AppError::BadRequest("Invalid daily filename".into()))?;
+                    .ok_or_else(|| AppError::BadRequest(crate::messages::day_filename()))?;
                 validate_date_param(date)?;
                 let mut day: StoredDayPlan = persist::read_json_file(&path)?;
                 if day.history.is_none() && paths.history_file(date).exists() {
@@ -655,9 +784,7 @@ pub fn offline_lock(paths: &DeepBlockPaths) -> AppResult<fs::File> {
 pub fn restore_new(destination: &Path, mut portable: PortablePlanning) -> AppResult<()> {
     portable.validate()?;
     if destination.exists() {
-        return Err(AppError::Conflict(
-            "Restore requires a new destination directory".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::restore_destination()));
     }
     let parent = destination
         .parent()
@@ -699,9 +826,7 @@ pub fn restore_new(destination: &Path, mut portable: PortablePlanning) -> AppRes
 pub fn export_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
     let _owner = offline_lock(paths)?;
     if destination.exists() {
-        return Err(AppError::Conflict(
-            "Export destination already exists".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::export_destination()));
     }
     let store = PlanningStore::open(paths)?;
     if destination
@@ -710,16 +835,24 @@ pub fn export_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<(
     {
         crate::bundle::write(destination, &store.export(paths)?)
     } else {
-        persist::write_json_pretty(destination, &store.export(paths)?)
+        let text = serde_json::to_string_pretty(&store.export(paths)?)?;
+        if text.len() as u64 > crate::bundle::MAX_JSON {
+            return Err(AppError::BadRequest(crate::messages::legacy_size()));
+        }
+        persist::write_text_file(destination, &text)
     }
+}
+
+pub fn export_text_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
+    let _owner = offline_lock(paths)?;
+    let data = PlanningStore::open(paths)?.export(paths)?;
+    crate::bundle::write_directory(destination, &data)
 }
 
 pub fn backup_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<()> {
     let _owner = offline_lock(paths)?;
     if destination.exists() {
-        return Err(AppError::Conflict(
-            "Backup destination already exists".into(),
-        ));
+        return Err(AppError::Conflict(crate::messages::backup_destination()));
     }
     let parent = destination
         .parent()
@@ -733,11 +866,18 @@ pub fn backup_offline(paths: &DeepBlockPaths, destination: &Path) -> AppResult<(
     fs::File::open(staged.path().join("planning.sqlite3"))?.sync_all()?;
     sync_staged_tree(staged.path())?;
     fs::rename(staged.path(), destination)?;
+    #[cfg(unix)]
+    fs::File::open(parent)?.sync_all()?;
     Ok(())
 }
 
 pub fn import_new(source: &Path, destination: &Path) -> AppResult<()> {
-    restore_new(destination, crate::bundle::read(source)?)
+    let portable = if source.is_dir() {
+        crate::bundle::read_directory(source)?
+    } else {
+        crate::bundle::read(source)?
+    };
+    restore_new(destination, portable)
 }
 
 pub fn restore_backup(source: &Path, destination: &Path) -> AppResult<()> {
@@ -754,9 +894,7 @@ pub fn restore_backup(source: &Path, destination: &Path) -> AppResult<()> {
         || resources != portable.resources
         || intents != portable.intents
     {
-        return Err(AppError::BadRequest(
-            "Backup database does not match its portable manifest".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::backup_manifest()));
     }
     restore_new(destination, portable)
 }
@@ -790,7 +928,7 @@ where
 
 /// Only called on private staging trees. Make note/config/manifest files durable
 /// before publishing the root beside the already-synchronized database.
-fn sync_staged_tree(root: &Path) -> AppResult<()> {
+pub(crate) fn sync_staged_tree(root: &Path) -> AppResult<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         if entry.file_type()?.is_dir() {

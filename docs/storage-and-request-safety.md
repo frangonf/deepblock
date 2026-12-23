@@ -17,8 +17,9 @@ Direct file edits while the server is running are not coordinated with these loc
 ## Atomic plan, history and intent commits
 
 Structured planning data is canonical in `data_root/planning.sqlite3`. A single
-SQLite transaction replaces the daily plan and bounded undo/redo history and
+SQLite transaction updates the daily plan and its indexed undo/redo stacks and
 appends an immutable intent snapshot only when scheduling/context changes.
+Reading a day skips undo/redo payloads. See the [schema upgrade and rollback guidance](features/sqlite-storage-design.md#schema-and-transactions).
 Failed validation or persistence leaves the plan, history and intent unchanged.
 HTTP storage operations run outside the async executor.
 
@@ -49,13 +50,29 @@ preventing queued or recovered edits from overwriting imported data. See
 
 ## Optimistic drafts
 
-`POST /plan/replan` accepts an optional `base_revision`: the complete active revision object read by the client, including block metadata and accountability fields. Under the date lock, the server compares it with the current active revision **before** taking an undo snapshot. A stale base returns HTTP 409 without writing anything. Existing clients may omit the precondition, but draft editors should always supply it.
+`POST /plan/replan` accepts an optional `base_revision`: the complete active revision object read by the client, including block metadata and accountability fields. Under the date lock, the server compares it with the current active revision **before** taking an undo snapshot. A stale base returns HTTP 409 without writing anything. Existing clients may omit the precondition, but draft editors should always supply it. An optional `submission_id` of 1 to 64 characters names the attempt. The batch's change log entries carry it in `details`, one per operation in order. After a lost reply, read the plan and look for the id. If it is there, the save landed. The shared planner does this before it offers to apply a draft again. Repeating the request on the old base still returns 409.
 
-The shared planner retains separate drafts by date in per-tab session storage. It detects remote changes without hiding staged edits. The user must explicitly rebase or discard a conflicting draft; rebasing replays only intentionally changed form fields. A deleted target prevents rebase and leaves the draft intact. Commits freeze editing, including after navigating away and returning; successful commits clear the retained draft even if the originating page unmounted.
+Fixed time is checked by the browser and terminal planners before they stage an edit. `POST /plan/replan`, the block editing routes and `deepb replan --apply` apply the operations they receive, even when these move a fixed block. The server cannot infer a violation from a batch: unlocking, moving and relocking a block is a valid draft, and the planner sends the final lock state with each metadata change. Scripts should preview the result and compare `fixed_time` blocks before saving. Task scheduling and revision restores do check fixed times on the server.
 
-Notes have a separate autosave buffer in the query cache and per-tab session storage. Client submissions are serialized; acknowledgement clears only matching text with no later queued submission for that date. Older in-flight note reads are cancelled before updating acknowledged query data, so they cannot replace saved text with a stale response. Failed saves retain the buffer and offer retry. Browser unload warnings remain active outside the editor. This is not cross-client conflict detection: simultaneous note writers still use last-writer-wins semantics.
+### Restores
 
-Session storage is a recovery convenience, not a durable backup: closing the tab may discard it, and runtimes that deny storage only retain drafts in memory. The UI warns before unloading with unsaved drafts.
+`POST /plan/restore-revision?date=YYYY-MM-DD` requires `mode`, `source_revision` and `base_revision`. Full restores use `preview` or `commit` and omit `block_ids`. [Selective restores](features/planner-grid-ux.md#restore-selected-changes) use `preview_selected` or `commit_selected` with a nonempty array of unique `block_ids`. Distinct modes prevent an older server from interpreting a selection as a full restore. Both snapshots must match the stored earlier version and active head under the date lock. Only today and future dates qualify. The server builds the schedule from stored blocks, rejects no-ops and protects current fixed times. Shared identities retain their latest feedback and attachments. A change to start, duration or block type clears the copied activity audit. Preview returns a prospective revision without writing. Commit repeats these checks, timestamps the revision at save time and persists it with one undo snapshot.
+
+### Schedules across several days
+
+`POST /plan/schedule` previews or commits a move or a repeat over a finite list of dates. The preview lists the start of each copy that already exists in `repeated`. A commit checks the proposal and every affected day again under ordered date locks. It then writes all days, undo snapshots, derived views and intent changes in one transaction. Days in `repeated` stay as they are. A conflict, or a repeat with nothing left to add, returns HTTP 409 and writes nothing. After a lost reply the shared planner previews again to see whether the change landed. See the [planner rules](features/planner-grid-ux.md#move-or-repeat-a-saved-block).
+
+### Drafts in the clients
+
+The shared planner keeps per-date drafts in tab session storage. It also writes a plain-text [recovery copy](features/planner-grid-ux.md#recover-a-closed-draft) for staged edits in local storage, scoped to the profile, dataset and day. Reopening a draft leaves the server unchanged. The [terminal](features/terminal-planner.md#plan-a-day) keeps separate recovery files.
+
+The shared planner detects remote changes without hiding staged edits. The user must explicitly rebase or discard a conflicting draft. Rebasing replays only intentionally changed form fields. A deleted target prevents rebase and leaves the draft intact. Commits freeze editing, including after navigating away and returning. Successful commits clear the retained draft even if the originating page unmounted.
+
+### Notes
+
+Notes have a separate autosave buffer in the query cache and per-tab session storage. Client submissions are serialized; acknowledgement clears only matching text with no later queued submission for that date. Older in-flight note reads are cancelled before updating acknowledged query data, so they cannot replace saved text with a stale response. Failed saves retain the buffer and offer retry. Browser unload warnings remain active outside the editor. Each read and successful write returns a SHA-256 content `version`. Autosave sends the version at the start of editing as `base_version`. Under the date lock a stale write returns HTTP 409 with `note_changed`, unless the requested text is already saved. Compare both texts before explicitly discarding the draft or replacing the displayed version. A further change can conflict again. Clients that omit the version, including a plain `deepb note save`, still request unconditional replacement. Use `deepb --json note show` and pass the returned version to `deepb note save --base-version … --content …` for conditional writes. Editors writing Markdown outside DeepBlock do not participate in its lock.
+
+Closing the tab may discard the note buffer. When storage is unavailable, unsaved edits may survive only in memory. The UI warns before unloading with unsaved drafts.
 
 ## Outcome annotations
 

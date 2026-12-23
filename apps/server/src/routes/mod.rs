@@ -12,7 +12,10 @@ pub mod notes;
 pub mod outcomes;
 pub mod plans;
 pub mod range_review;
+mod restore;
 pub mod review;
+mod schedule;
+pub mod search;
 pub mod storage;
 pub mod ws;
 
@@ -41,6 +44,7 @@ fn local_client_cors_layer(policy: &RequestPolicy) -> CorsLayer {
         .allow_headers([
             header::CONTENT_TYPE,
             header::ACCEPT,
+            header::ACCEPT_LANGUAGE,
             header::CACHE_CONTROL,
             axum::http::HeaderName::from_static(storage::GENERATION_HEADER),
         ])
@@ -61,7 +65,11 @@ async fn validate_local_request(
         .get(header::ORIGIN)
         .is_some_and(|origin| !policy.allows(origin))
     {
-        return (StatusCode::FORBIDDEN, "Origin not allowed").into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            crate::messages::text("Origin not allowed", "Origen no permitido"),
+        )
+            .into_response();
     }
     if let Some(host) = request.headers().get(header::HOST) {
         let allowed = host
@@ -76,17 +84,29 @@ async fn validate_local_request(
                         .is_ok_and(|ip| ip.is_loopback())
             });
         if !allowed {
-            return (StatusCode::FORBIDDEN, "Host not allowed").into_response();
+            return (
+                StatusCode::FORBIDDEN,
+                crate::messages::text("Host not allowed", "Host no permitido"),
+            )
+                .into_response();
         }
     }
     next.run(request).await
 }
 
+#[cfg(test)]
+mod contract;
+
+const PLAN: &str = "/plan/{date}";
+const CONFIG: &str = "/config";
+const REPLAN: &str = "/plan/replan";
+const STATUS: &str = "/storage/status";
+
 pub fn router(state: AppState) -> Router {
     let policy = state.request_policy.clone();
     let dataset_state = state.clone();
     Router::new()
-        .route("/storage/status", get(storage::status))
+        .route(STATUS, get(storage::status))
         .route("/storage/export", get(storage::export))
         .route(
             "/storage/import/preview",
@@ -105,15 +125,19 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/intent/{date}", get(context::get_effective_intent))
         .route("/intent/{date}/history", get(context::get_intents))
-        .route("/plan/{date}", get(plans::get_plan_by_date))
+        .route(PLAN, get(plans::get_plan_by_date))
         .route("/plan/revise", post(plans::revise_plan))
-        .route("/plan/replan", post(plans::replan_batch))
+        .route(REPLAN, post(plans::replan_batch))
+        .route("/plan/schedule", post(schedule::schedule))
+        .route("/plan/restore-revision", post(restore::restore_revision))
         .route("/plan/undo", post(plans::undo_plan))
         .route("/plan/redo", post(plans::redo_plan))
         .route("/plan/compare", get(compare::compare_plan))
         .route("/blocks/{block_id}/outcome", patch(outcomes::patch_outcome))
         .route("/plan/review", get(review::review_today_plan))
+        .route("/plan/calendar", get(range_review::calendar))
         .route("/review/range", get(range_review::review_range))
+        .route("/review/estimate", get(range_review::estimate))
         .route("/plan/audit", post(audit::audit_plan))
         .route(
             "/activitywatch/status",
@@ -137,6 +161,8 @@ pub fn router(state: AppState) -> Router {
             "/blocks/{block_id}/artifacts",
             post(blocks::add_artifact).delete(blocks::remove_artifact),
         )
+        .route("/capture", post(backlog::capture))
+        .route("/search", post(search::search))
         .route("/notes/ensure", post(notes::ensure_note))
         .route("/notes/{date}", get(notes::get_note).put(notes::save_note))
         .route(
@@ -147,10 +173,7 @@ pub fn router(state: AppState) -> Router {
             "/backlog/{task_id}",
             patch(backlog::update_backlog_task).delete(backlog::delete_backlog_task),
         )
-        .route(
-            "/config",
-            get(config::get_config).patch(config::patch_config),
-        )
+        .route(CONFIG, get(config::get_config).patch(config::patch_config))
         .route("/mode", get(mode::get_mode).post(mode::set_mode))
         .route(
             "/ws/events",
@@ -168,7 +191,34 @@ pub fn router(state: AppState) -> Router {
             policy,
             validate_local_request,
         ))
+        .layer(axum::middleware::from_fn(localize))
         .with_state(state)
+}
+
+async fn localize(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let language = request
+        .headers()
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("en")
+        .to_owned();
+    crate::messages::in_language(&language, async {
+        let mut response = next.run(request).await;
+        let headers = response.headers_mut();
+        headers.append(
+            header::VARY,
+            header::HeaderValue::from_static("Accept-Language"),
+        );
+        headers.insert(
+            header::CONTENT_LANGUAGE,
+            header::HeaderValue::from_static(crate::messages::text("en", "es")),
+        );
+        response
+    })
+    .await
 }
 
 async fn coordinate_dataset(
@@ -190,7 +240,10 @@ async fn coordinate_dataset(
             {
                 return (
                     StatusCode::SERVICE_UNAVAILABLE,
-                    "Storage recovery required; restart the backend",
+                    crate::messages::text(
+                        "Storage recovery required; restart the backend",
+                        "Es necesario recuperar los datos. Reinicia el servidor",
+                    ),
                 )
                     .into_response();
             }
@@ -209,14 +262,20 @@ async fn coordinate_dataset(
                 if provided.is_none() {
                     return (
                         StatusCode::PRECONDITION_REQUIRED,
-                        "Dataset generation required; update your client",
+                        crate::messages::text(
+                            "Dataset generation required; update your client",
+                            "Falta la generación de los datos. Actualiza el cliente",
+                        ),
                     )
                         .into_response();
                 }
                 if provided != Some(generation.as_str()) {
                     return (
                         StatusCode::CONFLICT,
-                        "Dataset changed; reload before saving",
+                        crate::messages::text(
+                            "Dataset changed; reload before saving",
+                            "Los datos han cambiado. Recarga antes de guardar",
+                        ),
                     )
                         .into_response();
                 }
