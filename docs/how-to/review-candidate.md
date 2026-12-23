@@ -7,9 +7,9 @@ Use the [current review baseline](../reference/review-baseline.md) for every com
 From a parent directory, create a **new** review checkout. Leave your development checkout and any unsaved changes in place.
 
 ```sh
-git clone --branch fix/note-cursor https://github.com/frangonf/deepblock.git deepblock-review
+git clone --branch chore/merge-main-lucide https://github.com/frangonf/deepblock.git deepblock-review
 cd deepblock-review
-git switch --detach d56fae1d371f456d0aab0a908f8bf357e97ea49c
+git switch --detach 7151205fd5167fa22d280f56f914644eb52dc63b
 git rev-parse HEAD
 git status --short
 ```
@@ -68,14 +68,14 @@ Start here if you reviewed the first baseline. Each check covers fixes made sinc
 
 Review each PR against its immediate base. Use the [combined change](../reference/review-baseline.md) to check interactions across PRs. The ranges below are inclusive and follow dependency order.
 
-| Part | PRs                         | What to check                                                                                                                                                                                                                                                      |
-| ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | #25, #10, #11, #27–35       | [Save two revisions](../tutorials/first-plan.md) offline. Reload, switch languages and edit a note in two sessions. Verify that neither draft silently replaces the other.                                                                                         |
-| 2    | #36–57                      | Plan without integrations. Then test optional tools individually. Exercise recording consent, pause, lock, sleep and deletion with synthetic data. Check that plans and notes survive.                                                                             |
-| 3    | #58–74                      | Move flexible work past a fixed meeting. Check the preview, undo, redo and compare versions. Try keyboard, screen reader and touch in English and Spanish.                                                                                                         |
-| 4    | #78–94                      | Export text and ZIP, restore into a fresh root and compare history, feedback and Markdown after restart. Check offline saves, search, ActivityWatch failure and dense calendar timings.                                                                            |
-| 5    | #95–99                      | Recover a terminal draft, interrupt a browser save and retry safely. Preview a repeat over a clock change, skip a conflict and move a block to another date. [Restore one block](recover-a-plan.md#restore-part-of-a-saved-day) and check unrelated edits survive. |
-| 6    | #100, #110–#134, #136, #137 | Follow [the retest list](#retest-what-changed).                                                                                                                                                                                                                    |
+| Part | PRs                        | What to check                                                                                                                                                                                                                                                      |
+| ---- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | #25, #10, #11, #27–35      | [Save two revisions](../tutorials/first-plan.md) offline. Reload, switch languages and edit a note in two sessions. Verify that neither draft silently replaces the other.                                                                                         |
+| 2    | #36–57                     | Plan without integrations. Then test optional tools individually. Exercise recording consent, pause, lock, sleep and deletion with synthetic data. Check that plans and notes survive.                                                                             |
+| 3    | #58–74                     | Move flexible work past a fixed meeting. Check the preview, undo, redo and compare versions. Try keyboard, screen reader and touch in English and Spanish.                                                                                                         |
+| 4    | #78–94                     | Export text and ZIP, restore into a fresh root and compare history, feedback and Markdown after restart. Check offline saves, search, ActivityWatch failure and dense calendar timings.                                                                            |
+| 5    | #95–99                     | Recover a terminal draft, interrupt a browser save and retry safely. Preview a repeat over a clock change, skip a conflict and move a block to another date. [Restore one block](recover-a-plan.md#restore-part-of-a-saved-day) and check unrelated edits survive. |
+| 6    | #100, #110–#134, #136–#139 | Follow [the retest list](#retest-what-changed).                                                                                                                                                                                                                    |
 
 Use [focused tests](../testing.md) for failures and [the recovery rehearsal](../project-analysis/v1-readiness.md#reproduce-the-checks) for upgrades. Simulate storage failure only in isolated tests. Leave a platform marked untested when the device is unavailable.
 
