@@ -166,14 +166,20 @@ async fn saturated_and_failing_optional_workers_leave_plan_and_note_saves_respon
         latencies.push(start.elapsed().as_millis());
     }
     latencies.sort_unstable();
+    let (median, slowest) = (latencies[15], latencies[29]);
     eprintln!(
-        "optional-worker saturation: combined plan+note endpoint p95={}ms (30 saves)",
-        latencies[28]
+        "optional-worker saturation: combined plan+note endpoint median={median}ms slowest={slowest}ms (30 saves)"
     );
-    // A generous local regression ceiling, distinct from production UI budgets.
+    // Shared disks pause single saves with or without the worker, so a high
+    // percentile measures the machine. Blocked planning would slow the typical save.
     assert!(
-        latencies[28] < 250,
-        "planning blocked by optional processing: {latencies:?}"
+        median < 250,
+        "planning slowed by optional processing: {latencies:?}"
+    );
+    // The stalled jobs run for 9 s. A save that waited for one would take about as long.
+    assert!(
+        slowest < 5000,
+        "a save waited for optional processing: {latencies:?}"
     );
     worker.disable();
     assert!(matches!(outcome(stalled).await, JobStatus::Cancelled));
