@@ -19,8 +19,8 @@ and writer; no evidence worker receives this connection.
 
 ## Schema and transactions
 
-`apps/server/src/planning-schema.sql`, `storage/history.sql` and `storage/revisions.sql`
-define the schema. Each day row contains the plan header and change log.
+`apps/server/src/planning-schema.sql` and `history.sql`, `revisions.sql` and
+`projections.sql` in `apps/server/src/storage/` define the schema. Each day row contains the plan header and change log.
 Separate indexed rows hold the undo and redo stacks. Named resources hold backlog,
 global mode and the validated context catalog. Intent rows append immutable intent
 snapshots, indexed by date/time/insertion order. Changing a plan and appending its

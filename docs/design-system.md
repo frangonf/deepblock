@@ -6,18 +6,18 @@ This document defines Design System v1 for the shared DeepBlock UI. The React ap
 
 ## Implementation status
 
-| Surface                                                                            | Current status                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Semantic themes, shared controls, editorial shell and identity assets              | Implemented in the shared React UI and desktop assets; see [React theme implementation](#react-theme-implementation) and [Application identity assets](#application-identity-assets) |
-| Planner calendar/list, draft indicators, responsive history and editors            | Implemented; runtime behavior follows [Planner grid UX](features/planner-grid-ux.md)                                                                                                 |
-| Dedicated current/next-block focus view, focus timer and extra prototype shortcuts | Proposed interactions in the standalone reference; separate implementation and validation are required                                                                               |
-| Ordinary-use burden, neutral evidence presentation and optional assistance         | Product acceptance criteria; implementation and technical checks alone do not establish these outcomes                                                                               |
+| Surface                                                                    | Current status                                                                                                                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Semantic themes, shared controls, editorial shell and identity assets      | Implemented in the shared React UI and desktop assets; see [React theme implementation](#react-theme-implementation) and [Application identity assets](#application-identity-assets) |
+| Planner calendar/list, draft indicators, responsive history and editors    | Implemented; runtime behavior follows [Planner grid UX](features/planner-grid-ux.md)                                                                                                 |
+| Dedicated focus route, focus timer and extra prototype shortcuts           | Proposed interactions in the standalone reference; separate implementation and validation are required                                                                               |
+| Ordinary-use burden, neutral evidence presentation and optional assistance | Product acceptance criteria; implementation and technical checks alone do not establish these outcomes                                                                               |
 
 ## Design direction
 
 Use a calm editorial foundation: graphite surfaces, restrained rust accents, Georgia headings, Inter interface text, generous spacing, and a calendar that carries the main work. Pair that foundation with readable controls, explicit revision states, editing interactions, recovery from failed saves, responsive history access, and a muted schedule scrollbar.
 
-The planner, daily notes, and day review form the implemented daily experience. The proposed focus view concentrates on the current block and the next block; it remains a prototype interaction with no dedicated production route. The planner provides the full day's context. History supports the work without dominating it.
+The planner, daily notes, and day review form the implemented daily experience. Focus mode shows the current and next blocks inside the planner. The separate focus view in the reference remains a prototype with no production route. The planner provides the full day's context. History supports the work without dominating it.
 
 This specification is authoritative for the target visual system; the interactive reference illustrates it. Existing feature, storage, security, and runtime documentation still defines application behavior until explicitly revised.
 
@@ -223,7 +223,7 @@ The visual system preserves revision over mutation. It must not weaken the repos
 | Save         | Append a complete revision through the supported application workflow; show progress and prevent duplicates.                                     |
 | Save failure | Retain the same draft and revision note; retry must not create duplicate revisions.                                                              |
 | Discard      | Return to the latest saved snapshot without deleting earlier revisions.                                                                          |
-| Restore      | Copy an earlier snapshot into a new draft.                                                                                                       |
+| Restore      | Preview an earlier snapshot, then append it as a new revision.                                                                                   |
 | Daily notes  | Belong to the day independently of plan revisions; persistence has its own Saving / Saved / Failed feedback.                                     |
 | Day review   | Show planned time separately from recorded actual time and self-rated concentration.                                                             |
 
@@ -259,6 +259,6 @@ Use this document for visual identity, theme roles, typography, layout, and comp
 - [Automatic revisions](features/automatic-revisions.md): revision creation and persistence workflow.
 - [Storage and request safety](storage-and-request-safety.md): data and request guarantees.
 - [Testing](testing.md): supported verification commands and runtime coverage.
-- [Feature gap analysis](project-analysis/feature-gap-analysis.md): implemented capabilities and remaining gaps.
+- [Roadmap](project-analysis/roadmap-status.md): available capabilities and open questions.
 
 During documentation reconciliation, add links to this specification, mark superseded visual proposals as historical, and remove contradictory palette or typography prescriptions. Preserve useful interaction and implementation history. Do not describe Design System v1 target states as shipped capabilities until implementation and validation establish them.

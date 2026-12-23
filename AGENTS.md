@@ -23,13 +23,17 @@ DeepBlock is now a Rust/Tauri localhost time-blocking system built around **revi
 - `docs/storage-and-request-safety.md`
 - `docs/features/automatic-revisions.md`
 - `docs/features/planner-grid-ux.md`
+- `docs/features/task-board.md`
 - `docs/project-analysis/mindful-self-direction.md`
-- `docs/project-analysis/feature-gap-analysis.md`
+- `docs/project-analysis/roadmap-status.md`
+- `docs/reference/review-baseline.md`
+
+`docs/README.md` lists every page by purpose and says where new pages go (Diátaxis: tutorial, how-to, reference, explanation). Keep unbuilt ideas in `docs/project-analysis/proposals/`. Leave dated records tied to their commit.
 
 ## Tooling
 
 - Rust toolchain: `cargo`
-- Rust build cache: `mr-boxington` (`mbx`) — Cargo invoked through mise tasks/shims is cached automatically via the `rust` tool option in `mise.toml`. Root `.mbx.toml` disables cached build-script execution so tauri-build keeps its ACL `links` metadata (`tauri::generate_context!` panics otherwise). Supported platforms: macOS ARM64 and Linux x64; Linux ARM64 and Windows x64 are expected to work (mbx ships binaries) once adopted
+- Rust build cache: `mr-boxington` (`mbx`) — Cargo invoked through mise tasks/shims is cached automatically via the `rust` tool option in `mise.toml`. GitHub workflows set `MBX_DISABLE=1` and use plain Cargo. Root `.mbx.toml` disables cached build-script execution so tauri-build keeps its ACL `links` metadata (`tauri::generate_context!` panics otherwise). Supported platforms: macOS ARM64 and Linux x64; Linux ARM64 and Windows x64 are expected to work (mbx ships binaries) once adopted
 - Desktop UI: `pnpm` (workspace root + `apps/desktop/ui`; npm lockfile removed)
 - Task runner: `mise` (locked toolchain in `mise.lock`; install with `mise install`)
 - Git hooks: `hk` (install via `mise run hooks:install`)

@@ -60,7 +60,7 @@ DeepBlock must work with recording disabled. Recording must be testable and cons
 
 ## Relationship to the current repository
 
-The foundation is already useful: daily plan revisions, recoverable notes, a backlog, voluntary outcomes, comparison, review, a Rust Axum server, a Rust CLI, and a shared browser/Tauri UI. ActivityWatch currently provides optional local enrichment for on-demand audits. Desktop reminders are time-based. Real-time interventions have no production event source yet. See [Configuration](../configuration.md), [Core planning trust](../features/core-planning-trust.md), and [Feature gaps](feature-gap-analysis.md).
+The foundation is already useful: daily plan revisions, recoverable notes, a backlog, voluntary outcomes, comparison, review, a Rust Axum server, a Rust CLI, and a shared browser/Tauri UI. ActivityWatch currently provides optional local enrichment for on-demand audits. Desktop reminders are time-based. Real-time interventions have no production event source yet. See [Configuration](../configuration.md), [Core planning trust](../features/core-planning-trust.md), and the [roadmap](roadmap-status.md).
 
 Preserve the current save contracts: notes autosave, UI scheduling changes explicitly commit a revision, and outcomes annotate feedback independently. Sensor observations must not silently revise plans, assert completion, or replace self-reported focus and duration. A voice command that changes scheduling must use the same deliberate planning contract.
 

@@ -37,7 +37,7 @@ The report also records `mountedColumns` and `mountedCards`. The original histor
 
 ## Planner usability checks
 
-Use a disposable dataset and synthetic names. The [planner guide](features/planner-grid-ux.md) describes the interactions. Run the following scenarios from the UI directory with the local server ports available.
+Use a disposable dataset and synthetic names. The [planner reference](features/planner-grid-ux.md) describes the interactions. Run the following scenarios from the UI directory with the local server ports available.
 
 ```bash
 pnpm exec playwright test overview.spec.ts quick-block.spec.ts revision-inspector.spec.ts fixed-time.spec.ts adjust-time.spec.ts planning-day.spec.ts
@@ -421,6 +421,9 @@ Jobs:
 - `apps/server/tests/runtime_ownership.rs`: duplicate writers, crash lock release, runtime-metadata ownership.
 - `apps/server/tests/ws_keepalive.rs`: responsive peers survive; silent peers time out.
 - Planner unit/browser regression suites: conflicts, retained drafts, explicit rebase, commit freezes, cross-date completion during browser-history navigation, late/live calendar settings, HTTP-compatible draft identifiers, nested JSON draft isolation, shared block-field persistence/payloads, and native 12/24-hour clock labels at midnight/noon.
+- `apps/server/tests/schedule.rs`, `e2e/multi-day.spec.ts` and `e2e/draft-recovery.spec.ts`: moves and repeats over several days, and replies that are lost after the server has saved.
+- `e2e/note-conflicts.spec.ts`: note conflicts between windows and the cursor position while autosaving.
+- `src/pages/audit-regressions.test.tsx`: draft, dialog and save flow with only the calendar library mocked. It does not cover dragging or native rendering.
 - macOS distribution unit tests: preserve regular files and unrelated/dangling symlinks.
 
 Prefer focused Rust tests for server/CLI rules, Node tests for helper decisions, and Playwright for shared UI behavior. Use native runtime checks when behavior depends on Tauri rather than the browser app.

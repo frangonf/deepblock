@@ -1,6 +1,6 @@
 # Feature gap analysis
 
-> The [1.0 candidate](../project-analysis/v1-readiness.md) adds opt-in desktop observations, local context rules, effective-intent comparisons and a manual focus card. The original analysis below records the earlier baseline and broader advanced goals.
+> **Historical record, October 2026.** Use the [roadmap](roadmap-status.md) for the current state. Since this assessment DeepBlock gained opt-in desktop recording, project rules, a focus card, calendar files, a task board, an experimental MCP adapter and a new Rust terminal planner. The gaps, deferred list and non-goals below predate them.
 
 **Assessment date: 2026-10-08; implementation status reconciled 2026-10-17.** This describes the remaining gaps in the current Rust/Tauri runtime and relates them to the agreed preparation phase before advanced assessment and assistance:
 

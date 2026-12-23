@@ -1,5 +1,7 @@
 # Core planning trust
 
+> **Decision record, October 2026.** It explains choices made then. Later work added SQLite storage, multi-day review, calendar files and an MCP adapter, which this page still lists as deferred. The [roadmap](../project-analysis/roadmap-status.md) has the current state.
+
 **Status: implemented.** This records the core reliability/reflection phase and its decisions. Behavior references: [Planner UX](planner-grid-ux.md), [Automatic revisions](automatic-revisions.md), [Storage safety](../storage-and-request-safety.md), and [Configuration](../configuration.md).
 
 ## Goal and boundaries
@@ -68,4 +70,4 @@ Local validation covers formatting, lint, typechecks, workspace/frontend builds,
 - Automatic merging of concurrent note text and automatic backend lifecycle reconciliation.
 - Multi-day reflection until real usage demonstrates a useful workflow.
 
-Next priorities remain validating the voluntary planning/reflection loop with real use and deliberately considering cross-client save semantics. See [Feature gaps](../project-analysis/feature-gap-analysis.md).
+Next priorities remain validating the voluntary planning/reflection loop with real use and deliberately considering cross-client save semantics. See the [roadmap](../project-analysis/roadmap-status.md).

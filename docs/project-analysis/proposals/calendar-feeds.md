@@ -1,12 +1,6 @@
-# Calendar Ingestion (`.ics` / WebCal)
+# Proposal: calendar subscriptions
 
-**Week and month support local files and one-time read-only feeds.** Use Fetch once to load a trusted HTTPS or WebCal URL. The client requests HTTPS without credentials, redirects or referrer. The provider must allow the browser origin. A feed URL may contain a private token. DeepBlock keeps it in memory only. Re-fetch manually to refresh. The availability calculation excludes existing blocks and imported events, including all-day events. Adjust the daily window and choose an eligible task for a proposal. A cross-day copy leaves its source intact. No recurring background fetch or automatic multi-day move is enabled. Open a local .ics file up to 2 MiB. A short-lived worker uses ical.js to expand the visible week or month, with a five-second timeout and limits on iterations and output. Floating local times, UTC, embedded timezone definitions, all-day dates, recurrence rules and exclusions are supported. Moved occurrences appear at their new time, including those moved from another week. Cancelled occurrences are left out. An invitation to a single date appears without its series. Include VTIMEZONE for named zones. Leaving Week drops the file. A user can explicitly copy an occurrence into a new planner form, review it and save a separate draft. The file is never uploaded.
-
-## Large estimates
-
-A task estimate can exceed the duration of a single block. Choose an estimated task and expand Preview sessions across days. The calculation subtracts saved, non-cancelled blocks linked to the task in the visible period. It proposes up to one session per available day, skips past times and respects existing blocks, loaded events and the selected hours. Sessions fit the planner's configured bounds and the full editor's 15–480 minute range. A short remaining estimate may round up to the minimum. The remaining estimate is shown when the period lacks capacity. These times are alternatives to the individual day links. Open and save each proposal separately. Unsaved drafts and linked work outside the visible dates are excluded.
-
-The remaining sections describe the proposed subscription and grid workflow. Calendar feeds are optional context for the integrated planner. Apply the [product principles](../project-analysis/mindful-self-direction.md); connecting an external calendar is not required to plan or reflect.
+> **Proposal, not current behavior.** DeepBlock can already [preview a calendar file or fetch a feed once](../../how-to/preview-calendar-events.md). This page describes persistent feeds that the server would fetch and cache. The `[calendar]` settings and `deepb calendar` commands below do not exist. Apply the [product principles](../mindful-self-direction.md). Planning must never need a calendar.
 
 ## Why this document exists
 

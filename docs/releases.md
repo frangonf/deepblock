@@ -40,7 +40,7 @@ See [Desktop distribution](desktop-distribution.md) and [Debian installation](li
 - Builds ad-hoc macOS ARM64 bundles on a hosted macOS runner, then Debian 12 amd64 packages in a digest-pinned Debian container. Native WebKit tests reuse the compiled Linux desktop executable. Debian 12 and 13 clean installation smoke tests run before candidate assembly.
 - Collects platform outputs, checks architectures and expected filenames, and writes the combined checksums. ActivityWatch is bring-your-own by default.
 
-Routine CI and QA builds use `$/` to load the repository's `setup-apt` action from the workflow's commit. The action runs the APT scripts from the checkout. It caches downloaded archives, which APT verifies against signed package metadata. Only reviewed `main` jobs save the cache. Third-party actions remain SHA-pinned. QA builds do not restore compiler or tool caches. The lockfiles and pinned images constrain inputs; the package repository, hosted runner images, and build timestamps can still vary.
+Routine CI and QA builds use `$/` to load the repository's `setup-apt` action from the workflow's commit. The action runs the APT scripts from the checkout. It caches downloaded archives, which APT verifies against signed package metadata. Only reviewed `main` jobs save the cache. Third-party actions remain SHA-pinned. QA builds use plain Cargo (`MBX_DISABLE=1`) and do not restore compiler or tool caches. The lockfiles and pinned images constrain inputs; the package repository, hosted runner images, and build timestamps can still vary.
 
 When a step fails, first run the relevant local quality check or [replay installation using retained packages](testing.md#replay-installation-without-another-release-build). A full candidate run is for end-to-end verification; avoid repeatedly dispatching it to diagnose one failing stage.
 
@@ -54,4 +54,10 @@ mise run build:desktop:bundle
 mise run release:collect
 ```
 
-Local bundles also default to ad-hoc signing. The expected skipped-notarization warning does not establish notarization. Local notarized build configuration is documented in [Desktop distribution](desktop-distribution.md).
+On Debian:
+
+```bash
+mise run build:debian
+```
+
+Local macOS bundles also default to ad-hoc signing. The expected skipped-notarization warning does not establish notarization. Local notarized build configuration is documented in [Desktop distribution](desktop-distribution.md).

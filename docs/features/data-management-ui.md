@@ -1,9 +1,8 @@
 # Data management and recovery UI
 
 Settings provides complete ZIP export, import preview, explicit replacement,
-recovery download and recovery restore in the shared browser/Tauri UI. Project
-and goal editing and dated, read-only intent history complete the preparation
-features available through the backend.
+recovery download and recovery restore in the shared browser/Tauri UI. For the
+offline steps, see [storage migration and recovery](storage-portability.md).
 
 ## Bundle contents and file ownership
 
@@ -103,17 +102,13 @@ backend or save a backend download. The frontend cannot supply arbitrary file
 paths and receives no general filesystem permission. Browser mode uses upload
 and download. Both use the same backend ownership and replacement rules.
 
-## Remaining UI features
+## Projects and goals
 
 Settings can rename projects, change ownership, and rename goals while keeping
 identities. Concurrent edits require explicit review against the latest catalog.
 There is no deletion workflow. Review shows intent snapshots for its selected
 date, with historical timestamps, schedules, project/goal labels and ownership.
 History is read-only and describes declared intentions, not measured attention.
-
-Production recording, AI providers, workspace assistance and module enable/pause
-controls remain subsequent work. Existing outcome, range-review and truthful
-module-status controls remain available.
 
 ## Validation
 
@@ -125,9 +120,3 @@ Settings download/import/cancel/replace/recovery and context/history. Unit check
 cover generation fencing and draft isolation. Native dialog smoke checks on
 macOS require that platform; Linux compilation and browser tests do not establish
 macOS dialog or installer acceptance.
-
-On Linux, 2026-10-09: 147 Rust/Tauri tests, 77 shared UI unit tests,
-32 browser tests and 58 Node helper tests passed. Workspace build, UI build,
-Rust lint, UI lint/typecheck, script lint, workflow audits and version agreement
-passed. The Linux Tauri Debian bundle built successfully; installation was not
-tested. macOS native dialog and installer checks remain pending.
