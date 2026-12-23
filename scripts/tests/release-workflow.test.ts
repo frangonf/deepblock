@@ -19,6 +19,7 @@ test('release builds do not restore cached compiler state or tool binaries', () 
     assert.match(build, /cache: false/);
     assert.doesNotMatch(build, /uses: Swatinem\/rust-cache@/);
   }
+  assert.match(workflow, /^env:\n(?: {2}#.*\n)* {2}MBX_DISABLE: '1'$/m);
 });
 
 test('PR CI stays enabled and filters only the expensive jobs', () => {
