@@ -1,6 +1,6 @@
 # Recover a draft or restore a saved plan
 
-First check the date and the latest saved revision. If a save appeared to fail, the server may have committed it before the reply was lost. Check the affected days before retrying a move or a repeat.
+First check the date and the latest saved revision. If a save appeared to fail, the server may have committed it before the reply was lost. The planner checks this for drafts, moves and repeats. If it stays offline, check the affected days before retrying a move. Retrying a repeat only adds missing dates.
 
 ## Recover an unsaved draft
 

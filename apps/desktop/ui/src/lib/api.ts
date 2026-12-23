@@ -383,7 +383,7 @@ export type ScheduleProposal = {
 };
 
 export function scheduleBlock(proposal: ScheduleProposal, fingerprint?: string) {
-  return apiFetch<{ slots: Record<string, string | null>; fingerprint: string }>('/plan/schedule', {
+  return apiFetch<{ slots: Record<string, string | null>; repeated: Record<string, string>; fingerprint: string }>('/plan/schedule', {
     method: 'POST',
     body: JSON.stringify({ proposal, mode: fingerprint ? 'commit' : 'preview', fingerprint }),
   });

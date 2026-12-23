@@ -144,6 +144,30 @@ async fn repeat_checks_whole_set_and_never_duplicates_or_copies_reports() {
 }
 
 #[tokio::test]
+async fn repeating_again_names_the_existing_copies_and_adds_only_new_days() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let block = seed(&router, A, false).await;
+    let mut p = json!({"kind":"repeat","source":A,"dates":[B],"start":"09:00","block":block});
+    let first = preview(&router, &p).await;
+    assert_eq!(first["repeated"], json!({}));
+    assert_eq!(apply(&router, &p, &first).await, 200);
+    let copy = state.load_plan(B).unwrap();
+    p["start"] = json!("11:00");
+    let again = preview(&router, &p).await;
+    assert_eq!(again["repeated"], json!({ B: "09:00" }));
+    assert!(again["slots"][B].is_null());
+    assert_eq!(apply(&router, &p, &again).await, 409);
+    p["dates"] = json!([B, C]);
+    let more = preview(&router, &p).await;
+    assert_eq!(more["slots"], json!({ B: null, C: "11:00" }));
+    assert_eq!(apply(&router, &p, &more).await, 200);
+    assert_eq!(state.load_plan(B).unwrap(), copy);
+    assert_eq!(state.load_plan(C).unwrap().revisions[0].blocks.len(), 1);
+}
+
+#[tokio::test]
 async fn failure_inside_the_second_append_rolls_back_the_source_and_undo_log() {
     let dir = tempfile::tempdir().unwrap();
     let state = AppState::for_test(dir.path());

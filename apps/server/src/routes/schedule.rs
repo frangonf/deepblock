@@ -53,6 +53,8 @@ pub(super) struct Request {
 pub(super) struct Preview {
     fingerprint: String,
     slots: BTreeMap<String, Option<String>>,
+    // Start of the copy each day already has. Saving leaves these days alone.
+    repeated: BTreeMap<String, String>,
 }
 
 fn digest(bytes: &[u8]) -> String {
@@ -230,6 +232,7 @@ pub(super) async fn schedule(
                 .ok_or_else(|| AppError::BadRequest(messages::schedule_dates()))?;
             proposal.validate_source(&source.0)?;
             let mut slots = BTreeMap::new();
+            let mut repeated = BTreeMap::new();
             let mut changes = Vec::new();
             if proposal.kind == Kind::Move {
                 changes.push(revise(source, outgoing, |blocks| {
@@ -239,6 +242,14 @@ pub(super) async fn schedule(
             for (date, day) in heads {
                 let mut block = proposal.occurrence(&date)?;
                 let slot = proposal.slot(&block, &day.0)?;
+                if proposal.kind == Kind::Repeat
+                    && let Some(copy) = day
+                        .0
+                        .active_revision()
+                        .and_then(|head| head.blocks.iter().find(|b| b.id == block.id))
+                {
+                    repeated.insert(date.clone(), copy.start.clone());
+                }
                 slots.insert(date, slot.clone());
                 if let Some(start) = slot {
                     block.start = start;
@@ -246,7 +257,10 @@ pub(super) async fn schedule(
                 }
             }
             if matches!(mode, Mode::Commit { .. }) {
-                if slots.values().any(Option::is_none) {
+                let blocked = slots
+                    .iter()
+                    .any(|(date, slot)| slot.is_none() && !repeated.contains_key(date));
+                if blocked || changes.is_empty() {
                     return Err(AppError::Conflict(messages::schedule_conflict()));
                 }
                 store.append_heads(&changes)?;
@@ -254,7 +268,11 @@ pub(super) async fn schedule(
                     state.events.send_day("plan_revised", &day.date);
                 }
             }
-            Ok(Preview { fingerprint, slots })
+            Ok(Preview {
+                fingerprint,
+                slots,
+                repeated,
+            })
         })
         .await?;
     Ok(Json(result))
