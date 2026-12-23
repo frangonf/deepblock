@@ -31,8 +31,6 @@ export function saveContext(base: ContextCatalog, catalog: ContextCatalog): Prom
   return apiFetch('/context', { method: 'PUT', body: JSON.stringify({ base, catalog }) });
 }
 
-export type RealityLog = components['schemas']['RealityLog'];
-
 export type Block = components['schemas']['Block'];
 
 export type Revision = components['schemas']['Revision'];
@@ -356,30 +354,6 @@ function withDate(path: string, date?: string): string {
   return `${path}${path.includes('?') ? '&' : '?'}date=${date}`;
 }
 
-export async function addBlock(payload: {
-  label: string;
-  start: string;
-  duration: number;
-  type: BlockType;
-  status?: BlockStatus;
-  focus_rating?: number | null;
-  actual_duration?: number | null;
-  next_action?: string | null;
-  content_path?: string | null;
-}, date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate('/blocks', date), {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function updateBlock(blockId: string, payload: Record<string, unknown>, date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate(`/blocks/${blockId}`, date), {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
-}
-
 export type BlockOutcome = {
   actual_duration?: number | null;
   focus_rating?: number | null;
@@ -389,12 +363,6 @@ export type BlockOutcome = {
 export async function saveBlockOutcome(blockId: string, payload: BlockOutcome, date: string): Promise<DayPlan> {
   return apiFetch<DayPlan>(withDate(`/blocks/${blockId}/outcome`, date), {
     method: 'PATCH', body: JSON.stringify(payload),
-  });
-}
-
-export async function deleteBlock(blockId: string, date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate(`/blocks/${blockId}`, date), {
-    method: 'DELETE',
   });
 }
 
