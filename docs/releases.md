@@ -4,6 +4,8 @@ The **Release** workflow builds installable candidates for personal testing. It 
 
 ## Build and download a candidate
 
+To try only the Mac app, download the `.dmg` from the run's artifacts. It is not zipped and appears when the macOS job finishes, before the Debian checks. For everything else:
+
 1. Push the branch you want to test. In GitHub, open **Actions → Release → Run workflow**, and select that branch. Use `main` for a shared baseline. No tag or version bump is needed.
 2. Wait for a successful run. Record its source commit and run ID. Package filenames can remain the same across QA builds.
 3. Download **release-candidate** from the run's artifacts. GitHub Actions retains the complete candidate for 30 days, subject to the repository's retention limit. Access follows repository visibility: signed-in users with read access can download artifacts. Keep candidates in a private repository if they must remain private.
@@ -32,7 +34,7 @@ esac
 | Apple Silicon Mac  | `.dmg` or `.app.tar.gz` for the desktop app; `deepblock-tools_*_aarch64-apple-darwin.tar.gz` for standalone `deepb` and `deepblock-server` |
 | Debian 12/13 amd64 | `deepblock-desktop_*.deb`, `deepblock-cli_*.deb`, and `deepblock-server_*.deb`; a standalone Linux tools archive is also available         |
 
-See [Desktop distribution](desktop-distribution.md) and [Debian installation](linux-development.md) for platform details. For day-to-day testing across machines, see the [personal QA checklist](testing.md#personal-qa-across-machines). Only the combined candidate is gated on all checks. The individual `packages-*` artifacts are also available for diagnosis and do not establish that later checks passed.
+See [Desktop distribution](desktop-distribution.md) and [Debian installation](linux-development.md) for platform details. For day-to-day testing across machines, see the [personal QA checklist](testing.md#personal-qa-across-machines). Only the combined candidate is gated on all checks. The separate `.dmg` and the individual `packages-*` artifacts are available earlier and do not establish that later checks passed.
 
 ## What the workflow checks
 
