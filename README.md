@@ -2,7 +2,7 @@
 
 DeepBlock is a local time-blocking notebook. Plan your day, revise it as circumstances change and look back at the decisions you made. The desktop app, browser and terminal share one local backend. The core workflow works offline.
 
-**Feature freeze · 1.0.0-rc.1** · Packaged builds are for testing only. The [review baseline](docs/reference/review-baseline.md) names the exact commit under review and what has been tested on it. [Start an isolated session](docs/how-to/review-candidate.md) before trying it on personal data.
+**Test version · 1.0.0-rc.2** · Packaged builds are for testing only. [Back up your data](docs/features/storage-portability.md) before you install one. See [what changed](CHANGELOG.md).
 
 [Documentation](docs/README.md) · [Your first plan](docs/tutorials/first-plan.md) · [Recover a plan](docs/how-to/recover-a-plan.md) · [Roadmap](docs/project-analysis/roadmap-status.md)
 

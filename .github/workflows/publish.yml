@@ -89,6 +89,11 @@ jobs:
             echo "::error::A release or draft for v$VERSION already exists"
             exit 1
           fi
+          # GitHub replaces ~ in asset names. Rename first so SHA256SUMS still matches.
+          (cd dist/release
+            for file in *~*; do mv -- "$file" "${file//\~/.}"; done
+            sed -i 's/~/./g' SHA256SUMS
+            sha256sum --check --strict SHA256SUMS)
           gh release create "v$VERSION" --draft --target "$SHA" --title "DeepBlock $VERSION" \
             --notes-file dist/release-notes.md dist/release/*
           echo "Review and publish the draft at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" >>"$GITHUB_STEP_SUMMARY"
