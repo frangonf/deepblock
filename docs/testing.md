@@ -92,7 +92,7 @@ size on hosted runners; debug assertions and the full test set remain enabled.
 Disk usage is logged before the test build and after success or failure. This
 mitigates the repeated optional-module CI linker `SIGBUS` before test execution; the original
 logs alone did not establish whether storage pressure or a linker defect caused it.
-The two tests that enforce a local write latency budget reserve all nextest threads while they run. This keeps competing integration tests out of the measured intervals. The optional worker still runs concurrently within the saturation fixture, and its combined plan and note p95 must remain below 250 ms.
+The two tests that enforce a local write latency budget reserve all nextest threads while they run. This keeps competing integration tests out of the measured intervals. The optional worker still runs concurrently within the saturation fixture, and the median combined plan and note save must remain below 250 ms. Single saves may be slower, because a shared disk can pause them with or without the worker, but none may take as long as the stalled worker job.
 
 Replay that job locally with the installed CI-pinned nextest version:
 

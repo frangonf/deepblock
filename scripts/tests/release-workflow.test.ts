@@ -81,3 +81,7 @@ test('the signing key reaches only the signing step', () => {
   assert.match(withKey[0], /^name: Sign the macOS update\n/);
   assert.doesNotMatch(withKey[0], /install|cargo|build/);
 });
+
+test('the Mac disk image can be downloaded without a zip', () => {
+  assert.match(job('macos'), /path: dist\/release\/\*\.dmg\n {10}archive: false\n/);
+});
