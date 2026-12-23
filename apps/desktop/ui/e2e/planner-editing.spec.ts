@@ -40,3 +40,29 @@ test('typed changes survive Save, and a retired block leaves the calendar usable
   await expect(page.getByText('All changes saved')).toBeVisible();
   await expect(card(page, 'Alpha typed')).toBeVisible();
 });
+
+test('a draft that outlives its day can be reviewed and discarded', async ({ page, request }) => {
+  const date = '2061-04-01';
+  await save(request, date, [block('Alpha', '09:00')]);
+  await page.clock.setFixedTime(new Date('2061-03-31T12:00:00'));
+  await page.goto('/planner?date=' + date);
+  await card(page, 'Alpha').click();
+  await editor(page).getByLabel('Label', { exact: true }).fill('Late edit');
+  await page.getByText('Apply to draft').click();
+  await expect(page.getByTestId('planner-commit-replan')).toBeEnabled();
+
+  await page.clock.setFixedTime(new Date('2061-04-02T00:05:00'));
+  await page.getByRole('tab', { name: 'List' }).click();
+  const notice = page.getByRole('region', { name: 'Unsaved changes from this day' });
+  await expect(notice).toBeVisible();
+  await expect(page.getByTestId('planner-commit-replan')).toHaveCount(0);
+  await expect(page.getByRole('tabpanel')).toContainText('Alpha');
+  await expect(page.getByRole('tabpanel')).not.toContainText('Late edit');
+  await notice.getByRole('button', { name: 'Review changes' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Late edit');
+  await page.keyboard.press('Escape');
+  await notice.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(notice).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.includes('planner-draft')))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('recovery')))).toEqual([]);
+});

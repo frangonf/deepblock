@@ -69,6 +69,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type PlannerViewMode = "calendar" | "list" | "overview";
+const noBlocks: Block[] = [];
 
 export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const { t } = useTranslation();
@@ -188,8 +189,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     activeRevision,
     isCommittingDraft,
   );
-  const currentDraftBlocks = draft.blocks;
-  const isDraftDirty = draft.dirty;
+  // A draft can outlive its day. It is no longer part of the plan on screen,
+  // but its owner still needs to see it and let it go.
+  const pastDraft = !canEdit && draft.dirty;
+  const currentDraftBlocks = canEdit ? draft.blocks : activeRevision?.blocks ?? noBlocks;
+  const isDraftDirty = canEdit && draft.dirty;
   const stageDraftCreate = draft.create;
   const stageDraftUpdate = (blockId: string, payload: Record<string, unknown>) => {
     try { draft.update(blockId, payload); return true; }
@@ -621,6 +625,13 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         {!canEdit ? (
           <p className="text-sm text-muted">{t('planner.pastReadOnly')}</p>
         ) : null}
+        {pastDraft && (
+          <section aria-label={t('planner.pastDraft')} className="flex flex-wrap items-center gap-2 rounded border border-line bg-surface p-2 text-sm">
+            <span>{t('planner.pastDraftHint')}</span>
+            <Button size="sm" variant="outline" onClick={() => setInspect(true)}>{t('inspect.title')}</Button>
+            <Button size="sm" variant="outline" onClick={discardDraft}>{t('planner.discardChanges')}</Button>
+          </section>
+        )}
 
         {planQuery.isLoading ? (
           <Card>
@@ -779,7 +790,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         timeFormat={configQuery.data?.time_format ?? '24h'} onSaved={invalidatePlan} close={() => setScheduling(false)} />}
       {inspect && plan && historyQuery.isSuccess && (
         <RevisionInspector key={selectedDate} date={selectedDate} editable={canEdit && !isCommittingDraft}
-          onRestored={invalidatePlan} revisions={plan.revisions} draft={isDraftDirty ? currentDraftBlocks : undefined}
+          onRestored={invalidatePlan} revisions={plan.revisions} draft={draft.dirty ? draft.blocks : undefined}
           reason={draft.reason} timeFormat={configQuery.data?.time_format ?? '24h'} close={()=>setInspect(false)} />
       )}
       {canEdit && activeRevision && (

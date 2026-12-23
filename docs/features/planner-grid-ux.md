@@ -50,6 +50,7 @@ the arrow keys to scroll or Escape to close history and return to the toggle.
 If the day has no earlier saved revisions, the planner says so. Artifact links
 remain saved-block metadata: save or discard draft changes before managing them.
 Today and future days support draft editing and saving. Past days remain read-only.
+If a day ends with unsaved changes, return to it to review or discard them.
 
 Press **/** in the calendar or open **Plan actions → Jump to block**. Filter
 by draft label, next action or 24-hour start time. Use the up and down arrows

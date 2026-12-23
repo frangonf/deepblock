@@ -287,6 +287,8 @@
     "planned": "previstos",
     "focus": "de concentración",
     "rebaseFailed": "No se pudieron aplicar los cambios al último plan",
+    "pastDraft": "Cambios sin guardar de este día",
+    "pastDraftHint": "Este día terminó antes de que guardaras estos cambios. Revísalos o descártalos para terminar.",
     "pastReadOnly": "Los planes anteriores son de solo lectura. Elige hoy o una fecha futura para planificar.",
     "loadingPlanner": "Cargando planificador…",
     "calendar": "Calendario",

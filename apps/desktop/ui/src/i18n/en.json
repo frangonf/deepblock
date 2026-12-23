@@ -287,6 +287,8 @@
     "planned": "planned",
     "focus": "focus",
     "rebaseFailed": "Could not apply edits to the latest plan",
+    "pastDraft": "Unsaved changes from this day",
+    "pastDraftHint": "This day ended before you saved these changes. Review them, or discard them to finish.",
     "pastReadOnly": "Past plans are read-only. Choose today or a future date to plan.",
     "loadingPlanner": "Loading planner...",
     "calendar": "Calendar",
