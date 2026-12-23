@@ -186,6 +186,7 @@ jobs:
           pnpm -C scripts/openapi run generate
           git diff --exit-code -- apps/desktop/ui/src/lib/contract.d.ts
           mise run lint:scripts
+          mise run lint:unused
           mise run test:scripts
           mise run licenses:bundle
           mise run version:check

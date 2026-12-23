@@ -65,6 +65,7 @@ mise run lint
 mise run test
 mise run build
 mise run build:desktop:bundle
+mise run lint:unused          # unused TypeScript files, exports and dependencies, and import cycles (included in mise run lint)
 mise run licenses:check       # dependency license gate (included in mise run lint)
 mise run licenses:notices     # generate dist/licenses/THIRD-PARTY-NOTICES.md from locked dependencies
 mise run licenses:bundle      # verify licenses and generate dist/licenses/ notices + upstream texts

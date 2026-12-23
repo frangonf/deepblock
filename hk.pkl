@@ -6,6 +6,11 @@ steps {
         check = "mise run lint:scripts && mise run test:scripts"
         exclusive = true
     }
+    ["unused-code"] {
+        glob = List("**/*.{ts,tsx,css}", "**/package.json", "knip.jsonc", "mise.toml")
+        check = "mise run lint:unused"
+        exclusive = true
+    }
     ["workflows"] {
         glob = List(".github/**/*.{yml,yaml}")
         check = "mise run actionlint && mise run actions:audit"

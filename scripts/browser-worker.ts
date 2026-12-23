@@ -47,6 +47,7 @@ export function identify(tab:Tab,allowed:Rule[]):Context|null {
   return {source:'browser',surface:'reference',alias};
 }
 
+/** @public browser-addon.ts appends the call to the generated worker. */
 export function start(api:Extension,allowed:Rule[]) {
   let active:{id:number;port:Port;timer:ReturnType<typeof setInterval>}|undefined;
   const badge=(text:string)=>api.action.setBadgeText({text});

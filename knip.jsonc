@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  // `mise run lint:unused` runs this over everything, then with --production to
+  // find code that only tests still use, then with --cycles for import cycles.
+  // Patterns ending in ! apply to every run. Production mode excludes the files
+  // of any other pattern.
+  "treatConfigHintsAsErrors": true,
+  // --cycles only warns without this.
+  "rules": { "cycles": "error" },
+  "includeEntryExports": true,
+  // Helpers exported so tests can reach them are fine while their module uses them.
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": [
+        // Commands started by hand, by mise tasks or by other scripts.
+        "scripts/{browser-addon,browser-host,build,debian,deepblock-mcp,dev,editor-context,inbox,licenses,release,work-context}.ts!"
+      ],
+      "project": ["scripts/**/*.ts!", "!scripts/tests/**!", "!scripts/planner-mutations.ts!"],
+      "ignoreDependencies": [
+        // hk.pkl runs it on Markdown.
+        "prettier",
+        // scripts/dev.ts starts the copy installed for the UI.
+        "vite"
+      ],
+      // Provided by the Rust toolchain and Debian.
+      "ignoreBinaries": ["dpkg-deb", "dpkg-shlibdeps", "file", "rustc"]
+    },
+    "apps/desktop/ui": {
+      "entry": ["src/{main,capture}.tsx!"],
+      "project": [
+        "**/*.{ts,tsx,js,css}!",
+        "!{e2e,e2e-tauri,scripts}/**!",
+        "!*.config.{ts,js}!",
+        "!src/**/*.test.{ts,tsx}!",
+        "!src/setupTests.ts!"
+      ],
+      // Generated from docs/openapi.json.
+      "ignoreIssues": { "src/lib/contract.d.ts": ["types"] },
+      // X11 tools for the native recording test.
+      "ignoreBinaries": ["xmessage", "xprop", "xwininfo"]
+    }
+  }
+}

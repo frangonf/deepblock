@@ -79,9 +79,12 @@ mise run version:check
 - Rust: formatting, clippy with warnings denied, workspace tests/build.
 - Shared UI: ESLint, TypeScript project-reference checking, Vitest, Playwright, Vite build.
 - Node helpers: strict/erasable TypeScript checking, ESLint, Node's native test runner.
+- Unused TypeScript: [Knip](https://knip.dev/) reports unused files, exports and dependencies, code that only tests use, and import cycles.
 - Shell/workflows: locked ShellCheck/actionlint; strict `zizmor --pedantic --no-ignores .github` audit (no ignored findings; runs in CI and locally via `hk.pkl`).
 
-`hk.pkl` checks Node helpers, workflow changes (`actionlint` + `actions:audit`), product-version agreement, dependency licenses (`licenses:check`), Markdown formatting, and commit messages in addition to Rust/UI checks. Install hooks with `mise run hooks:install`. Signing warnings for explicitly ad-hoc bundles reflect missing production credentials, not a notarization result.
+`hk.pkl` checks Node helpers, unused TypeScript (`lint:unused`), workflow changes (`actionlint` + `actions:audit`), product-version agreement, dependency licenses (`licenses:check`), Markdown formatting, and commit messages in addition to Rust/UI checks. Install hooks with `mise run hooks:install`. Signing warnings for explicitly ad-hoc bundles reflect missing production credentials, not a notarization result.
+
+`mise run lint:unused` reads `knip.jsonc`. Remove what it reports when nothing needs it. For an export used from outside the TypeScript sources, such as generated code or a documented interface, add a `@public` comment that names the user. Add a script started by hand to the root `entry` list. An exception that is no longer needed also fails the check. Rust code is outside its scope.
 
 The PR Rust test job runs pinned `cargo-nextest` across the workspace, followed by
 doc tests. It sets `CARGO_PROFILE_TEST_DEBUG=0` to limit debug-symbol and linker

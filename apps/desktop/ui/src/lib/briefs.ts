@@ -33,6 +33,7 @@ export function parsePlugin(raw:string):BriefPlugin {
   }
   return data as BriefPlugin;
 }
+/** @public Documented for people who write preparation rules. */
 export function definePlugin(plugin:BriefPlugin) {
   return parsePlugin(JSON.stringify(plugin));
 }

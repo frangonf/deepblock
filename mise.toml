@@ -105,7 +105,7 @@ run = "if [ -d .github/workflows ]; then actionlint .github/workflows/*.yml; els
 
 [tasks.lint]
 description = "Run all linters"
-depends = ["lint:rust", "lint:desktop", "lint:scripts", "licenses:check", "actions:audit", "actionlint"]
+depends = ["lint:rust", "lint:desktop", "lint:scripts", "lint:unused", "licenses:check", "actions:audit", "actionlint"]
 
 [tasks."test:rust"]
 description = "Run Rust unit and integration tests"
@@ -200,6 +200,17 @@ depends = ["lint", "test", "build"]
 [tasks."lint:scripts"]
 description = "Typecheck and lint native Node TypeScript scripts"
 run = "pnpm exec tsc -p scripts/tsconfig.json && apps/desktop/ui/node_modules/.bin/eslint -c apps/desktop/ui/eslint.config.js scripts && shellcheck scripts/*.sh apps/desktop/ui/scripts/*.sh"
+
+[tasks."lint:unused"]
+description = "Find unused TypeScript files, exports, dependencies and import cycles"
+run = """
+#!/usr/bin/env bash
+set -e
+
+pnpm exec knip --no-progress
+pnpm exec knip --no-progress --production
+pnpm exec knip --no-progress --cycles
+"""
 
 [tasks."test:scripts"]
 description = "Test development and release helpers directly under Node"
