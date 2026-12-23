@@ -19,6 +19,8 @@ describe('fixed commitments', () => {
     ['done', undefined, false],
     ['confirmed', false, false],
     ['proposed', true, true],
+    ['cancelled', undefined, false],
+    ['cancelled', true, false],
   ] as const)('resolves %s with explicit flag %s', (status, flag, expected) => {
     expect(isFixed(block('a', '00:00', 60, status, flag))).toBe(expected);
   });
@@ -61,6 +63,15 @@ describe('fixed commitments', () => {
     expect(applyDraftCreate([call], { ...late, status: 'cancelled' })).toHaveLength(2);
     expect(applyDraftUpdate([call], call.id, { label: 'rename' })[0].start).toBe('10:00');
     expect(() => applyDraftUpdate([call], call.id, { duration: 61 })).toThrow('call');
+  });
+
+  it('moves and resizes a cancelled block that was fixed, and protects it again once restored', () => {
+    const cancelled = block('gone', '10:00', 60, 'cancelled', true);
+    const moved = applyDraftUpdate([call, cancelled], 'gone', { start: '14:00', duration: 30 });
+    expect(moved.find(b => b.id === 'gone')).toMatchObject({ start: '14:00', duration: 30, metadata: { fixed_time: true } });
+    expect(moved.find(b => b.id === 'call')?.start).toBe('10:00');
+    const restored = applyDraftUpdate(moved, 'gone', { status: 'proposed' });
+    expect(() => applyDraftUpdate(restored, 'gone', { start: '15:00' })).toThrow('gone');
   });
 
   it('keeps both ends of a day and the eight-hour limit exact', () => {

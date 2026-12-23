@@ -8,7 +8,6 @@ use sha2::{Digest, Sha256};
 use super::{
     blocks::{parse_hhmm, validate_block_request},
     plans::start_revision,
-    restore::fixed,
 };
 use crate::{
     error::{AppError, AppResult},
@@ -102,7 +101,7 @@ impl Proposal {
         }
         if b.status == BlockStatus::Cancelled
             || (self.kind == Kind::Move
-                && (fixed(b)
+                && (b.is_fixed()
                     || b.status == BlockStatus::Done
                     || b.actual_duration.is_some()
                     || b.focus_rating.is_some()
@@ -114,7 +113,7 @@ impl Proposal {
         validate_block_request(&self.start, b.duration)?;
         if let Some(latest) = &self.latest {
             validate_block_request(latest, b.duration)?;
-            if latest < &self.start || fixed(b) {
+            if latest < &self.start || b.is_fixed() {
                 return Err(AppError::BadRequest(messages::schedule_fixed()));
             }
         }
@@ -133,7 +132,7 @@ impl Proposal {
             block.actual_duration = None;
             block.artifacts.clear();
             block.content_path = None;
-            block.status = if fixed(&self.block) {
+            block.status = if self.block.is_fixed() {
                 BlockStatus::Confirmed
             } else {
                 BlockStatus::Proposed

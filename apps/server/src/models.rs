@@ -148,6 +148,17 @@ pub struct Block {
 }
 
 impl Block {
+    /// Confirmed blocks keep their time unless the block says otherwise. Cancelled blocks
+    /// occupy no time, so nothing protects them. Keep in step with `isFixed` in the shared UI.
+    pub fn is_fixed(&self) -> bool {
+        self.status != BlockStatus::Cancelled
+            && self
+                .metadata
+                .get("fixed_time")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(self.status == BlockStatus::Confirmed)
+    }
+
     pub fn from_request(request: AddBlockRequest, existing_blocks: &[Block]) -> Self {
         let id = loop {
             let candidate = Uuid::new_v4().to_string()[..8].to_string();

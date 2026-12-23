@@ -278,3 +278,17 @@ async fn a_stale_save_explains_how_to_reload_in_both_languages() {
         server.abort();
     }
 }
+
+#[test]
+fn a_cancelled_block_is_no_longer_protected() {
+    let mut p = seeded(true);
+    press(&mut p, KeyCode::End).unwrap();
+    assert!(press(&mut p, KeyCode::Char('J')).is_err());
+
+    let mut plan = p.plan.clone();
+    plan.revisions[0].blocks[1].status = deepblock_server::models::BlockStatus::Cancelled;
+    let mut p = Planner::new(plan).unwrap();
+    press(&mut p, KeyCode::End).unwrap();
+    command(&mut p, 'J');
+    assert_eq!(p.revision().blocks[1].start, "10:15");
+}

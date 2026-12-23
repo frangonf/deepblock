@@ -84,6 +84,8 @@ export function BlockFields({ blocks = [], config, form: { block, values, update
   const step = Math.max(5,config?.rounding_interval ?? 15);
   const start = parseTime(values.start);
   const fixed = values.fixed ?? values.status === 'confirmed';
+  // The checkbox keeps its value for a cancelled block, but no longer holds its time.
+  const locked = fixed && values.status !== 'cancelled';
   const timingChanged = block?.start !== values.start || block.duration !== payload.duration;
   const conflicts = timingChanged && values.status !== 'cancelled'
     ? collisions(blocks, parseTime(values.start),payload.duration,block?.id) : [];
@@ -145,20 +147,20 @@ export function BlockFields({ blocks = [], config, form: { block, values, update
       <div className="mt-1 grid grid-cols-2 gap-2">
         {([-step, step] as const).map(delta=>
           <Button type="button" key={delta} variant="outline" size="sm"
-            disabled={fixed || !Number.isFinite(start) || start+delta<0 || start+delta+payload.duration>1440}
+            disabled={locked || !Number.isFinite(start) || start+delta<0 || start+delta+payload.duration>1440}
             onClick={()=>update('start', formatTime(start+delta))}>
             {delta<0 ? t('adjust.earlier') : t('adjust.later')}
           </Button>)}
         {([-step,step] as const).map(delta=>
           <Button type="button" key={delta} variant="outline" size="sm"
-            disabled={fixed || !payload.duration || payload.duration+delta<Math.max(compact ? 5 : 15, config?.min_duration ?? 15) ||
+            disabled={locked || !payload.duration || payload.duration+delta<Math.max(compact ? 5 : 15, config?.min_duration ?? 15) ||
               payload.duration+delta>Math.min(480,config?.max_duration ?? 480) || start+payload.duration+delta>1440}
             onClick={()=>update('duration', String(payload.duration+delta))}>
             {delta<0 ? t('adjust.shorter') : t('adjust.longer')}
           </Button>)}
       </div>
       <div aria-live="polite" aria-atomic="true" className="mt-1 text-center text-sm tabular-nums">
-        {fixed ? t('guard.fixed') : t('adjust.value',{start:values.start,duration:values.duration})}
+        {locked ? t('guard.fixed') : t('adjust.value',{start:values.start,duration:values.duration})}
       </div>
     </details>
     <label className="planner-fixed flex items-center gap-2 text-sm">

@@ -3,7 +3,7 @@ use chrono::{Days, NaiveDate};
 use deepblock_server::{
     messages::text,
     models::{
-        Block, BlockStatus, BlockType, DayPlan, ReplanOperation as Op, ReplanRequest, Revision,
+        BlockStatus, BlockType, DayPlan, ReplanOperation as Op, ReplanRequest, Revision,
         RevisionCopyMode, UpdateBlockRequest, today_string,
     },
     routes::plans::preview_replan,
@@ -61,21 +61,9 @@ fn minutes(start: &str) -> Result<u16> {
     Ok(h * 60 + m)
 }
 
-pub fn fixed(block: &Block) -> bool {
-    block
-        .metadata
-        .get("fixed_time")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(block.status == BlockStatus::Confirmed)
-}
-
 // An indirect displacement must also respect protected time.
 fn protect(before: &Revision, after: &Revision) -> Result<()> {
-    for old in before
-        .blocks
-        .iter()
-        .filter(|b| fixed(b) && b.status != BlockStatus::Cancelled)
-    {
+    for old in before.blocks.iter().filter(|b| b.is_fixed()) {
         let Some(now) = after.blocks.iter().find(|b| b.id == old.id) else {
             continue;
         };
@@ -436,7 +424,7 @@ impl Planner {
                 // Shift from the end back so touching blocks are moved only once.
                 let mut group = Vec::new();
                 for b in self.revision().blocks.iter().skip(self.selected).rev() {
-                    if fixed(b) || b.status == BlockStatus::Cancelled {
+                    if b.is_fixed() || b.status == BlockStatus::Cancelled {
                         continue;
                     }
                     let start = minutes(&b.start)? + 15;

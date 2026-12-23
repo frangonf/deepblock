@@ -1,4 +1,4 @@
-use super::planner::{Action, Planner, fixed, kind};
+use super::planner::{Action, Planner, kind};
 use deepblock_server::{
     messages::text,
     models::{BlockStatus, Revision},
@@ -89,7 +89,7 @@ fn pane(
             "×"
         } else if b.status == BlockStatus::Done {
             "✓"
-        } else if fixed(b) {
+        } else if b.is_fixed() {
             "◆"
         } else {
             " "

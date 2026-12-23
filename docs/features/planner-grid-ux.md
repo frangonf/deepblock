@@ -213,7 +213,7 @@ A restore cannot move, remove or overlap a current fixed commitment. Shared bloc
 
 ## Fixed time and interruptions
 
-The interactive planner treats confirmed blocks as fixed by default. Check Fixed time on any block or clear it to explicitly allow movement. Overrides are stored as block metadata with the revision. A move, resize or cascading edit that would displace a fixed time is rejected before staging. Creation checks overlaps with fixed commitments. The editor offers the next gap when one fits. Flexible blocks can share time on creation. Their moves still shift overlapping blocks. Replan after an interruption can select the remaining flexible blocks in one step. Review the proposed times and add them to the draft as a single undoable change. Fixed time governs planner interactions. It does not prevent explicit deletion, external API or CLI edits.
+The interactive planner treats confirmed blocks as fixed by default. Check Fixed time on any block or clear it to explicitly allow movement. Overrides are stored as block metadata with the revision. A cancelled block can be moved even if it was fixed. Restoring its status protects its time again. A move, resize or cascading edit that would displace a fixed time is rejected before staging. Creation checks overlaps with fixed commitments. The editor offers the next gap when one fits. Flexible blocks can share time on creation. Their moves still shift overlapping blocks. Replan after an interruption can select the remaining flexible blocks in one step. Review the proposed times and add them to the draft as a single undoable change. Fixed time governs planner interactions. It does not prevent explicit deletion, external API or CLI edits.
 
 ## Adjust without dragging
 

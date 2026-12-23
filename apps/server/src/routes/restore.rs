@@ -42,15 +42,6 @@ fn selected_ids<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<Str
     Vec::deserialize(d).map(Some)
 }
 
-pub(super) fn fixed(block: &Block) -> bool {
-    block.status != BlockStatus::Cancelled
-        && block
-            .metadata
-            .get("fixed_time")
-            .and_then(|value| value.as_bool())
-            .unwrap_or(block.status == BlockStatus::Confirmed)
-}
-
 // Restore planning fields while retaining current feedback and attachments on shared blocks.
 // A time-window audit only describes the interval against which it was recorded.
 fn schedule(
@@ -120,13 +111,13 @@ fn schedule(
                     block.metadata.remove(key);
                 }
             }
-            if fixed(latest) && !fixed(block) {
+            if latest.is_fixed() && !block.is_fixed() {
                 block.metadata.insert("fixed_time".into(), true.into());
             }
         }
     }
 
-    for locked in active.blocks.iter().filter(|block| fixed(block)) {
+    for locked in active.blocks.iter().filter(|block| block.is_fixed()) {
         let conflict = || AppError::Conflict(messages::restore_fixed(&locked.label, &locked.start));
         let start = parse_hhmm(&locked.start)?;
         let mut retained = false;

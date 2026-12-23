@@ -97,7 +97,9 @@ function coerceNullableNumber(value: unknown) {
 
 // Scheduling policy belongs to the interactive planner. Reject unsafe edits before
 // recording their operations so the server always replays the original algorithm.
+// Keep isFixed in step with Block::is_fixed on the server.
 export function isFixed(block: Pick<Block, 'metadata' | 'status'>) {
+  if (block.status === 'cancelled') return false;
   return typeof block.metadata.fixed_time === 'boolean' ? block.metadata.fixed_time : block.status === 'confirmed';
 }
 
