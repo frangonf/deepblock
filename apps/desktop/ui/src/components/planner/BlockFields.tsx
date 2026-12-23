@@ -4,14 +4,14 @@ import { readRange, suggestStart } from '@/lib/quick-block';
 import { Button } from '@/components/ui/button';
 import { displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { ClientConfig, Block, BlockStatus, BlockType } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { statusOptions, typeOptions } from './shared';
 
-type BlockFormValues = {
+export type BlockFormValues = {
   label: string;
   start: string;
   duration: string;
@@ -42,8 +42,8 @@ function blockPayload(values: BlockFormValues) {
   };
 }
 
-export function useBlockForm(block: Block | null, initialValues?: BlockFormInitialValues) {
-  const [values, setValues] = useState<BlockFormValues>(() => ({
+export function useBlockForm(block: Block | null, initialValues?: BlockFormInitialValues, typed?: Partial<BlockFormValues>) {
+  const [initial] = useState<BlockFormValues>(() => ({
     label: initialValues?.label ?? block?.label ?? '',
     start: initialValues?.start ?? block?.start ?? '09:00',
     duration: String(initialValues?.duration ?? block?.duration ?? 60),
@@ -54,16 +54,19 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
     nextAction: initialValues?.nextAction ?? block?.next_action ?? '',
     contentPath: initialValues?.contentPath ?? block?.content_path ?? '',
   }));
+  const [values, setValues] = useState<BlockFormValues>(() => ({ ...initial, ...typed }));
   const update = <K extends keyof BlockFormValues>(key: K, value: BlockFormValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
   };
-  const [opened] = useState<Record<string, unknown>>(() => blockPayload(values));
+  const touched = useMemo<Partial<BlockFormValues>>(() => Object.fromEntries(
+    Object.entries(values).filter(([key, value]) => value !== initial[key as keyof BlockFormValues])), [values, initial]);
+  const opened: Record<string, unknown> = blockPayload(initial);
   const payload = blockPayload(values);
   // The block can change elsewhere while its editor is open. Leave out what
   // this form did not touch, so applying it cannot put old values back.
   const changes: Partial<typeof payload> = Object.fromEntries(
     Object.entries(payload).filter(([key, value]) => value !== opened[key]));
-  return { block, values, update, payload, changes };
+  return { block, values, touched, update, payload, changes };
 }
 
 export function SelectField({ value, onChange, options, label, labels }: {

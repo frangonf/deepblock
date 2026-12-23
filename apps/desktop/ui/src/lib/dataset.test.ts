@@ -30,6 +30,14 @@ describe("dataset identity and draft isolation", () => {
       sessionStorage.getItem("deepblock.note-draft.v2:original:2026-01-05"),
     ).toBe("Retained");
   });
+  it("counts a block left open on an editable day as pending", async () => {
+    const module = await import("./dataset");
+    const key = "deepblock.planner-draft.edit.v1:unscoped:";
+    sessionStorage.setItem(key + "2000-01-01", "{}");
+    expect(module.pendingDrafts()).toBe(false);
+    sessionStorage.setItem(key + "2999-01-01", "{}");
+    expect(module.pendingDrafts()).toBe(true);
+  });
   it("does not automatically attach legacy or other-dataset drafts", async () => {
     const module = await import("./dataset");
     vi.stubGlobal(

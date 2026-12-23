@@ -150,3 +150,74 @@ test('Escape cancels a drag without opening the editor', async ({ page, request 
   await card(page, 'Alpha').click();
   await expect(editor(page)).toBeVisible();
 });
+
+test('an unapplied edit is there again after changing day, view, page or zoom', async ({ page, request }) => {
+  const date = '2061-09-01';
+  const [alpha] = await save(request, date, [block('Alpha', '09:00'), block('Beta', '11:00')]);
+  await page.goto('/planner?date=' + date);
+  await card(page, 'Alpha').click();
+  const label = editor(page).getByLabel('Label', { exact: true });
+  await label.fill('Alpha typed');
+  const returned = async () => {
+    await expect(label).toHaveValue('Alpha typed');
+    await expect(editor(page)).toBeFocused();
+  };
+
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await returned();
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page).toHaveURL(/2061-09-02/);
+  await expect(editor(page)).toHaveCount(0);
+  await save(request, date, [{ op: 'update', block_id: alpha.id, status: 'done' }]);
+  await page.goBack();
+  await returned();
+  await page.reload();
+  await returned();
+  await page.getByRole('link', { name: 'Notes' }).first().click();
+  await expect(page).toHaveURL(/notes/);
+  await expect(editor(page)).toHaveCount(0);
+  await page.goBack();
+  await returned();
+
+  // Another change can be staged from the list. Save still points at the open edit.
+  await page.getByRole('tab', { name: 'List' }).click();
+  await expect(editor(page)).toHaveCount(0);
+  const beta = page.getByTestId('planner-block').filter({ has: page.getByRole('heading', { name: 'Beta' }) });
+  await beta.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Label', { exact: true }).fill('Beta 2');
+  await page.getByText('Apply to draft').click();
+  await page.getByTestId('planner-commit-replan').click();
+  await expect(page.getByText('Apply or cancel the open block, then save.')).toBeVisible();
+  await returned();
+  await editor(page).getByText('Apply to draft').click();
+  await page.getByTestId('planner-commit-replan').click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  const saved = await (await request.get(plan + date)).json();
+  expect(saved.revisions.at(-1).blocks).toMatchObject([{ label: 'Alpha typed', status: 'done' }, { label: 'Beta 2' }]);
+
+  await card(page, 'Alpha typed').click();
+  await label.fill('Dropped');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(card(page, 'Alpha typed')).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+});
+
+test('a block being added is there again after changing day', async ({ page, request }) => {
+  const date = '2061-10-01';
+  await save(request, date, [block('Alpha', '09:00')]);
+  await page.goto('/planner?date=' + date);
+  await card(page, 'Alpha').scrollIntoViewIfNeeded();
+  const box = (await card(page, 'Alpha').boundingBox())!;
+  await page.mouse.click(box.x + 40, box.y + box.height + 40);
+  const label = editor(page).getByLabel('Label', { exact: true });
+  await label.fill('New idea');
+  await editor(page).getByLabel('Duration (minutes)').fill('45');
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(editor(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(label).toHaveValue('New idea');
+  await expect(editor(page).getByLabel('Duration (minutes)')).toHaveValue('45');
+  await editor(page).getByText('Apply to draft').click();
+  await expect(card(page, 'New idea')).toBeVisible();
+});

@@ -82,6 +82,8 @@ changing the retained draft. A block may end exactly at midnight.
 
 Applying an edit sends only the fields you changed, so a status or time saved elsewhere while the editor was open is kept. Apply or cancel an open edit before saving. Save leaves the editor open and returns to it when it holds changes that are not in the draft.
 
+Changes typed in the calendar's editor stay in this tab when you switch day, view or page, zoom or reload. The editor reopens with them when you return to that day's calendar. Untouched fields show the block as it is now. Closing the tab discards them.
+
 The inline editor renders through a portal outside calendar panels. It receives
 keyboard focus, grows to 42rem when space permits, and uses the available width
 with a 16px viewport margin on narrower windows. Scheduling fields appear first,

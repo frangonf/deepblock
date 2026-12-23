@@ -52,6 +52,7 @@ import {
   todayString,
 } from "@/lib/utils";
 import { applyDraftUpdate, type DraftBlockInput } from "@/components/planner/calendarDraft";
+import { dropEdit, findEdit, keepEdit, type OpenEdit } from "./open-edit";
 
 const dayView = createViewDay();
 const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -92,10 +93,6 @@ type InlineEditorAnchor = {
   width: number;
   height: number;
 };
-
-type InlineEditorState =
-  | { blockId: string }
-  | { initial: DraftBlockInput };
 
 // Set while the inline editor holds changes that are not in the draft yet.
 export type PendingEdit = RefObject<(() => void) | null>;
@@ -394,8 +391,10 @@ export function plannerBlockAnchor(
 function PlannerInlineEditor({
   blocks,
   config,
+  date,
   block,
   initial,
+  typed,
   getAnchor,
   showHistory,
   pendingEditRef,
@@ -406,7 +405,9 @@ function PlannerInlineEditor({
   block: Block | null;
   config?: ClientConfig;
   blocks: Block[];
+  date: string;
   initial?: DraftBlockInput;
+  typed?: OpenEdit['values'];
   getAnchor: () => InlineEditorAnchor | null;
   showHistory: boolean;
   pendingEditRef?: PendingEdit;
@@ -415,12 +416,21 @@ function PlannerInlineEditor({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const form = useBlockForm(block, initial);
+  const form = useBlockForm(block, initial, typed);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const [placement, setPlacement] = useState({ left: 16, top: 16, docked: false });
   const [error, setError] = useState<string | null>(null);
-  const [initialValues] = useState(form.values);
-  const dirty = initialValues !== form.values;
+  const { touched } = form;
+  const dirty = Object.keys(touched).length > 0;
+  const [reopened] = useState(Boolean(typed));
+  const blockId = block?.id;
+
+  // Leaving the day, the view or the page unmounts this editor.
+  useEffect(() => {
+    if (!dirty) dropEdit(date);
+    else if (blockId) keepEdit(date, { blockId, values: touched });
+    else if (initial) keepEdit(date, { initial, values: touched });
+  }, [date, dirty, touched, blockId, initial]);
 
   // Let Save point back here instead of closing the editor over typed changes.
   useEffect(() => {
@@ -466,11 +476,13 @@ function PlannerInlineEditor({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    editorRef.current
-      ?.querySelector<HTMLInputElement>("input")
-      ?.focus({ preventScroll: true });
+    // An editor that comes back with its day must not catch keys meant for
+    // the planner, such as repeated day shortcuts.
+    const target = reopened ? editorRef.current
+      : editorRef.current?.querySelector<HTMLInputElement>("input");
+    target?.focus({ preventScroll: true });
     return () => previousFocus?.focus({ preventScroll: true });
-  }, []);
+  }, [reopened]);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -497,6 +509,7 @@ function PlannerInlineEditor({
   return createPortal(
     <div
       role="dialog"
+      tabIndex={-1}
       aria-modal="false"
       aria-label={block ? t('planner.editBlock') : t('planner.draftBlock')}
       ref={editorRef}
@@ -963,9 +976,8 @@ function RevisionCalendarRuntime({
   const { t } = useTranslation();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
-  const [editorState, setEditorState] = useState<InlineEditorState | null>(
-    null,
-  );
+  const [editorState, setEditorState] = useState<OpenEdit | null>(null);
+  const [restored, setRestored] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const blockDrag = useRef<CalendarGesture | null>(null);
   const blockDragFrame = useRef(0);
@@ -992,6 +1004,14 @@ function RevisionCalendarRuntime({
   // Discarding the draft or saving a new block retires the id being edited.
   // An editor left without its block would keep the calendar from responding.
   if (editorState && !editingBlock && !editingInitial) setEditorState(null);
+  if (isEditable && !restored) {
+    setRestored(true);
+    setEditorState(findEdit(selectedDate, revision.blocks));
+  }
+  // Applied, cancelled or left without its block: nothing remains to reopen.
+  useEffect(() => {
+    if (isEditable && !editorState) dropEdit(selectedDate);
+  }, [isEditable, editorState, selectedDate]);
 
   const getEditorAnchor = useCallback(() => {
     const column = columnRef.current;
@@ -1374,7 +1394,9 @@ function RevisionCalendarRuntime({
           config={config}
           key={editingBlock?.id ?? 'new-block'}
           block={editingBlock}
+          date={selectedDate}
           initial={editingInitial}
+          typed={editorState.values}
           getAnchor={getEditorAnchor}
           pendingEditRef={pendingEditRef}
           showHistory={showHistory}

@@ -62,6 +62,7 @@ import {
 } from "@/components/planner/PlannerDialogs";
 import { ScheduleDialog } from "@/components/planner/ScheduleDialog";
 import { PlannerCalendarView } from "@/components/planner/PlannerCalendarView";
+import { findEdit } from "@/components/planner/open-edit";
 import { PlannerDraftControls } from "@/components/planner/PlannerDraftControls";
 import { PlannerListView } from "@/components/planner/PlannerListView";
 import { Button } from "@/components/ui/button";
@@ -330,9 +331,10 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   };
 
   const saveDraft = async () => {
-    if (pendingEditRef.current) {
+    if (pendingEditRef.current || findEdit(selectedDate, currentDraftBlocks)) {
       toast.error(t('planner.applyBeforeSaving'));
-      pendingEditRef.current();
+      setPlannerView('calendar');
+      pendingEditRef.current?.();
       return;
     }
     await commitDraftMutation.mutateAsync({ date: selectedDate, submittedDraft: draft });
