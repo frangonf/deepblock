@@ -130,6 +130,8 @@ else if (command === 'collect') {
     verifyDmgNotice(dmg, expectedNotice);
     if (process.env.DEEPBLOCK_SIGNING === 'notarized') run('xcrun', ['stapler', 'validate', dmg]);
     copyFileSync(dmg, path.join(output, assets[1]));
+    // macOS tar would add ._ metadata files beside the app, which break the in-app update.
+    process.env.COPYFILE_DISABLE = '1';
     run('tar', ['-czf', path.join(output, assets[2]), '-C', path.dirname(app), path.basename(app)]);
   } else {
     const directory = path.join(binaries, 'bundle/deb');

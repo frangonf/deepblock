@@ -119,3 +119,41 @@ export function targetAssets(version: string, target: ReleaseTarget): string[] {
   return target.endsWith('apple-darwin') ? [tools, `deepblock_${version}_${target}.dmg`, `deepblock_${version}_${target}.app.tar.gz`]
     : [tools, ...['deepblock-desktop', 'deepblock-cli', 'deepblock-server'].map((name) => `${name}_${version.replace('-', '~')}_amd64.deb`)];
 }
+
+/** The archive the installed Mac app downloads and unpacks over itself. */
+export const updateArchive = (version: string) => `deepblock_${validateVersion(version)}_aarch64-apple-darwin.app.tar.gz`;
+
+/** The updater drops the first path segment, so metadata files beside the app would break it. */
+export function verifyUpdateArchive(entries: string[]) {
+  const stray = entries.find((entry) => !/^(\.\/)?DeepBlock\.app\//.test(entry) || path.basename(entry).startsWith('._'));
+  if (!entries.length || stray !== undefined) throw new Error(`Unexpected entry in the update archive: ${stray ?? 'none'}`);
+}
+
+export function releaseNotes(changelog: string, version: string): string {
+  validateVersion(version);
+  const lines = changelog.split('\n');
+  // Older sections have a plain heading, new ones a linked `[version]`.
+  const start = lines.findIndex((line) => [version, `[${version}]`].includes(line.match(/^## (\S+)/)?.[1] ?? ''));
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^## |^\[[^\]]+\]:/.test(line));
+  const body = start === -1 ? '' : rest.slice(0, end === -1 ? undefined : end).join('\n').trim();
+  if (!body) throw new Error(`CHANGELOG.md has no notes for ${version}`);
+  return `${body}\n`;
+}
+
+/** The static file the installed app reads. See https://v2.tauri.app/plugin/updater/#static-json-file */
+export function updateFeed(version: string, signature: string, notes: string, published = new Date()) {
+  if (!signature.trim()) throw new Error('Missing update signature');
+  return {
+    version: validateVersion(version),
+    // The app shows plain text.
+    notes: notes.replace(/^#+ /gm, '').replaceAll('**', '').trim(),
+    pub_date: published.toISOString(),
+    platforms: {
+      'darwin-aarch64': {
+        signature: signature.trim(),
+        url: `${changelogRepo}/releases/download/v${version}/${updateArchive(version)}`,
+      },
+    },
+  };
+}

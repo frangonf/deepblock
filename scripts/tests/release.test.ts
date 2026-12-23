@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { checkVersions, prepareVersion, validateVersion, verifyAssets, resourceDirectory, normalizeDesktopControl } from '../release-core.ts';
+import { checkVersions, prepareVersion, releaseNotes, updateFeed, validateVersion, verifyAssets, verifyUpdateArchive, resourceDirectory, normalizeDesktopControl } from '../release-core.ts';
 
 function fixture() {
   const root = mkdtempSync(path.join(tmpdir(), 'deepblock-release-'));
@@ -84,4 +84,28 @@ test('incomplete, duplicate or unexpected release assets are rejected', () => {
   assert.throws(() => verifyAssets(assets.slice(1), assets), /Missing/);
   assert.throws(() => verifyAssets([...assets, assets[0]], assets), /Duplicate/);
   assert.throws(() => verifyAssets([...assets, '../evil'], assets), /Unexpected/);
+});
+
+test('release notes come from the section of the released version only', () => {
+  const changelog = '# Changelog\n\n## [Unreleased]\n\n- Later.\n\n## [1.0.0] - 2026-12-30\n\n### Added\n\n- Updates.\n\n## 1.0.0-rc.1 - 2026-12-12\n\nCandidate.\n\n[1.0.0]: https://example.com\n';
+  assert.equal(releaseNotes(changelog, '1.0.0'), '### Added\n\n- Updates.\n');
+  assert.equal(releaseNotes(changelog, '1.0.0-rc.1'), 'Candidate.\n');
+  assert.throws(() => releaseNotes(changelog, '1.0.0-rc.2'), /no notes/);
+});
+
+test('the update feed points the Mac app at the signed archive of its release', () => {
+  const feed = updateFeed('1.0.0-rc.2', 'signature\n', '### Added\n\n- See **Settings**.\n', new Date('2026-12-30T10:00:00Z'));
+  assert.deepEqual(feed, {
+    version: '1.0.0-rc.2', notes: 'Added\n\n- See Settings.', pub_date: '2026-12-30T10:00:00.000Z',
+    platforms: { 'darwin-aarch64': { signature: 'signature', url: 'https://github.com/frangonf/deepblock/releases/download/v1.0.0-rc.2/deepblock_1.0.0-rc.2_aarch64-apple-darwin.app.tar.gz' } },
+  });
+  assert.throws(() => updateFeed('1.0.0-rc.2', '\n', 'Notes.'), /signature/);
+});
+
+test('an update archive holds only the app', () => {
+  assert.doesNotThrow(() => verifyUpdateArchive(['DeepBlock.app/', 'DeepBlock.app/Contents/Info.plist']));
+  for (const stray of ['._DeepBlock.app', 'DeepBlock.app/Contents/._Info.plist', '../DeepBlock.app/x', 'README.md']) {
+    assert.throws(() => verifyUpdateArchive(['DeepBlock.app/', stray]), /Unexpected entry/);
+  }
+  assert.throws(() => verifyUpdateArchive([]), /Unexpected entry/);
 });

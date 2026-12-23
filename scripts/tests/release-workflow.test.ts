@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const workflow = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
+const publish = readFileSync(new URL('../../.github/workflows/publish.yml', import.meta.url), 'utf8');
 const ci = readFileSync(new URL('../../.github/workflows/test.yml', import.meta.url), 'utf8');
 
 function job(name: string, source = workflow) {
@@ -61,4 +62,22 @@ test('all QA stages check out the dispatched commit', () => {
   for (const name of ['quality', 'macos', 'debian', 'debian-install', 'assemble']) {
     assert.deepEqual([...job(name).matchAll(/^ {10}ref: (.+)$/gm)].map((match) => match[1]), ['${{ github.sha }}']);
   }
+});
+
+test('publishing is manual, stops at a draft and signs only a tested main build', () => {
+  assert.match(publish, /^on:\n {2}workflow_dispatch:\n/m);
+  assert.doesNotMatch(publish, /^ {2}(?:push|pull_request|schedule|workflow_run):/m);
+  const draft = job('draft', publish);
+  assert.match(draft, /^ {4}environment: release$/m);
+  assert.match(draft, /\.head_branch == "main" and \.conclusion == "success"/);
+  assert.match(draft, /gh release create [^\n]*--draft /);
+  assert.ok(draft.indexOf('sha256sum --check --strict') < draft.indexOf('signer sign'), 'Verify the candidate before signing it');
+});
+
+test('the signing key reaches only the signing step', () => {
+  const steps = job('draft', publish).split(/^ {6}- /m);
+  const withKey = steps.filter((step) => step.includes('secrets.'));
+  assert.equal(withKey.length, 1);
+  assert.match(withKey[0], /^name: Sign the macOS update\n/);
+  assert.doesNotMatch(withKey[0], /install|cargo|build/);
 });
