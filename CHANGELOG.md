@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Changes made during the 1.0.0-rc.1 review. The package version is unchanged, so identify a build by its commit. See the [review baseline](docs/reference/review-baseline.md).
 
+### Added
+
+- The Mac app can update itself from **Settings → About DeepBlock**. It contacts GitHub only when asked and saves a backup first.
+- A Publish workflow signs a tested build and prepares a draft GitHub Release.
+
 ### Changed
 
 - Up, Down and `deepb move` swap a block with its neighbor and leave the rest of the day in place.

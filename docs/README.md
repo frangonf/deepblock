@@ -20,9 +20,11 @@ New here? Follow [your first plan and revision](tutorials/first-plan.md). You'll
 | Plan in a terminal                     | [Terminal planner](features/terminal-planner.md)                                                                                                    |
 | Get lost work back                     | [Recover a draft or restore a plan](how-to/recover-a-plan.md)                                                                                       |
 | Back up, export or move my data        | [Storage migration and recovery](features/storage-portability.md)                                                                                   |
+| Update the Mac app                     | [Update the Mac app](how-to/update-the-mac-app.md)                                                                                                  |
 | Send a task or dataset between devices | [Private exchange](features/private-exchange.md)                                                                                                    |
 | Use activity data or preparation notes | [Connect ActivityWatch](how-to/connect-activitywatch.md), [record locally](features/local-recording.md), [prepare a block](features/preparation.md) |
 | Develop, test or package               | [Linux development](linux-development.md), [testing](testing.md), [desktop distribution](desktop-distribution.md), [QA builds](releases.md)         |
+| Publish a version                      | [Publish a release](how-to/publish-a-release.md)                                                                                                    |
 | Review the release candidate           | [Review guide](how-to/review-candidate.md)                                                                                                          |
 
 ## Reference

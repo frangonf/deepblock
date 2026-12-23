@@ -142,7 +142,7 @@ lockfiles and application data. After `clean:web` or `clean`, run
 - **macOS (ARM64):** `.app`, `.dmg` and CLI/server archives. Build locally with `mise run build:desktop:bundle`. Local bundles are signed ad hoc and not notarized, so macOS asks you to approve them. See [desktop distribution](docs/desktop-distribution.md).
 - **Debian (amd64):** separate desktop, CLI and server packages. Build with `mise run build:debian`. See [Linux development](docs/linux-development.md#debian-artifacts).
 
-The [manual Release workflow](docs/releases.md) builds temporary packages for another machine. It does not publish a GitHub release.
+The [manual Release workflow](docs/releases.md) builds temporary packages for another machine. A tested build can then be [published](docs/how-to/publish-a-release.md).
 
 ## Contributing
 
