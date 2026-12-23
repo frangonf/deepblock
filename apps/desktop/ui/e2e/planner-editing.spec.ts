@@ -87,3 +87,25 @@ for (const view of ['calendar', 'list'] as const) {
     expect(saved.revisions.at(-1).blocks).toMatchObject([{ label: 'Renamed', status: 'done', start: '10:00' }]);
   });
 }
+
+test('Up and Down swap two blocks and leave the rest of the day in place', async ({ page, request }) => {
+  const date = '2061-06-01';
+  await save(request, date, [
+    block('Alpha', '09:00'), block('Beta', '10:00', { duration: 30 }),
+    block('Call', '15:00', { status: 'confirmed' }), block('Delta', '17:00'), block('Echo', '19:00', { duration: 120 }),
+  ]);
+  await page.goto('/planner?date=' + date);
+  await page.getByRole('tab', { name: 'List' }).click();
+  const move = async (label: string, name: string) => {
+    const row = page.getByTestId('planner-block').filter({ has: page.getByRole('heading', { name: label }) });
+    await row.getByText('More actions').click();
+    await row.getByRole('button', { name, exact: true }).click();
+  };
+  await move('Beta', 'Up');
+  await move('Delta', 'Down');
+  await page.getByTestId('planner-commit-replan').click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  const saved = await (await request.get(plan + date)).json();
+  expect(saved.revisions.at(-1).blocks.map((item: Saved) => `${item.start} ${item.label}`))
+    .toEqual(['09:00 Beta', '09:30 Alpha', '15:00 Call', '17:00 Echo', '20:00 Delta']);
+});

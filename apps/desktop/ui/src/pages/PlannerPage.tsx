@@ -425,22 +425,24 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     const index = ordered.findIndex((block) => block.id === blockId);
     const target = index + direction;
     if (index < 0 || target < 0 || target >= ordered.length) return;
-    const first = Math.min(index, target);
-    let minutes = parseTime(ordered[first].start);
-    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
-    const updates = ordered.slice(first).map((block) => {
-      const start = minutes;
-      minutes += block.duration;
-      return { id: block.id, start: formatTime(start) };
-    });
-    if (minutes > 1440) {
+    const earlier = ordered[Math.min(index, target)];
+    const later = ordered[Math.max(index, target)];
+    // Swap inside the time the pair already spans. Other blocks keep their
+    // place, including fixed ones, and so does any gap between the two.
+    const start = parseTime(earlier.start);
+    const end = Math.max(start + earlier.duration, parseTime(later.start) + later.duration);
+    const next = Math.max(start + later.duration, end - earlier.duration);
+    if (next + earlier.duration > 1440) {
       toast.error(
         t('planner.moveOverflow'),
       );
       return;
     }
     try {
-      draft.updateMany(updates.map((update) => ({ blockId: update.id, payload: { start: update.start } })));
+      draft.updateMany([
+        { blockId: later.id, payload: { start: formatTime(start) } },
+        { blockId: earlier.id, payload: { start: formatTime(next) } },
+      ]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('planner.noSpace'));
     }

@@ -65,6 +65,8 @@ its inline editor without discarding staged blocks. Block creation also works on
 plain HTTP LAN origins, using cryptographic random identifiers when the browser's
 secure-context-only UUID API is unavailable.
 
+In List, **More actions → Up** and **Down** swap a block with its neighbor. The pair keeps the time it already spans and the rest of the day stays in place.
+
 Dragging or resizing a block previews where it and affected blocks will land.
 Scrolling during a drag keeps the selection aligned with the time under the
 pointer. On touch screens, swipe over the grid or a block to scroll. Hold briefly
