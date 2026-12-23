@@ -7,9 +7,9 @@ Use the [current review baseline](../reference/review-baseline.md) for every com
 From a parent directory, create a **new** review checkout. Leave your development checkout and any unsaved changes in place.
 
 ```sh
-git clone --branch fix/keep-open-edit https://github.com/frangonf/deepblock.git deepblock-review
+git clone --branch fix/toast-over-save https://github.com/frangonf/deepblock.git deepblock-review
 cd deepblock-review
-git switch --detach 6eba21b3981020cf583a558e53969fcf7ab00327
+git switch --detach 15823acb248e364e9fc66152411a2e281e8ced5c
 git rev-parse HEAD
 git status --short
 ```
@@ -56,6 +56,8 @@ Start here if you reviewed the first baseline. Each check covers fixes made sinc
 | #124, #127             | Swap two blocks with **Up** and **Down**, then with `deepb move`. Include a gap, a cancelled block and a later fixed meeting. Only the two blocks should move.                                                          |
 | #121, #123, #128       | Type in the calendar editor without applying it. Change day, view and page, zoom and reload. The text should return each time. Mark the block done in a second window, then apply the edit. The block should stay done. |
 | #122, #125             | Leave a draft unsaved past midnight, then return to that day and discard it. Make a save fail and check that the error stays on its day. Press Escape during a drag.                                                    |
+| #130                   | A lost reply is hard to cause by hand. CI covers it in `apps/desktop/ui/e2e/draft-recovery.spec.ts`, which drops the reply after the server saves.                                                                      |
+| #131–#133              | Type in the List pop-up, press the browser's Back button, then return. Leave a block open past midnight and choose **Add to today**. Save a stale draft and check that the message leaves the buttons free.             |
 | #110, #111, #117, #118 | Change a setting, search for a cancelled block, move a cancelled fixed block and open a stale plan in the Spanish terminal planner.                                                                                     |
 | #112–#115              | Import a calendar with moved and long-running events. Fill the inbox, receive its items and send another. Send context hints from two sources.                                                                          |
 | #119                   | Repeat [your first plan](../tutorials/first-plan.md), a backup and a restore with the updated dependencies.                                                                                                             |
@@ -71,7 +73,7 @@ Review each PR against its immediate base. Use the [combined change](../referenc
 | 3    | #58–74                | Move flexible work past a fixed meeting. Check the preview, undo, redo and compare versions. Try keyboard, screen reader and touch in English and Spanish.                                                                                                         |
 | 4    | #78–94                | Export text and ZIP, restore into a fresh root and compare history, feedback and Markdown after restart. Check offline saves, search, ActivityWatch failure and dense calendar timings.                                                                            |
 | 5    | #95–99                | Recover a terminal draft, interrupt a browser save and retry safely. Preview a repeat over a clock change, skip a conflict and move a block to another date. [Restore one block](recover-a-plan.md#restore-part-of-a-saved-day) and check unrelated edits survive. |
-| 6    | #100, #110–#128       | Follow [the retest list](#retest-what-changed).                                                                                                                                                                                                                    |
+| 6    | #100, #110–#133       | Follow [the retest list](#retest-what-changed).                                                                                                                                                                                                                    |
 
 Use [focused tests](../testing.md) for failures and [the recovery rehearsal](../project-analysis/v1-readiness.md#reproduce-the-checks) for upgrades. Simulate storage failure only in isolated tests. Leave a platform marked untested when the device is unavailable.
 
