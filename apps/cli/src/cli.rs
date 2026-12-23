@@ -95,6 +95,7 @@ pub enum Command {
         date: Option<String>,
         block_id: String,
     },
+    /// Swap a block with the one before or after it. Other blocks keep their times.
     Move {
         #[arg(long)]
         date: Option<String>,
@@ -312,6 +313,10 @@ impl Cli {
 fn spanish_help(help: &str) -> String {
     let mut result = help.to_owned();
     for (english, spanish) in [
+        (
+            "Swap a block with the one before or after it. Other blocks keep their times",
+            "Intercambia un bloque con el anterior o el siguiente. Los demás conservan su hora",
+        ),
         (
             "Preview an earlier schedule. Use --apply to append it as a new revision",
             "Previsualiza un horario anterior. Usa --apply para añadirlo como una nueva revisión",

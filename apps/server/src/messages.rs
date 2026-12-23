@@ -429,6 +429,11 @@ message!(
     "El bloque ya es el último"
 );
 message!(
+    cancelled_move(),
+    "Restore the cancelled block before moving it",
+    "Restaura el bloque cancelado antes de moverlo"
+);
+message!(
     empty_artifact(),
     "Artifact cannot be empty",
     "El entregable no puede estar vacío"

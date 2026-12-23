@@ -12,6 +12,7 @@ use deepblock_server::{
     persist,
     state::AppState,
 };
+use serde_json::{Value, json};
 use tempfile::tempdir;
 use tower::ServiceExt;
 
@@ -1237,4 +1238,68 @@ async fn concurrent_note_writes_detect_conflicts_and_allow_lost_ack_retries() {
     assert_eq!(loser.1["detail_code"], "note_changed");
     assert_eq!(request(&app, "GET", path, None).await.1, winner.1);
     assert_eq!(write(winner.1["content"].as_str().unwrap()).await, winner);
+}
+
+#[tokio::test]
+async fn moving_a_block_swaps_live_neighbors_and_leaves_later_commitments() {
+    let dir = tempdir().expect("tempdir should be created");
+    let app = app(AppState::for_test(dir.path()));
+    let create = |label: &str, start: &str, status: &str| json!({"op":"create","label":label,"start":start,"duration":60,"status":status});
+    let (status, saved) = request(
+        &app,
+        "POST",
+        "/plan/replan?date=2099-08-01",
+        Some(json!({"operations":[
+            create("Alpha", "09:00", "proposed"),
+            create("Dropped", "10:00", "cancelled"),
+            create("Beta", "11:00", "proposed"),
+            create("Call", "15:00", "confirmed"),
+        ]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let blocks = |plan: &Value| -> Vec<(String, String)> {
+        plan["revisions"].as_array().unwrap().last().unwrap()["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| {
+                (
+                    b["label"].as_str().unwrap().into(),
+                    b["start"].as_str().unwrap().into(),
+                )
+            })
+            .collect()
+    };
+    let head = &saved["revisions"].as_array().unwrap().last().unwrap()["blocks"];
+    let path = |index: usize| {
+        format!(
+            "/blocks/{}/move?date=2099-08-01",
+            head[index]["id"].as_str().unwrap()
+        )
+    };
+
+    let (status, moved) = request(&app, "PATCH", &path(2), Some(json!({"direction": -1}))).await;
+    assert_eq!(status, StatusCode::OK, "{moved}");
+    let expected = [
+        ("Beta", "09:00"),
+        ("Dropped", "10:00"),
+        ("Alpha", "11:00"),
+        ("Call", "15:00"),
+    ]
+    .map(|(label, start)| (label.to_string(), start.to_string()));
+    assert_eq!(blocks(&moved), expected);
+
+    for (index, direction) in [(1, 1), (2, -1), (3, 1)] {
+        let (status, _) = request(
+            &app,
+            "PATCH",
+            &path(index),
+            Some(json!({"direction": direction})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let (_, unchanged) = request(&app, "GET", "/plan/2099-08-01", None).await;
+    assert_eq!(blocks(&unchanged), expected);
 }

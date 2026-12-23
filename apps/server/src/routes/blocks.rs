@@ -149,44 +149,28 @@ pub(crate) fn displace_overlapping_blocks(
     Ok(())
 }
 
-fn recalculate_start_times_from(blocks: &mut [Block], from_index: usize) -> AppResult<()> {
-    if blocks.is_empty() || from_index >= blocks.len() {
-        return Ok(());
-    }
-
-    let Some(from_index) =
-        (from_index..blocks.len()).find(|index| blocks[*index].status != BlockStatus::Cancelled)
-    else {
-        return Ok(());
-    };
-    let mut previous_start = parse_hhmm(&blocks[from_index].start)?;
-    let mut previous_end = previous_start.saturating_add(blocks[from_index].duration);
-    if previous_end > MINUTES_PER_DAY {
+/// Exchange two blocks within the time they already span. The gap between them
+/// and the rest of the day stay in place, as in the planner's list view.
+fn swap_neighbors(blocks: &mut [Block], earlier: usize, later: usize) -> AppResult<()> {
+    let start = parse_hhmm(&blocks[earlier].start)?;
+    let first_end = start.saturating_add(blocks[earlier].duration);
+    let end = parse_hhmm(&blocks[later].start)?
+        .saturating_add(blocks[later].duration)
+        .max(first_end);
+    let next = start
+        .saturating_add(blocks[later].duration)
+        .max(end.saturating_sub(blocks[earlier].duration));
+    if next.saturating_add(blocks[earlier].duration) > MINUTES_PER_DAY {
         return Err(AppError::BadRequest(crate::messages::block_overflow(
-            &blocks[from_index].label,
+            &blocks[earlier].label,
         )));
     }
 
-    let mut new_starts = Vec::new();
-    for (index, block) in blocks.iter().enumerate().skip(from_index + 1) {
-        if block.status == BlockStatus::Cancelled {
-            continue;
-        }
-        previous_start = previous_end;
-        previous_end = previous_start.saturating_add(block.duration);
-        if previous_end > MINUTES_PER_DAY {
-            return Err(AppError::BadRequest(crate::messages::block_overflow(
-                &block.label,
-            )));
-        }
-        new_starts.push((index, previous_start));
-    }
-
-    for (index, start) in new_starts {
-        blocks[index].set_start(format_hhmm(start));
-    }
-
-    Ok(())
+    let displaced = blocks[earlier].id.clone();
+    blocks[later].set_start(format_hhmm(start));
+    blocks[earlier].set_start(format_hhmm(next));
+    // Blocks that overlapped to begin with can need more room than they spanned.
+    displace_overlapping_blocks(blocks, &displaced)
 }
 
 fn build_change_pair<T: Serialize + PartialEq>(before: &T, after: &T) -> Option<Value> {
@@ -570,16 +554,19 @@ pub async fn move_block(
         .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
     let block_index = active_block_index(&plan, &block_id)?;
     let block = active_revision.blocks[block_index].clone();
+    if block.status == BlockStatus::Cancelled {
+        return Err(AppError::BadRequest(crate::messages::cancelled_move()));
+    }
+    let live = |index: &usize| active_revision.blocks[*index].status != BlockStatus::Cancelled;
     let target_index = if request.direction < 0 {
-        block_index
-            .checked_sub(1)
+        (0..block_index)
+            .rev()
+            .find(live)
             .ok_or_else(|| AppError::BadRequest(crate::messages::first_block()))?
     } else {
-        let next_index = block_index + 1;
-        if next_index >= active_revision.blocks.len() {
-            return Err(AppError::BadRequest(crate::messages::last_block()));
-        }
-        next_index
+        (block_index + 1..active_revision.blocks.len())
+            .find(live)
+            .ok_or_else(|| AppError::BadRequest(crate::messages::last_block()))?
     };
 
     maybe_append_auto_revision(
@@ -599,22 +586,25 @@ pub async fn move_block(
     )
     .await?;
 
-    let from_index = block_index.min(target_index);
-    let moved_block = {
-        // Re-fetch from the active revision in case automatic revisioning created a new head.
-        let block_index = active_block_index(&plan, &block_id)?;
+    // Automatic revisioning copies blocks in order, so both positions still hold.
+    let (to_index, moved_block) = {
         let active_revision = plan
             .active_revision_mut()
             .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
-        let anchor_start = active_revision.blocks[from_index].start.clone();
-        active_revision.blocks.swap(block_index, target_index);
-        active_revision.blocks[from_index].set_start(anchor_start);
-        recalculate_start_times_from(&mut active_revision.blocks, from_index)?;
-        active_revision.blocks[target_index].clone()
+        swap_neighbors(
+            &mut active_revision.blocks,
+            block_index.min(target_index),
+            block_index.max(target_index),
+        )?;
+        let index = active_block_index(&plan, &block_id)?;
+        let active_revision = plan
+            .active_revision()
+            .ok_or_else(|| AppError::BadRequest(crate::messages::missing_revision()))?;
+        (index, active_revision.blocks[index].clone())
     };
     let mut details = BTreeMap::new();
     details.insert("direction".to_string(), json!(request.direction));
-    details.insert("to_index".to_string(), json!(target_index));
+    details.insert("to_index".to_string(), json!(to_index));
 
     plan.change_log.push(ChangeLogEntry {
         timestamp: now_timestamp(),
@@ -937,30 +927,41 @@ mod tests {
     }
 
     #[test]
-    fn recalculate_skips_cancelled_rows() {
-        let mut cancelled = block("c", "Cancelled", "23:00", 60);
-        cancelled.status = BlockStatus::Cancelled;
+    fn swapping_neighbors_keeps_their_gap_and_the_rest_of_the_day() {
         let mut blocks = vec![
-            block("m", "Work", "23:00", 30),
-            cancelled,
-            block("n", "Next", "22:00", 30),
+            block("a", "Alpha", "09:00", 60),
+            block("b", "Beta", "11:00", 30),
+            block("c", "Call", "15:00", 60),
         ];
-        recalculate_start_times_from(&mut blocks, 0).expect("fits without cancelled row");
-        assert_eq!(blocks[1].start, "23:00");
-        assert_eq!(blocks[2].start, "23:30");
+        swap_neighbors(&mut blocks, 0, 1).expect("fits");
+        let starts: Vec<_> = blocks
+            .iter()
+            .map(|b| (b.id.as_str(), b.start.as_str()))
+            .collect();
+        assert_eq!(starts, [("b", "09:00"), ("a", "10:30"), ("c", "15:00")]);
     }
 
     #[test]
-    fn recalculate_start_times_rejects_cascade_past_midnight() {
+    fn swapping_overlapping_neighbors_separates_them_or_rejects_the_overflow() {
         let mut blocks = vec![
-            block("a", "First", "23:30", 60),
-            block("b", "Second", "22:00", 60),
+            block("a", "Alpha", "09:00", 60),
+            block("b", "Beta", "09:30", 60),
+            block("c", "Next", "10:30", 30),
         ];
+        swap_neighbors(&mut blocks, 0, 1).expect("fits");
+        let starts: Vec<_> = blocks
+            .iter()
+            .map(|b| (b.id.as_str(), b.start.as_str()))
+            .collect();
+        assert_eq!(starts, [("b", "09:00"), ("a", "10:00"), ("c", "11:00")]);
 
-        let result = recalculate_start_times_from(&mut blocks, 0);
-
-        assert!(result.is_err());
-        assert_eq!(blocks[1].start, "22:00");
+        let mut late = vec![
+            block("a", "Alpha", "22:30", 60),
+            block("b", "Beta", "23:00", 60),
+        ];
+        let before = late.clone();
+        assert!(swap_neighbors(&mut late, 0, 1).is_err());
+        assert_eq!(late, before);
     }
 
     proptest! {
@@ -1049,38 +1050,28 @@ mod tests {
         }
 
         #[test]
-        fn property_recalculate_packs_active_rows_or_preserves_every_row(
-            start in prop_oneof![0_u16..1440, 1200_u16..1440],
-            rows in proptest::collection::vec((1_u16..481, any::<bool>(), 0_u16..1440), 0..10),
+        fn property_swapping_twice_restores_disjoint_neighbors(
+            start in 0_u16..600,
+            first in 1_u16..241,
+            gap in 0_u16..200,
+            second in 1_u16..241,
+            spare in 0_u16..100,
         ) {
-            let mut blocks: Vec<_> = rows.iter().enumerate().map(|(index, (duration, cancelled, minute))| {
-                let mut row = block(&format!("row-{index}"), "Row", &format_hhmm(*minute), *duration);
-                if *cancelled {
-                    row.status = BlockStatus::Cancelled;
-                }
-                row
-            }).collect();
-            if let Some(first_active) = blocks.iter_mut().find(|row| row.status != BlockStatus::Cancelled) {
-                first_active.start = format_hhmm(start);
-            }
-            let before = blocks.clone();
-            let active_duration: u32 = blocks.iter().filter(|row| row.status != BlockStatus::Cancelled)
-                .map(|row| u32::from(row.duration)).sum();
-            let result = recalculate_start_times_from(&mut blocks, 0);
-            prop_assert_eq!(result.is_ok(), active_duration == 0 || u32::from(start) + active_duration <= 1440);
-            if result.is_err() {
-                prop_assert_eq!(blocks, before);
-            } else {
-                let mut expected_start = start;
-                for (row, original) in blocks.iter().zip(&before) {
-                    let mut expected = original.clone();
-                    if row.status != BlockStatus::Cancelled {
-                        expected.start = format_hhmm(expected_start);
-                        expected_start += row.duration;
-                    }
-                    prop_assert_eq!(row, &expected);
-                }
-            }
+            let end = start + first + gap + second;
+            let original = vec![
+                block("a", "Alpha", &format_hhmm(start), first),
+                block("b", "Beta", &format_hhmm(end - second), second),
+                block("c", "Call", &format_hhmm(end + spare), 30),
+            ];
+            let mut blocks = original.clone();
+            swap_neighbors(&mut blocks, 0, 1).expect("the pair keeps its span");
+            prop_assert_eq!(&blocks[0].id, "b");
+            prop_assert_eq!(&blocks[0].start, &format_hhmm(start));
+            prop_assert_eq!(&blocks[1].id, "a");
+            prop_assert_eq!(&blocks[1].start, &format_hhmm(end - first));
+            prop_assert_eq!(&blocks[2], &original[2]);
+            swap_neighbors(&mut blocks, 0, 1).expect("the pair keeps its span");
+            prop_assert_eq!(blocks, original);
         }
     }
 }
