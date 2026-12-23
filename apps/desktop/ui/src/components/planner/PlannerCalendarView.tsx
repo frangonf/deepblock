@@ -97,6 +97,9 @@ type InlineEditorState =
   | { blockId: string }
   | { initial: DraftBlockInput };
 
+// Set while the inline editor holds changes that are not in the draft yet.
+export type PendingEdit = RefObject<(() => void) | null>;
+
 type PreviewBlock = Pick<Block, 'id' | 'label' | 'start' | 'duration'>;
 
 type CalendarGesture = {
@@ -395,6 +398,7 @@ function PlannerInlineEditor({
   initial,
   getAnchor,
   showHistory,
+  pendingEditRef,
   onSave,
   onDelete,
   onCancel,
@@ -405,6 +409,7 @@ function PlannerInlineEditor({
   initial?: DraftBlockInput;
   getAnchor: () => InlineEditorAnchor | null;
   showHistory: boolean;
+  pendingEditRef?: PendingEdit;
   onSave: (payload: ReturnType<typeof useBlockForm>['payload']) => void;
   onDelete: () => void;
   onCancel: () => void;
@@ -416,6 +421,13 @@ function PlannerInlineEditor({
   const [error, setError] = useState<string | null>(null);
   const [initialValues] = useState(form.values);
   const dirty = initialValues !== form.values;
+
+  // Let Save point back here instead of closing the editor over typed changes.
+  useEffect(() => {
+    if (!dirty || !pendingEditRef) return;
+    pendingEditRef.current = () => editorRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+    return () => { pendingEditRef.current = null; };
+  }, [dirty, pendingEditRef]);
 
   useLayoutEffect(() => {
     const editor = editorRef.current;
@@ -642,6 +654,7 @@ type RevisionCalendarColumnProps = {
   scrollPositions?: RefObject<Map<string, number>>;
   gridScale?: number;
   onColumnScroll?: (column: HTMLElement) => void;
+  pendingEditRef?: PendingEdit;
   onDraftCreate?: (input: DraftBlockInput) => Block;
   onDraftUpdate?: (blockId: string, payload: Record<string, unknown>) => void;
   onDraftDelete?: (blockId: string) => void;
@@ -939,6 +952,7 @@ function RevisionCalendarRuntime({
   showHistory = false,
   scrollPositions,
   onColumnScroll,
+  pendingEditRef,
   onDraftCreate,
   onDraftUpdate,
   onDraftDelete,
@@ -974,6 +988,9 @@ function RevisionCalendarRuntime({
     [editorState, revision.blocks],
   );
   const editingInitial = editorState && 'initial' in editorState ? editorState.initial : undefined;
+  // Discarding the draft or saving a new block retires the id being edited.
+  // An editor left without its block would keep the calendar from responding.
+  if (editorState && !editingBlock && !editingInitial) setEditorState(null);
 
   const getEditorAnchor = useCallback(() => {
     const column = columnRef.current;
@@ -1351,6 +1368,7 @@ function RevisionCalendarRuntime({
           block={editingBlock}
           initial={editingInitial}
           getAnchor={getEditorAnchor}
+          pendingEditRef={pendingEditRef}
           showHistory={showHistory}
           onSave={(payload) => {
             if (editingBlock) onDraftUpdate?.(editingBlock.id, payload);
@@ -1399,6 +1417,7 @@ export function PlannerCalendarView({
   config,
   scrollPositions,
   gridScale = 1,
+  pendingEditRef,
   onDraftCreate,
   onDraftUpdate,
   onDraftDelete,
@@ -1416,6 +1435,7 @@ export function PlannerCalendarView({
   config?: ClientConfig;
   scrollPositions?: RefObject<Map<string, number>>;
   gridScale?: number;
+  pendingEditRef?: PendingEdit;
   onDraftCreate: (input: DraftBlockInput) => Block;
   onDraftUpdate: (blockId: string, payload: Record<string, unknown>) => void;
   onDraftDelete: (blockId: string) => void;
@@ -1548,6 +1568,7 @@ export function PlannerCalendarView({
                 showCurrentTimeLine={showCurrentTimeLine}
                 showHistory={historyVisible}
                 onColumnScroll={historyVisible ? syncColumnScroll : undefined}
+                pendingEditRef={pendingEditRef}
                 onDraftCreate={onDraftCreate}
                 onDraftUpdate={onDraftUpdate}
                 onDraftDelete={onDraftDelete}

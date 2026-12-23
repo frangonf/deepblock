@@ -203,6 +203,7 @@
     "discardBlock": "Discard block",
     "deleteBlock": "Delete block",
     "applyToDraft": "Apply to draft",
+    "applyBeforeSaving": "Apply or cancel the open block, then save.",
     "newBlock": "New block",
     "calendarHint": "Click or drag on the calendar to add a block.",
     "hideHistory": "Hide history",

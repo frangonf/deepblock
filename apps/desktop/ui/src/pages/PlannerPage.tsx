@@ -76,6 +76,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const [selectedDate, setSelectedDate] = useSelectedDate();
   const [finding, setFinding] = useState(false);
   const activeColumn = useRef<HTMLElement>(null);
+  const pendingEditRef = useRef<(() => void) | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [inspect, setInspect] = useState(false);
   const [quiet, setQuiet] = useState(false);
@@ -325,6 +326,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   };
 
   const saveDraft = async () => {
+    if (pendingEditRef.current) {
+      toast.error(t('planner.applyBeforeSaving'));
+      pendingEditRef.current();
+      return;
+    }
     await commitDraftMutation.mutateAsync({ date: selectedDate, submittedDraft: draft });
   };
 
@@ -702,6 +708,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                     config={configQuery.data}
                     scrollPositions={calendarScroll}
                     gridScale={calendarScale}
+                    pendingEditRef={pendingEditRef}
                     onDraftCreate={stageDraftCreate}
                     onDraftUpdate={draft.update}
                     onDraftDelete={stageDraftDelete}

@@ -203,6 +203,7 @@
     "discardBlock": "Descartar bloque",
     "deleteBlock": "Eliminar bloque",
     "applyToDraft": "Aplicar al borrador",
+    "applyBeforeSaving": "Aplica o cancela los cambios del bloque abierto y vuelve a guardar.",
     "newBlock": "Nuevo bloque",
     "calendarHint": "Haz clic o arrastra sobre el calendario para añadir un bloque.",
     "hideHistory": "Ocultar historial",
