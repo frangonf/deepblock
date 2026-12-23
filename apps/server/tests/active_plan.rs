@@ -70,3 +70,56 @@ async fn compact_append_rejects_reuse_of_an_imported_revision_id() {
     assert_eq!(state.load_plan(&plan.date).unwrap(), plan);
     assert!(state.load_history(&plan.date).unwrap().undo.is_empty());
 }
+
+#[tokio::test]
+async fn a_client_can_find_its_own_save_after_losing_the_reply() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let date = "2099-07-13";
+    let read = format!("/plan/{date}?active=true");
+    let base = request(&router, "GET", &read, None).await.1["revisions"][0].clone();
+    let mut payload = json!({"base_revision":base,"submission_id":"mine","operations":[
+        {"op":"create","block_id":"draft-1","label":"Draft","start":"09:00","duration":30},
+        {"op":"update","block_id":"draft-1","label":"Final"}
+    ]});
+    let save = format!("/plan/replan?date={date}&active=true");
+    assert_eq!(
+        request(&router, "POST", &save, Some(payload.clone()))
+            .await
+            .0,
+        200
+    );
+    let other =
+        json!({"operations":[{"op":"create","label":"Other","start":"11:00","duration":30}]});
+    assert_eq!(request(&router, "POST", &save, Some(other)).await.0, 200);
+
+    // One entry per operation, in order, naming the block it resolved to.
+    let plan = state.load_plan(date).unwrap();
+    let block = &plan.active_revision().unwrap().blocks[0].id;
+    assert_eq!(plan.change_log.len(), 3);
+    assert!(
+        plan.change_log[..2]
+            .iter()
+            .all(|entry| &entry.block_id == block && entry.details["submission_id"] == "mine")
+    );
+    assert!(plan.change_log[2].details.is_empty());
+
+    // The id never replaces the base check, and must be usable.
+    assert_eq!(
+        request(&router, "POST", &save, Some(payload.clone()))
+            .await
+            .0,
+        409
+    );
+    for id in ["", &"x".repeat(65)] {
+        payload["submission_id"] = json!(id);
+        assert_eq!(
+            request(&router, "POST", &save, Some(payload.clone()))
+                .await
+                .0,
+            400
+        );
+    }
+    assert_eq!(state.load_plan(date).unwrap(), plan);
+}

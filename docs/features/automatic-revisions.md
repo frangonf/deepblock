@@ -353,7 +353,7 @@ revision object read from the plan (not just its letter). A stale snapshot
 returns HTTP 409 before any history or plan write. The shared UI retains the
 draft and asks for an explicit rebase or discard; it freezes editing during
 commit and recovers drafts from per-tab session storage after navigation or
-reload. See [Storage and request safety](../storage-and-request-safety.md).
+reload. See [Storage and request safety](../storage-and-request-safety.md), which also covers `submission_id` for lost replies.
 
 ```json
 {

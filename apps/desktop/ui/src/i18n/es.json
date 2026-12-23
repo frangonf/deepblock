@@ -274,6 +274,7 @@
     "undidLatestChange": "Último cambio deshecho",
     "reappliedLatestChange": "Último cambio restaurado",
     "noSpace": "Estos bloques no caben en el día.",
+    "saveLanded": "El último guardado sí se completó. Solo se perdió la respuesta.",
     "revisedPlanSaved": "Plan revisado guardado",
     "moveOverflow": "Mover estos bloques haría que terminaran después de medianoche.",
     "planActions": "Acciones del plan",

@@ -2,15 +2,36 @@ import { checkpoint, findCheckpoint, forgetCheckpoint } from './draft-recovery';
 import { translate } from '@/i18n';
 import { draftNamespace, setFormDirty } from '@/lib/dataset';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Block, Revision } from '@/lib/api';
+import type { Block, DayPlan, Revision } from '@/lib/api';
 import {
-  applyDraftCreate, applyDraftDelete, applyDraftUpdate, cloneBlocks, createDraftBlock, replayOperations,
+  applyDraftCreate, applyDraftDelete, applyDraftUpdate, cloneBlocks, createDraftBlock, createDraftId, replayOperations,
   type DraftBlockInput, type DraftOperation,
 } from '@/components/planner/calendarDraft';
 
 const storageKey = () => `deepblock.planner-draft.v2:${draftNamespace()}`;
 const completedEvent = 'deepblock:planner-draft-completed';
-export type PlannerDraft = { recoveryKey?: string; date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string };
+export type PlannerDraft = { recoveryKey?: string; date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string;
+  // Attempts to save this draft, and how many of its operations each one sent.
+  submissions?: { id: string; count: number }[] };
+const noLog: DayPlan['change_log'] = [];
+
+// What the saved plan still lacks. A save can land even though its reply was
+// lost. Its log entries follow the order of the operations it sent.
+function unsavedPart(draft: PlannerDraft, log: DayPlan['change_log']): Pick<PlannerDraft, 'operations' | 'undoPoints'> {
+  for (const { id, count } of draft.submissions ?? []) {
+    const entries = log.filter(entry => entry.details?.submission_id === id);
+    if (!entries.length) continue;
+    const ids = new Map(draft.operations.slice(0, count).flatMap((operation, index) =>
+      operation.type === 'create' && entries[index] ? [[operation.block.id, entries[index].block_id] as const] : []));
+    return {
+      operations: draft.operations.slice(count).map(operation => operation.type === 'create' ? operation
+        : { ...operation, blockId: ids.get(operation.blockId) ?? operation.blockId }),
+      undoPoints: draft.undoPoints?.filter(offset => offset >= count).map(offset => offset - count),
+    };
+  }
+  return draft;
+}
+
 function loadDrafts(): Record<string, PlannerDraft> {
   try {
     const raw = sessionStorage.getItem(storageKey());
@@ -25,7 +46,10 @@ function newDraft(date: string, revision: Revision): PlannerDraft {
   return { date, baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) }, blocks: cloneBlocks(revision.blocks), operations: [] };
 }
 
-export function usePlannerDraft(date: string, revision: Revision | null, committing: boolean) {
+const sentWithin = (submissions: PlannerDraft['submissions'], end: number) =>
+  submissions?.map(({ id, count }) => ({ id, count: Math.min(count, end) }));
+
+export function usePlannerDraft(date: string, revision: Revision | null, committing: boolean, log = noLog) {
   const [drafts, setDrafts] = useState<Record<string, PlannerDraft>>(loadDrafts);
   const latestDrafts = useRef(drafts);
   const [recoveryError, setRecoveryError] = useState(false);
@@ -68,6 +92,8 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   }, []);
   const current = drafts[date] ?? null;
   const dirty = Boolean(current?.operations.length);
+  const unsaved = useMemo(() => current && unsavedPart(current, log), [current, log]);
+  const landed = dirty && !unsaved?.operations.length;
   const recovery = useMemo(() => {
     void version;
     return dirty ? null : findCheckpoint(date);
@@ -193,11 +219,27 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   }, [change]);
 
   const rebase = useCallback(() => {
-    if (!revision || !current || committing) return;
-    const blocks = replayOperations(revision.blocks, current.operations);
+    if (!revision || !current || !unsaved || committing) return;
+    const blocks = replayOperations(revision.blocks, unsaved.operations);
     clearRedo(date);
-    updateDrafts((previous) => ({ ...previous, [date]: { ...current, baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) }, blocks } }));
-  }, [committing, current, date, revision, updateDrafts, clearRedo]);
+    updateDrafts((previous) => {
+      const next = { ...previous };
+      // The latest plan can already say what the draft wanted.
+      if (JSON.stringify(blocks) === JSON.stringify(revision.blocks)) delete next[date];
+      else next[date] = { ...current, ...unsaved, submissions: undefined, baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) }, blocks };
+      return next;
+    });
+  }, [committing, current, date, revision, unsaved, updateDrafts, clearRedo]);
+
+  // Record the attempt before sending it, so it survives a lost reply or a closed tab.
+  const submit = useCallback(() => {
+    const id = createDraftId();
+    updateDrafts((previous) => {
+      const draft = previous[date];
+      return draft ? { ...previous, [date]: { ...draft, submissions: [...draft.submissions ?? [], { id, count: draft.operations.length }] } } : previous;
+    });
+    return id;
+  }, [date, updateDrafts]);
 
   const undo = useCallback(() => {
     if (!latestDrafts.current[date]?.operations.length) return;
@@ -205,7 +247,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
       setRedoLogs(previous => previous[date] ? previous : { ...previous, [date]: draft });
       const offset = draft.undoPoints?.at(-1) ?? draft.operations.length - 1;
       const operations = draft.operations.slice(0, offset);
-      return { ...draft, operations, undoPoints: draft.undoPoints?.slice(0, -1), blocks: replayOperations(draft.baseRevision.blocks, operations) };
+      return { ...draft, operations, undoPoints: draft.undoPoints?.slice(0, -1), submissions: sentWithin(draft.submissions, offset), blocks: replayOperations(draft.baseRevision.blocks, operations) };
     }, true);
   }, [change, date]);
 
@@ -221,6 +263,8 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
       return {
         ...draft, reason: draft.reason ?? original.reason, operations,
         undoPoints: points.filter(offset => offset < end),
+        submissions: [...sentWithin(original.submissions, end) ?? [],
+          ...draft.submissions?.filter(({ id }) => !original.submissions?.some(sent => sent.id === id)) ?? []],
         blocks: replayOperations(draft.blocks, operations.slice(draft.operations.length)),
       };
     }, true);
@@ -267,7 +311,8 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     if (!current) return null;
     const value = { ...current };
     delete value.recoveryKey;
+    delete value.submissions;
     return value;
   }, [current]);
-  return { draftDates: Object.keys(drafts), recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, undo, canRedo, redo, addTemplate, discard, complete };
+  return { draftDates: Object.keys(drafts), recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, submit, landed, undo, canRedo, redo, addTemplate, discard, complete };
 }

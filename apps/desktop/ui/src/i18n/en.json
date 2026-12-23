@@ -274,6 +274,7 @@
     "undidLatestChange": "Undid latest change",
     "reappliedLatestChange": "Reapplied latest change",
     "noSpace": "Cannot fit these blocks into the day.",
+    "saveLanded": "Your last save did go through. Only its reply was lost.",
     "revisedPlanSaved": "Revised plan saved",
     "moveOverflow": "Moving these blocks would extend beyond the end of the day.",
     "planActions": "Plan actions",

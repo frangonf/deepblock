@@ -31,16 +31,18 @@ export function cloneBlocks(blocks: Block[]): Block[] {
   return blocks.map(cloneBlock);
 }
 
-export function createDraftBlock(input: DraftBlockInput): Block {
+export function createDraftId() {
   // randomUUID is secure-context-only; getRandomValues also works on HTTP LAN.
-  const id =
-    typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("");
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+}
+
+export function createDraftBlock(input: DraftBlockInput): Block {
   return {
-    id: `${DRAFT_BLOCK_PREFIX}${id}`,
+    id: `${DRAFT_BLOCK_PREFIX}${createDraftId()}`,
     label: input.label,
     start: input.start,
     duration: input.duration,

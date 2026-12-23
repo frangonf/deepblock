@@ -30,6 +30,8 @@ export function findCheckpoint(date: string): PlannerDraft | null {
           !saved.operations.length || !Array.isArray(saved.baseRevision?.blocks) ||
           (saved.reason !== undefined && typeof saved.reason !== 'string') ||
           !saved.operations.every(op => ['create', 'update', 'delete'].includes(op.type))) continue;
+        if (saved.submissions && !(Array.isArray(saved.submissions) && saved.submissions.every(sent =>
+          typeof sent?.id === 'string' && Number.isInteger(sent.count)))) continue;
         const points = saved.undoPoints;
         if (points && (!Array.isArray(points) || !points.length || !points.every((offset, i) =>
           Number.isInteger(offset) && offset < saved.operations.length && (i === 0 ? !offset : offset > points[i - 1])))) continue;

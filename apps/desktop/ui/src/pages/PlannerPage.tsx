@@ -189,6 +189,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     selectedDate,
     activeRevision,
     isCommittingDraft,
+    plan?.change_log,
   );
   // A draft can outlive its day. It is no longer part of the plan on screen,
   // but its owner still needs to see it and let it go.
@@ -207,9 +208,11 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     mutationKey: ["planner-draft"],
     mutationFn: async ({
       date,
+      submissionId,
       submittedDraft,
     }: {
       date: string;
+      submissionId: string;
       submittedDraft: ReturnType<typeof usePlannerDraft>;
     }) => {
       if (
@@ -266,6 +269,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         {
           reason: submittedDraft.reason.trim() || (firstPlan ? null : t('planner.defaultReason', { revision: submittedDraft.baseRevision.id })),
           base_revision: submittedDraft.baseRevision,
+          submission_id: submissionId,
           copy_mode: "all",
           operations,
         },
@@ -290,6 +294,16 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       await invalidatePlan();
     },
   });
+
+  // The server saved the draft but its reply never arrived. Applying the draft
+  // to that plan would add its blocks a second time.
+  const finishLanded = useEffectEvent(() => {
+    draft.complete();
+    commitDraftMutation.reset();
+    toast.success(t('planner.saveLanded'), { id: 'planner-save-landed' });
+  });
+  const landed = draft.landed && !isCommittingDraft;
+  useEffect(() => { if (landed) finishLanded(); }, [landed]);
 
   const currentCalendarRevision = useMemo(() => {
     if (!activeRevision) {
@@ -337,7 +351,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       pendingEditRef.current?.();
       return;
     }
-    await commitDraftMutation.mutateAsync({ date: selectedDate, submittedDraft: draft });
+    await commitDraftMutation.mutateAsync({ date: selectedDate, submissionId: draft.submit(), submittedDraft: draft });
   };
 
   const onPlannerShortcut = useEffectEvent((event: KeyboardEvent) => {

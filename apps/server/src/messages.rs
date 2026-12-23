@@ -511,6 +511,11 @@ message!(
 message!(undo(), "Nothing to undo", "No hay nada que deshacer");
 message!(redo(), "Nothing to redo", "No hay nada que rehacer");
 message!(
+    submission_id(),
+    "The save id must have between 1 and 64 characters",
+    "El identificador del guardado debe tener entre 1 y 64 caracteres"
+);
+message!(
     draft_conflict(),
     "The plan changed since this draft started. Your draft has not been saved; review the current plan before retrying.",
     "El plan ha cambiado desde que empezaste el borrador. El borrador no se ha guardado. Revisa el plan actual antes de volver a intentarlo."

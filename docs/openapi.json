@@ -795,6 +795,13 @@
               "string",
               "null"
             ]
+          },
+          "submission_id": {
+            "description": "Optional id chosen by the client for this save. The change log entries\nof the batch carry it as `details.submission_id`, one per operation in\norder, so a client that lost the reply can tell that the save landed.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -1138,7 +1145,7 @@
     },
     "/plan/replan": {
       "post": {
-        "description": "Save one atomic batch. A stale base_revision returns JSON 409. On failure keep the draft. The last revision is active.",
+        "description": "Save one atomic batch. A stale base_revision returns JSON 409. After a lost reply look for your submission_id in the change log before retrying. On failure keep the draft. The last revision is active.",
         "operationId": "replan",
         "parameters": [
           {

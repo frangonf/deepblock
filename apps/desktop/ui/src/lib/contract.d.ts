@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Save one atomic batch. A stale base_revision returns JSON 409. On failure keep the draft. The last revision is active. */
+        /** @description Save one atomic batch. A stale base_revision returns JSON 409. After a lost reply look for your submission_id in the change log before retrying. On failure keep the draft. The last revision is active. */
         post: operations["replan"];
         delete?: never;
         options?: never;
@@ -268,6 +268,12 @@ export interface components {
             /** @default [] */
             operations?: components["schemas"]["ReplanOperation"][];
             reason?: string | null;
+            /**
+             * @description Optional id chosen by the client for this save. The change log entries
+             *     of the batch carry it as `details.submission_id`, one per operation in
+             *     order, so a client that lost the reply can tell that the save landed.
+             */
+            submission_id?: string | null;
         };
         Revision: {
             /** @default [] */

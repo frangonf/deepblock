@@ -111,6 +111,13 @@ pub async fn replan_batch(
     let _date_guard = date_lock.lock().await;
 
     let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
+    if request
+        .submission_id
+        .as_ref()
+        .is_some_and(|id| id.is_empty() || id.len() > 64)
+    {
+        return Err(AppError::BadRequest(crate::messages::submission_id()));
+    }
     apply_replan(&mut plan, request, offset, false)?;
     let plan = if date_query.active {
         let position = offset + plan.revisions.len() - 1;
@@ -181,6 +188,7 @@ fn apply_replan(
 
     start_revision(plan, offset, request.reason, request.copy_mode)?;
 
+    let logged = plan.change_log.len();
     // Client (draft) identifiers created inside this batch, mapped to the
     // server-generated block ids they resolve to.
     let mut created_ids: BTreeMap<String, String> = BTreeMap::new();
@@ -299,6 +307,14 @@ fn apply_replan(
                     details,
                 });
             }
+        }
+    }
+
+    if let Some(id) = request.submission_id {
+        for entry in &mut plan.change_log[logged..] {
+            entry
+                .details
+                .insert("submission_id".to_string(), Value::String(id.clone()));
         }
     }
 

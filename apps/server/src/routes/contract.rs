@@ -74,7 +74,7 @@ fn operation(id: &str, result: &str, request: Option<(&str, Value)>, date: Optio
             responses["404"] =
                 json!({"description":"Unknown block","content":{"application/json":error}});
             op["description"] = json!(
-                "Save one atomic batch. A stale base_revision returns JSON 409. On failure keep the draft. The last revision is active."
+                "Save one atomic batch. A stale base_revision returns JSON 409. After a lost reply look for your submission_id in the change log before retrying. On failure keep the draft. The last revision is active."
             );
         }
         responses["413"] = text("Body too large");

@@ -228,7 +228,7 @@ Focus an editable calendar block and press Alt+Up or Alt+Down to move it by one 
 
 ## Recover a closed draft
 
-After a staged edit, the planner keeps a recovery copy in local storage for this browser profile, dataset and date. Reopen the same day and choose **Recover draft** or **Delete recovery copy**. Copies across windows appear newest first. Recovery never sends a save request. A changed base requires conflict review. A failed or interrupted save keeps the checkpoint, including when a response was lost. Check the saved timeline before replaying changes.
+After a staged edit, the planner keeps a recovery copy in local storage for this browser profile, dataset and date. Reopen the same day and choose **Recover draft** or **Delete recovery copy**. Copies across windows appear newest first. Recovery never sends a save request. A changed base requires conflict review. A failed or interrupted save keeps the checkpoint, including when a response was lost. If the plan already contains that save, the planner says so and closes the draft. Edits made after it stay for you to apply and save.
 
 Saving, discarding or undoing the final edit removes that working copy. A storage warning means the latest edits may only exist in the open window. Recovery copies contain planning data in plain text and exclude the block's tracker evidence. They are separate from named alternatives, [terminal recovery](terminal-planner.md) and portable exports. Clearing site data removes them.
 

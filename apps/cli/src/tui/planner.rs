@@ -182,6 +182,7 @@ impl Planner {
             copy_mode: Some(RevisionCopyMode::All),
             operations: self.operations.iter().flatten().cloned().collect(),
             reason: Some(text("Terminal plan", "Plan del terminal").to_owned()),
+            submission_id: None,
         }
     }
 
