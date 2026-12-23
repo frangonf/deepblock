@@ -2,6 +2,7 @@ mod assistance;
 mod capture;
 mod portability;
 mod recording;
+mod updates;
 mod workspace;
 use portability::{desktop_export_bundle, desktop_export_drafts, desktop_import_preview};
 use std::time::{Duration, Instant};
@@ -241,11 +242,16 @@ pub fn run() {
     init_tracing();
 
     let managed_children = ManagedChildren::default();
-    let runtime_state = match tauri::async_runtime::block_on(determine_desktop_runtime_state()) {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            tracing::error!("unable to connect desktop backend: {error}");
-            std::process::exit(1);
+    // After an update the previous process can hold the storage lock for a moment.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let runtime_state = loop {
+        match tauri::async_runtime::block_on(determine_desktop_runtime_state()) {
+            Ok(runtime) => break runtime,
+            Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(200)),
+            Err(error) => {
+                tracing::error!("unable to connect desktop backend: {error}");
+                std::process::exit(1);
+            }
         }
     };
 
@@ -254,9 +260,11 @@ pub fn run() {
         .manage(workspace::Switches::default())
         .manage(assistance::Pins::default())
         .manage(recording::Recorder::default())
+        .manage(updates::Pending::default())
         .manage(runtime_state.clone())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
             if window.label()=="main" && matches!(event,tauri::WindowEvent::Destroyed) {
                 assistance::close_all(window.app_handle());
@@ -323,7 +331,10 @@ pub fn run() {
             desktop_launch_bundled_activitywatch,
             desktop_export_bundle,
             desktop_import_preview,
-            desktop_export_drafts
+            desktop_export_drafts,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install
         ])
         .build(tauri::generate_context!())
         .expect("failed to build DeepBlock desktop shell")

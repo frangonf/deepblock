@@ -99,6 +99,8 @@ pnpm run test:e2e:tauri
 
 `.github/workflows/release.yml` runs on manual dispatch only. It tests the selected SHA, builds ad-hoc macOS ARM64 and Debian 12 amd64 packages, tests installation on Debian 12/13, and uploads a checksum-verified `release-candidate` Actions artifact. It does not use signing secrets or publish GitHub Releases. See `docs/releases.md` for build and download instructions. macOS-only checks do not establish Debian support.
 
+`.github/workflows/publish.yml` runs on manual dispatch with the ID of a successful Release run on `main`. It signs that run's macOS archive with the key in the `release` environment and creates a draft GitHub Release. Only a person publishes the draft. Never print, copy or commit the private key. See `docs/how-to/publish-a-release.md`.
+
 Mutation suites are local-only mise tasks and are excluded from normal quality gates, hooks and CI. See `docs/testing.md` for source scopes, per-suite commands, reports and replay instructions.
 
 ## Code style

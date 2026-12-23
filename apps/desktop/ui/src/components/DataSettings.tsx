@@ -13,7 +13,7 @@ import {
   type ImportPreview,
   type StorageCounts,
 } from "@/lib/api";
-import { draftNamespace, pendingDrafts, hasDirtyForms } from "@/lib/dataset";
+import { hasUnsavedWork } from "@/lib/dataset";
 import { invokeTauriCommand, isTauriRuntime } from "@/lib/runtime";
 import {
   Card,
@@ -71,16 +71,7 @@ export function DataSettings() {
   });
   const restore = useMutation({
     mutationFn: async () => {
-      const cacheDrafts = client
-        .getQueryCache()
-        .findAll({ queryKey: ["note-draft", draftNamespace()] })
-        .some((q) => q.state.data != null);
-      if (
-        pendingDrafts() ||
-        cacheDrafts ||
-        hasDirtyForms() ||
-        client.isMutating() > 1
-      )
+      if (hasUnsavedWork(client))
         throw new Error(
           t('dataSettings.unsavedWarning'),
         );

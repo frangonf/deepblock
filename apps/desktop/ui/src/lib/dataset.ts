@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { translate, fetchLocal } from '@/i18n';
 // A browser session stays bound to the dataset it opened. Replacement never
 // upgrades queued writes; reload starts a new session and preserves old drafts.
@@ -79,4 +80,12 @@ export function setFormDirty(name: string, dirty: boolean) {
 }
 export function hasDirtyForms() {
   return dirtyForms.size > 0;
+}
+/** Call from a running mutation, which counts as one of the pending changes. */
+export function hasUnsavedWork(client: QueryClient) {
+  const noteDrafts = client
+    .getQueryCache()
+    .findAll({ queryKey: ["note-draft", draftNamespace()] })
+    .some((query) => query.state.data != null);
+  return pendingDrafts() || noteDrafts || hasDirtyForms() || client.isMutating() > 1;
 }

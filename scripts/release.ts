@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { checkVersions, prepareVersion, releaseTargets, targetAssets, verifyAssets } from './release-core.ts';
+import { checkVersions, prepareVersion, releaseNotes, releaseTargets, targetAssets, updateArchive, updateFeed, verifyAssets, verifyUpdateArchive } from './release-core.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { version: { type: 'string' }, notes: { type: 'string' }, apply: { type: 'boolean' }, directory: { type: 'string' } } });
@@ -16,6 +16,8 @@ if (command === 'check') {
   const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--no-deps', '--format-version', '1'], { cwd: root, encoding: 'utf8' }));
   for (const member of metadata.packages) if (metadata.workspace_members.includes(member.id) && member.version !== version) throw new Error(`Inherited crate version mismatch: ${member.name}`);
   console.log(`DeepBlock ${version}: product versions agree`);
+} else if (command === 'version') {
+  console.log(version);
 } else if (command === 'prepare') {
   if (!values.version || !values.notes) throw new Error('prepare requires --version VERSION --notes FILE [--apply]; default is dry-run');
   const changes = prepareVersion(root, values.version, readFileSync(path.resolve(values.notes), 'utf8'), values.apply);
@@ -31,4 +33,14 @@ if (command === 'check') {
   });
   writeFileSync(path.join(directory, 'SHA256SUMS'), sums.join('\n') + '\n');
   console.log('Complete asset set verified; SHA256SUMS written.');
-} else throw new Error('Usage: node scripts/release.ts check|prepare|assets');
+} else if (command === 'feed') {
+  // Run after `assets` and after signing the Mac archive.
+  const directory = path.resolve(values.directory ?? process.env.DEEPBLOCK_RELEASE_DIR ?? path.join(root, 'dist/release'));
+  const archive = path.join(directory, updateArchive(version));
+  verifyUpdateArchive(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n'));
+  const notes = releaseNotes(readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), version);
+  const feed = updateFeed(version, readFileSync(`${archive}.sig`, 'utf8'), notes);
+  writeFileSync(path.join(directory, 'latest.json'), JSON.stringify(feed, null, 2) + '\n');
+  writeFileSync(path.join(directory, '../release-notes.md'), notes);
+  console.log(`Update feed and release notes written for ${version}.`);
+} else throw new Error('Usage: node scripts/release.ts check|version|prepare|assets|feed');

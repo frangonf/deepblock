@@ -751,7 +751,30 @@
     "binaryMissing": "No se encontró el ejecutable incluido.",
     "launchFailed": "No se pudo abrir la instalación de ActivityWatch.",
     "recordingFailed": "No se pudo acceder al registro local. Comprueba el almacenamiento y el acceso al escritorio.",
-    "pinFailed": "No se puede cambiar la tarjeta de concentración. Comprueba el bloque actual guardado y vuelve a intentarlo."
+    "pinFailed": "No se puede cambiar la tarjeta de concentración. Comprueba el bloque actual guardado y vuelve a intentarlo.",
+    "updateUnsupported": "Solo se puede actualizar desde la aplicación en macOS.",
+    "updateExternalServer": "La aplicación usa un servidor de DeepBlock que funciona por separado. Cierra la aplicación, detén ese servidor con deepb stop y vuelve a abrirla para actualizar.",
+    "updateCheckFailed": "No se pudieron buscar actualizaciones. Comprueba la conexión e inténtalo de nuevo.",
+    "updateNone": "Vuelve a buscar actualizaciones antes de instalar.",
+    "updateDownloadFailed": "No se pudo descargar la actualización o su firma no es válida. No se ha cambiado nada.",
+    "updateBackupFailed": "No se pudo guardar la copia, así que la actualización no se ha instalado.",
+    "updateInstallFailed": "No se pudo instalar la actualización. Mueve DeepBlock a la carpeta Aplicaciones e inténtalo de nuevo."
+  },
+  "update": {
+    "hint": "DeepBlock solo contacta con GitHub cuando buscas actualizaciones.",
+    "check": "Buscar actualizaciones",
+    "checking": "Buscando…",
+    "current": "Tienes la última versión publicada.",
+    "available": "La versión {{version}} está disponible.",
+    "backupHint": "Tus planes y notas se conservan. Se guarda una copia automáticamente por si quieres volver atrás.",
+    "unsaved": "Guarda o descarta los planes, notas y ajustes pendientes antes de actualizar.",
+    "ready": "La versión {{version}} está lista.",
+    "readyNotice": "La actualización está lista. Reinicia desde Ajustes cuando te venga bien.",
+    "download": "Descargar",
+    "downloading": "Descargando…",
+    "keepWorking": "Puedes seguir trabajando.",
+    "restart": "Reiniciar para actualizar",
+    "restarting": "Reiniciando…"
   },
   "suggestions": {
     "adjust_estimate": "Ajusta la próxima versión o revisa tus estimaciones para este tipo de trabajo.",

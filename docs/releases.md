@@ -1,6 +1,6 @@
 # QA builds from GitHub Actions
 
-The **Release** workflow builds installable candidates for personal testing. It runs only on manual dispatch, uses the application and tooling from the selected commit, and uploads Actions artifacts. It does not create a tag, draft, or GitHub Release. macOS candidates are ad-hoc signed and require Gatekeeper approval; this workflow uses no Apple signing credentials.
+The **Release** workflow builds installable candidates for personal testing. It runs only on manual dispatch, uses the application and tooling from the selected commit, and uploads Actions artifacts. It does not create a tag, draft, or GitHub Release. To offer a tested build to everyone, [publish it](how-to/publish-a-release.md). macOS candidates are ad-hoc signed and require Gatekeeper approval; this workflow uses no Apple signing credentials.
 
 ## Build and download a candidate
 

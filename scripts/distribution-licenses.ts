@@ -57,6 +57,7 @@ const supplements: Record<string, readonly string[]> = {
   'objc2-encode@4.1.0': objcMit,
   'objc2-exception-helper@0.1.1': objcApache,
   'objc2-foundation@0.3.2': objcMit,
+  'objc2-osa-kit@0.3.2': objcApache,
   'objc2-quartz-core@0.3.2': objcApache,
   'objc2-web-kit@0.3.2': objcApache,
   'selectors@0.38.0': ['mpl-2.0.txt'],

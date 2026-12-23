@@ -1,6 +1,6 @@
 # Desktop distribution
 
-Tauri owns desktop packaging. Project helpers stage target-matched resources and collect downloads. GitHub Actions builds and packages QA artifacts without publishing a release. See [QA builds](releases.md) for downloads and [Linux development](linux-development.md) for Debian installation.
+Tauri owns desktop packaging. Project helpers stage target-matched resources and collect downloads. GitHub Actions builds QA artifacts. Publishing a version is a [separate, manual step](how-to/publish-a-release.md). See [QA builds](releases.md) for downloads and [Linux development](linux-development.md) for Debian installation.
 
 ## Build commands
 
@@ -47,6 +47,17 @@ ActivityWatch behavior, when enabled for the default local `localhost:5600` URL:
 **Launch bundled fallback** in Settings can request the bundled fallback when no local server is reachable. Automatic bundled management is macOS-only and limited to the default local endpoint; custom/remote setups retain their own lifecycle.
 
 Closing the main macOS window hides it while the menu-bar app remains running. The tray menu provides **Show DeepBlock**, **Hide DeepBlock**, and **Quit DeepBlock**; clicking the icon reopens the window.
+
+## Updates on macOS
+
+**Settings → About DeepBlock → Check for updates** requests `latest.json` from the latest published GitHub release. The app makes no other update request. See [how to update](how-to/update-the-mac-app.md).
+
+- An update needs a higher version and a signature made with the project's key for that same version. The public key is in `tauri.conf.json`.
+- The app must use its embedded backend. With a separate server, updating is refused.
+- Downloading verifies the package and keeps it in memory. It is lost when the app quits.
+- **Restart to update** stops if there is unsaved work. Otherwise it saves a ZIP export in `deepblock-backups` beside the data directory, replaces the app and restarts.
+- The restarted app waits up to five seconds for the previous process to release the storage.
+- Other platforms do not offer updates.
 
 ## Desktop backend selection
 
