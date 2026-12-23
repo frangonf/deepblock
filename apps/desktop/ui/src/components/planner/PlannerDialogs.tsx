@@ -33,7 +33,7 @@ function BlockDialogForm({
 }) {
   const { t } = useTranslation();
   const form = useBlockForm(block, initialValues, typed);
-  useKeepEdit(date, 'dialog', { ...(block ? { blockId: block.id } : { initial: initialValues ?? {} }), values: form.touched });
+  useKeepEdit(date, 'dialog', { ...(block ? { blockId: block.id } : { initial: initialValues ?? {} }), values: form.touched, form: form.values });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);

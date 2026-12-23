@@ -84,6 +84,8 @@ Applying an edit sends only the fields you changed, so a status or time saved el
 
 Changes typed in the calendar's editor stay in this tab when you switch day, view or page, zoom or reload. The editor reopens with them when you return to that day's calendar. Untouched fields show the block as it is now. The pop-up editor behind **Add block**, List and Fit day follows the same rule. It belongs to the day it was opened on, so the browser's Back button closes it and returning to the day reopens it. If the block was deleted elsewhere, the editor says so and keeps your text. Closing the tab discards unapplied text.
 
+If a day ends while a block is open, the planner shows the text you had not applied. **Add to today** opens it as a new block at the next free time. **Discard text** removes it. Until then it counts as unsaved work when you import data.
+
 The inline editor renders through a portal outside calendar panels. It receives
 keyboard focus, grows to 42rem when space permits, and uses the available width
 with a 16px viewport margin on narrower windows. Scheduling fields appear first,

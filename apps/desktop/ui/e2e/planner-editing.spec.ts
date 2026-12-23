@@ -310,3 +310,67 @@ test('the pop-up keeps its text when the block was deleted elsewhere', async ({ 
   await expect(dialog.getByRole('alert')).toContainText('no longer in the plan');
   await expect(dialog.getByLabel('Label', { exact: true })).toHaveValue('Alpha typed');
 });
+
+// Move the browser's clock. The server keeps the real date, so name the day it means.
+async function setNow(page: Page, now: string) {
+  await page.unroute('**/plan/today*');
+  await page.route('**/plan/today*', route => route.continue({ url: route.request().url().replace('/today', `/${now.slice(0, 10)}`) }));
+  await page.clock.setFixedTime(new Date(now));
+  // The planner follows the clock once a minute, or as soon as the tab is visible again.
+  if (page.url().startsWith('http')) await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+for (const from of ['calendar', 'pop-up'] as const) {
+  test(`text left in the ${from} when its day ends can move to today`, async ({ page, request }) => {
+    const [ended, today] = from === 'calendar' ? ['2061-12-01', '2061-12-02'] : ['2061-12-11', '2061-12-12'];
+    await save(request, ended, [block('Alpha', '09:00')]);
+    await setNow(page, `${ended}T23:50:00`);
+    await page.goto('/planner?date=' + ended);
+    if (from === 'calendar') await card(page, 'Alpha').click();
+    else {
+      await page.getByRole('tab', { name: 'List' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    }
+    const label = page.getByLabel('Label', { exact: true });
+    await page.getByText('Block details').click();
+    await page.getByLabel('Next action', { exact: true }).fill('Call Sam');
+    await label.fill('Alpha typed');
+
+    await setNow(page, `${today}T10:05:00`);
+    const notice = page.getByRole('region', { name: 'Text you had not applied' });
+    await expect(notice).toContainText('Alpha typed');
+    await expect(notice).toContainText('Call Sam');
+    await expect(label).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Add to today' }).click();
+    await expect(page).toHaveURL(new RegExp(today));
+    await expect(label).toHaveValue('Alpha typed');
+    await expect(page.getByLabel('Start', { exact: true })).toHaveValue('10:15');
+    await expect(notice).toHaveCount(0);
+    await page.getByText('Apply to draft').click();
+    await page.getByTestId('planner-commit-replan').click();
+    await expect(page.getByText('All changes saved')).toBeVisible();
+    const [past, now] = await Promise.all([ended, today].map(async date => (await (await request.get(plan + date)).json()).revisions.at(-1).blocks));
+    expect(past).toMatchObject([{ label: 'Alpha' }]);
+    expect(now).toMatchObject([{ label: 'Alpha typed', start: '10:15', next_action: 'Call Sam' }]);
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.includes('planner-draft')))).toEqual([]);
+  });
+}
+
+test('text left when a day ends waits until it is discarded', async ({ page, request }) => {
+  await save(request, '2061-12-21', [block('Alpha', '09:00')]);
+  await setNow(page, '2061-12-21T23:50:00');
+  // Without a date in the address the planner itself moves on to the new day.
+  await page.goto('/planner');
+  await card(page, 'Alpha').click();
+  await editor(page).getByLabel('Label', { exact: true }).fill('Alpha typed');
+  await setNow(page, '2061-12-22T00:01:00');
+  const notice = page.getByRole('region', { name: 'Text you had not applied' });
+  await expect(notice).toContainText('21 December 2061 ended');
+  await expect(editor(page)).toHaveCount(0);
+  await page.reload();
+  await notice.getByRole('button', { name: 'Discard text' }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Add block', exact: true })).toBeEnabled();
+  await expect(notice).toHaveCount(0);
+});

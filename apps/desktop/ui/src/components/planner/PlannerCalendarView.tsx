@@ -423,7 +423,7 @@ function PlannerInlineEditor({
   const { touched } = form;
   const dirty = Object.keys(touched).length > 0;
   const [reopened] = useState(Boolean(typed));
-  useKeepEdit(date, 'calendar', { ...(block ? { blockId: block.id } : { initial: initial! }), values: touched });
+  useKeepEdit(date, 'calendar', { ...(block ? { blockId: block.id } : { initial: initial! }), values: touched, form: form.values });
 
   // Let Save point back here instead of closing the editor over typed changes.
   useEffect(() => {

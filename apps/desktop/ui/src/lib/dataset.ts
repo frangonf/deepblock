@@ -1,5 +1,4 @@
 import { translate, fetchLocal } from '@/i18n';
-import { todayString } from './local-date';
 // A browser session stays bound to the dataset it opened. Replacement never
 // upgrades queued writes; reload starts a new session and preserves old drafts.
 let generation = "";
@@ -64,14 +63,8 @@ export function pendingDrafts(): boolean {
       ).some((draft) => draft.operations?.length)
     )
       return true;
-    // Past days are read-only, so a block left open there cannot be applied.
-    const edits = `deepblock.planner-draft.edit.v1:${draftNamespace()}:`;
-    const today = todayString();
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      if (key?.startsWith(edits) && key.slice(edits.length) >= today) return true;
-    }
-    const prefixes = [2, 3].map(version => `deepblock.note-draft.v${version}:${draftNamespace()}:`);
+    const prefixes = ['planner-draft.edit.v1', 'note-draft.v2', 'note-draft.v3']
+      .map(name => `deepblock.${name}:${draftNamespace()}:`);
     for (let i = 0; i < sessionStorage.length; i++)
       if (prefixes.some(prefix => sessionStorage.key(i)?.startsWith(prefix))) return true;
   } catch {

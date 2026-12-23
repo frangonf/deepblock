@@ -53,7 +53,7 @@ import {
 import { useConfig } from "@/hooks/use-config";
 import { useDayPlan } from "@/hooks/use-day-plan";
 import { usePlannerDraft } from "@/hooks/use-planner-draft";
-import { formatMinutes, formatTime, parseTime, shiftDate, todayString } from "@/lib/utils";
+import { formatMinutes, formatPlanDate, formatTime, parseTime, shiftDate, todayString } from "@/lib/utils";
 import {
   ArtifactDialog,
   BlockDialog,
@@ -61,7 +61,7 @@ import {
 } from "@/components/planner/PlannerDialogs";
 import { ScheduleDialog } from "@/components/planner/ScheduleDialog";
 import { PlannerCalendarView } from "@/components/planner/PlannerCalendarView";
-import { dropEdit, findEdit, type DialogInitial, type OpenEdit } from "@/components/planner/open-edit";
+import { continueToday, dropEdit, findEdit, findEndedEdit, type DialogInitial, type OpenEdit } from "@/components/planner/open-edit";
 import { PlannerDraftControls } from "@/components/planner/PlannerDraftControls";
 import { PlannerListView } from "@/components/planner/PlannerListView";
 import { Button } from "@/components/ui/button";
@@ -209,6 +209,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       typed: kept.values,
     });
   }
+  const ended = findEndedEdit();
   const stageDraftCreate = draft.create;
   const stageDraftUpdate = (blockId: string, payload: Record<string, unknown>) => {
     try { draft.update(blockId, payload); return true; }
@@ -343,11 +344,14 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   );
 
   const openNewBlockDialog = (initial: DialogInitial) => setDialog({ block: null, initial });
+  const minutesNow = () => {
+    const clock = new Date();
+    return clock.getHours()*60+clock.getMinutes();
+  };
   const addBlock = () => {
     const duration = configQuery.data?.default_duration ?? 60;
-    const clock = new Date();
     openNewBlockDialog({
-      start: suggestStart(currentDraftBlocks, duration, isToday ? clock.getHours()*60+clock.getMinutes() : null, configQuery.data),
+      start: suggestStart(currentDraftBlocks, duration, isToday ? minutesNow() : null, configQuery.data),
       duration,
       type: configQuery.data?.default_type ?? 'focus',
     });
@@ -656,6 +660,26 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
             <span>{t('planner.pastDraftHint')}</span>
             <Button size="sm" variant="outline" onClick={() => setInspect(true)}>{t('inspect.title')}</Button>
             <Button size="sm" variant="outline" onClick={discardDraft}>{t('planner.discardChanges')}</Button>
+          </section>
+        )}
+
+        {ended && (
+          <section aria-label={t('planner.endedEdit')} className="grid gap-2 rounded border border-line bg-surface p-2 text-sm">
+            <p>{t('planner.endedEditHint', { date: formatPlanDate(ended.date) })}</p>
+            <p className="whitespace-pre-wrap break-words"><strong>{ended.form.label}</strong> · {ended.form.start} · {formatMinutes(Number(ended.form.duration))}
+              {[ended.form.nextAction, ended.form.contentPath].filter(Boolean).map(text => `\n${text}`)}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={isCommittingDraft} onClick={() => {
+                continueToday(ended, suggestStart(isToday ? currentDraftBlocks : [], Number(ended.form.duration), minutesNow(), configQuery.data));
+                // Today's pop-up opens from the text just kept for it.
+                setShown({ place, restored: false });
+                if (!isToday) setSelectedDate(todayString());
+              }}>{t('planner.addToToday')}</Button>
+              <Button size="sm" variant="outline" onClick={() => {
+                dropEdit(ended.date, ended.editor);
+                setShown({ ...shown });
+              }}>{t('planner.discardText')}</Button>
+            </div>
           </section>
         )}
 
