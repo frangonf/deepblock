@@ -26,4 +26,5 @@ Each belongs to its date and commit. They are kept as evidence and are not updat
 - [Planning compatibility baseline](planning-baseline.md), October 8, 2026, with a candidate rehearsal from December 12
 - [UI and UX audit](ui-ux-audit-2026-10-01.md), October 1, 2026
 - [Interface wording and layout review](ui-smell-review-2026-12-05.md), December 5, 2026
+- [Open-source activity tracking and local AI](activity-tracking-evaluation.md), November 25, 2026, sources rechecked December 23
 - [Archived documents](../archived/README.md) from the removed Python version and early planning
