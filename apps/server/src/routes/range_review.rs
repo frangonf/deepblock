@@ -29,3 +29,31 @@ pub async fn review_range(
             .await?,
     ))
 }
+
+pub async fn calendar(
+    State(state): State<AppState>,
+    Query(query): Query<RangeQuery>,
+) -> AppResult<Json<crate::storage::Calendar>> {
+    state
+        .io(move |s| s.planning_store()?.calendar(&query.start, &query.end))
+        .await
+        .map(Json)
+}
+
+#[derive(Deserialize)]
+pub struct EstimateQuery {
+    project: String,
+    minutes: u16,
+}
+pub async fn estimate(
+    State(state): State<AppState>,
+    Query(query): Query<EstimateQuery>,
+) -> AppResult<Json<crate::estimates::Estimate>> {
+    state
+        .io(move |s| {
+            s.planning_store()?
+                .project_estimate(&query.project, query.minutes)
+        })
+        .await
+        .map(Json)
+}

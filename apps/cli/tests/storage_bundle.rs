@@ -13,7 +13,7 @@ fn cli(root: &Path) -> Command {
     command
 }
 #[test]
-fn real_cli_exports_and_imports_zip_and_legacy_json() {
+fn real_cli_exports_and_imports_text_zip_and_legacy_json() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("source");
     let paths = DeepBlockPaths::from_roots(
@@ -29,10 +29,17 @@ fn real_cli_exports_and_imports_zip_and_legacy_json() {
     persist::write_toml_file(&paths.config_file(), &Settings::default()).unwrap();
     let expected = state.planning_store().unwrap().export(&paths).unwrap();
     drop(state);
-    for extension in ["zip", "json"] {
+    for extension in ["text", "zip", "json"] {
         let source = dir.path().join(format!("export.{extension}"));
         let output = cli(&root)
-            .args(["storage", "export"])
+            .args([
+                "storage",
+                if extension == "text" {
+                    "export-text"
+                } else {
+                    "export"
+                },
+            ])
             .arg(&source)
             .output()
             .unwrap();

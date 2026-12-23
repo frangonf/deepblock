@@ -1,11 +1,21 @@
+import { affectedByDay, type LocalEvent, missedChange } from '@/lib/local-events';
+import { QuickCapture } from '@/components/QuickCapture';
+import { Commands } from '@/components/Commands';
+import { isTauriRuntime } from '@/lib/runtime';
+import { useRecordingStatus, changeRecording } from '@/lib/recording';
+import { useLocalClock } from '@/hooks/use-local-clock';
+import { useTranslation } from 'react-i18next';
+import { displayValue, translate } from '@/i18n';
 import { datasetChangedEvent } from '@/lib/dataset';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   ArrowLeftRight,
   BarChart4,
+  Radio,
+  CalendarDays,
   BookOpenText,
   KanbanSquare,
   LayoutGrid,
@@ -33,7 +43,10 @@ import { useSelectedDate } from '@/hooks/use-selected-date';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 const ActivityWatchPage = lazy(() => import('@/pages/ActivityWatchPage').then((module) => ({ default: module.ActivityWatchPage })));
-const PlannerPage = lazy(() => import('@/pages/PlannerPage').then((module) => ({ default: module.PlannerPage })));
+const loadPlanner = () => import('@/pages/PlannerPage').then((module) => ({ default: module.PlannerPage }));
+const PlannerPage = lazy(loadPlanner);
+const RecordingPage = lazy(() => import('@/pages/RecordingPage').then(module => ({ default: module.RecordingPage })));
+const WeekPage = lazy(() => import('@/pages/WeekPage').then(module => ({ default: module.WeekPage })));
 const ComparePage = lazy(() => import('@/pages/ComparePage').then((module) => ({ default: module.ComparePage })));
 const RealityPage = lazy(() => import('@/pages/RealityPage').then((module) => ({ default: module.RealityPage })));
 const ReviewPage = lazy(() => import('@/pages/ReviewPage').then((module) => ({ default: module.ReviewPage })));
@@ -48,41 +61,48 @@ type NavItem = {
   icon: LucideIcon;
 };
 
-const baseNavItems: NavItem[] = [
-  { to: '/planner', label: 'Planner', icon: LayoutGrid },
-  { to: '/compare', label: 'Compare', icon: ArrowLeftRight },
-  { to: '/reality', label: 'Reality', icon: Activity },
-  { to: '/review', label: 'Review', icon: BarChart4 },
-  { to: '/notes', label: 'Notes', icon: NotebookPen },
-  { to: '/backlog', label: 'Backlog', icon: KanbanSquare },
-  { to: '/settings', label: 'Settings', icon: Settings2 },
-  { to: '/help', label: 'Help', icon: BookOpenText },
-];
 
 function routeTitle(pathname: string) {
   switch (pathname) {
+    case '/recording': return translate('record.title');
+    case '/week': return translate('week.title');
     case '/compare':
-      return 'Compare revisions';
+      return translate('app.compareRevisions');
     case '/reality':
-      return 'Observed activity';
+      return translate('app.reality');
     case '/review':
-      return 'Day review';
+      return translate('app.dayReview');
     case '/activitywatch':
-      return 'ActivityWatch explorer';
+      return translate('app.activitywatchExplorer');
     case '/notes':
-      return 'Daily notes';
+      return translate('app.dailyNotes');
     case '/backlog':
-      return 'Backlog';
+      return translate('app.backlog');
     case '/settings':
-      return 'Settings';
+      return translate('app.settings');
     case '/help':
-      return 'Help';
+      return translate('app.help');
     default:
-      return 'Planner';
+      return translate('app.planner');
   }
 }
 
 function DatasetApp() {
+  const now = useLocalClock();
+  const { t } = useTranslation();
+  const navItems: NavItem[] = [
+    { to: '/planner', label: t('app.planner'), icon: LayoutGrid },
+    { to: '/week', label: t('week.title'), icon: CalendarDays },
+    { to: '/compare', label: t('app.compare'), icon: ArrowLeftRight },
+    { to: '/reality', label: t('app.reality'), icon: Activity },
+    { to: '/review', label: t('app.review'), icon: BarChart4 },
+    { to: '/notes', label: t('app.notes'), icon: NotebookPen },
+    { to: '/backlog', label: t('app.backlog'), icon: KanbanSquare },
+    { to: '/settings', label: t('app.settings'), icon: Settings2 },
+    { to: '/help', label: t('app.help'), icon: BookOpenText },
+  ];
+  const recorder = useRecordingStatus();
+  if (isTauriRuntime()) navItems.push({ to: '/recording', label: t('record.title'), icon: Radio });
   useNoteUnloadWarning();
   const location = useLocation();
   const [selectedDate] = useSelectedDate();
@@ -90,7 +110,7 @@ function DatasetApp() {
   const modeQuery = useQuery({ queryKey: ['mode'], queryFn: getMode });
   const configQuery = useConfig();
   const distributionQuery = useDesktopDistribution();
-  const todayPlanQuery = useDayPlan();
+  const todayPlanQuery = useDayPlan(undefined, { active: true });
   const modeMutation = useMutation({
     mutationFn: (mode: InteractionMode) => setMode(mode),
     onSuccess: async () => {
@@ -140,14 +160,29 @@ function DatasetApp() {
           disconnectToastShown = false;
           reconnectDelayMs = 250;
           if (isReconnect) {
-            void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => {});
+            void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => currentSocket.close());
           }
         };
+        let lastSequence: number | undefined;
         currentSocket.onmessage = (event) => {
-          const payload = JSON.parse(event.data) as { event?: string };
+          if (cancelled || socket !== currentSocket) return;
+          const payload = JSON.parse(event.data) as LocalEvent;
+          const gap = missedChange(lastSequence, payload.sequence);
+          lastSequence = payload.sequence;
+          if (gap) {
+            void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => currentSocket.close());
+            return;
+          }
           if (payload.event === 'dataset_replaced') void refreshDatasetIdentity().catch(() => {});
           if (payload.event === 'refresh') {
-            void queryClient.invalidateQueries();
+            const date = payload.date;
+            if (date) {
+              void queryClient.invalidateQueries({ predicate: q => affectedByDay(q.queryKey, date) });
+            } else if (payload.type?.startsWith('backlog_')) {
+              void queryClient.invalidateQueries({ queryKey: ['backlog'] });
+            } else {
+              void queryClient.invalidateQueries();
+            }
           }
           if (payload.event === 'mode_changed') {
             void queryClient.invalidateQueries({ queryKey: ['mode'] });
@@ -165,7 +200,7 @@ function DatasetApp() {
           }
           if (hasConnectedOnce && !disconnectToastShown) {
             disconnectToastShown = true;
-            toast.warning('Realtime sync disconnected. The app will continue with manual refreshes.');
+            toast.warning(translate('app.reconnecting'));
           }
           scheduleReconnect();
         };
@@ -189,41 +224,40 @@ function DatasetApp() {
 
   const currentMode = modeQuery.data?.mode ?? 'reflect';
   const nextMode: InteractionMode = currentMode === 'focus' ? 'reflect' : 'focus';
-  const title = useMemo(() => routeTitle(location.pathname), [location.pathname]);
+  const title = routeTitle(location.pathname);
   const activityWatchAvailable = Boolean(
     distributionQuery.data?.activitywatch.enabled && distributionQuery.data?.activitywatch.server_reachable,
   );
-  const navItems = useMemo(() => {
-    const items = [...baseNavItems];
-    if (activityWatchAvailable) {
-      items.splice(3, 0, { to: '/activitywatch', label: 'ActivityWatch', icon: Monitor });
-    }
-    return items;
-  }, [activityWatchAvailable]);
+  if (activityWatchAvailable) {
+    navItems.splice(3, 0, { to: '/activitywatch', label: 'ActivityWatch', icon: Monitor });
+  }
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a className="skip-link" href="#main-content">{t('app.skipToContent')}</a>
       <header className="app-header">
-        <span className="text-sm text-muted">Workspace / {title}</span>
+        <span className="min-w-0 truncate text-sm text-muted">{t('app.workspace')} {title}</span>
+        {recorder.data && recorder.data.state !== 'off' && <NavLink to="/recording" title={t(`record.${recorder.data.state}`)}
+          aria-label={t(`record.${recorder.data.state}`)} className="shrink-0 text-danger"><Radio className="size-5" /></NavLink>}
+        <Commands date={selectedDate} />
+        <QuickCapture />
         <Button
           variant="ghost"
           size="sm"
-          className="ml-auto"
           onClick={() => modeMutation.mutate(nextMode)}
           disabled={modeMutation.isPending || modeQuery.isLoading}
-          title="Focus: work on your plan. Reflect: review your day. This shared marker does not change reminders or block editing."
-          aria-label={`Current intent: ${currentMode}. Switch to ${nextMode}`}
+          title={t('app.intentHint')}
+          aria-label={t('app.switchIntent', { current: displayValue(currentMode), next: displayValue(nextMode) })}
         >
-          Intent: {currentMode}
+          {t('app.intent')} {displayValue(currentMode)}
         </Button>
       </header>
       <div className="app-workspace">
         <aside className="app-sidebar">
-          <NavLink to="/planner" className="app-brand" aria-label="DeepBlock planner">
+          <NavLink to="/planner" className="app-brand" aria-label={t('app.deepblockPlanner')}>
             <span className="app-brand-mark" aria-hidden="true" />
             DeepBlock
           </NavLink>
-          <nav aria-label="Primary" className="flex flex-col gap-1">
+          <nav aria-label={t('app.primary')} className="flex flex-col gap-1">
             {navItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -238,10 +272,12 @@ function DatasetApp() {
         </aside>
         <main id="main-content" tabIndex={-1} className="min-w-0">
           <h1 className="db-page-title">{title}</h1>
-          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted">Loading page…</div>}>
+          <Suspense fallback={<div role="status" className="p-6 text-sm text-muted">{t('app.loadingPage')}</div>}>
             <Routes>
-              <Route path="/" element={<PlannerPage />} />
-              <Route path="/planner" element={<PlannerPage />} />
+              <Route path="/" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
+              <Route path="/planner" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
+              {isTauriRuntime() && <Route path="/recording" element={<RecordingPage />} />}
+              <Route path="/week" element={<WeekPage />} />
               <Route path="/compare" element={<ComparePage />} />
               <Route path="/reality" element={<RealityPage />} />
               <Route path="/review" element={<ReviewPage />} />
@@ -259,17 +295,24 @@ function DatasetApp() {
 }
 
 export default function App() {
+  const { t } = useTranslation();
   const [ready, setReady] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
+    // Fetch the route chunk during discovery. Data requests still wait for
+    // the generation check. Other routes don't pay for the calendar.
+    if (['/', '/planner'].includes(window.location.pathname)) void loadPlanner().catch(() => {});
     void initializeDataset().then(() => { if (active) setReady(true); }).catch((error: unknown) => { if (active) setError(String(error)); });
-    const replaced = () => setChanged(true);
+    const replaced = () => {
+      if (isTauriRuntime()) void changeRecording('stop').catch(() => {});
+      setChanged(true);
+    };
     window.addEventListener(datasetChangedEvent, replaced);
     return () => { active = false; window.removeEventListener(datasetChangedEvent, replaced); };
   }, []);
-  if (changed) return <main className="p-8"><h1>Dataset replaced</h1><p>Reload to view the restored data. Older unsaved drafts remain available under Data recovery in Settings.</p><Button onClick={() => window.location.reload()}>Reload restored data</Button></main>;
-  if (!ready) return <main className="p-8"><p role={error ? 'alert' : undefined}>{error || 'Connecting to planning storage…'}</p>{error && <Button onClick={() => window.location.reload()}>Retry</Button>}</main>;
+  if (changed) return <main className="p-8"><h1>{t('app.datasetReplaced')}</h1><p>{t('app.restoreHint')}</p><Button onClick={() => window.location.reload()}>{t('app.reloadRestoredData')}</Button></main>;
+  if (!ready) return <main className="p-8"><p role={error ? 'alert' : undefined}>{error || t('app.connectingToStorage')}</p>{error && <Button onClick={() => window.location.reload()}>{t('app.retry')}</Button>}</main>;
   return <DatasetApp />;
 }

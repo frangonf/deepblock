@@ -90,14 +90,10 @@ impl AppState {
     }
 
     pub fn load_plan(&self, date: &str) -> AppResult<DayPlan> {
-        validate_date_param(date)?;
-        if let Some(day) = self.store()?.load_day(date)? {
-            Ok(day.plan)
-        } else {
-            let mut plan = DayPlan::new(date.to_string());
-            plan.revisions[0].created_at = format!("{date}T00:00:00.000000");
-            Ok(plan)
-        }
+        Ok(self
+            .store()?
+            .load_plan(date)?
+            .unwrap_or_else(|| DayPlan::bootstrap(date)))
     }
 
     pub fn load_today_plan(&self) -> AppResult<DayPlan> {
@@ -105,8 +101,8 @@ impl AppState {
     }
 
     pub fn save_plan(&self, plan: &DayPlan) -> AppResult<()> {
-        let history = self.load_history(&plan.date)?;
-        self.commit_plan(plan, &history)
+        validate_date_param(&plan.date)?;
+        self.store()?.save_plan(plan)
     }
 
     pub fn commit_plan(&self, plan: &DayPlan, history: &PlanHistory) -> AppResult<()> {
@@ -202,10 +198,11 @@ impl AppState {
         let backlog = backlog.to_vec();
         self.io(move |s| s.save_backlog(&backlog)).await
     }
-    pub async fn commit_plan_async(&self, plan: &DayPlan, history: &PlanHistory) -> AppResult<()> {
-        let plan = plan.clone();
-        let history = history.clone();
-        self.io(move |s| s.commit_plan(&plan, &history)).await
+    pub(crate) async fn commit_edit_async(&self, plan: DayPlan) -> AppResult<DayPlan> {
+        self.io(move |s| s.store()?.commit_edit(plan)).await
+    }
+    pub(crate) async fn step_history_async(&self, date: String, redo: bool) -> AppResult<DayPlan> {
+        self.io(move |s| s.store()?.step_history(&date, redo)).await
     }
     pub async fn save_note_async(&self, date: &str, content: &str) -> AppResult<PathBuf> {
         let date = date.to_string();

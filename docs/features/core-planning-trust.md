@@ -1,5 +1,7 @@
 # Core planning trust
 
+> **Decision record, October 2026.** It explains choices made then. Later work added SQLite storage, multi-day review, calendar files and an MCP adapter, which this page still lists as deferred. The [roadmap](../project-analysis/roadmap-status.md) has the current state.
+
 **Status: implemented.** This records the core reliability/reflection phase and its decisions. Behavior references: [Planner UX](planner-grid-ux.md), [Automatic revisions](automatic-revisions.md), [Storage safety](../storage-and-request-safety.md), and [Configuration](../configuration.md).
 
 ## Goal and boundaries
@@ -20,7 +22,7 @@ Individual CLI/API block mutations still follow configured active-head revision 
 
 Replaced the manual note-save button with a 750 ms debounce and serialized submissions. Navigation/date changes flush queued text; query-cache and per-tab session-storage buffers retain it until acknowledgement. A late acknowledgement cannot clear newer edits or another date's draft. Stale in-flight reads cannot overwrite acknowledged query data. Save status and retry apply to the selected day; unload protection lives in the app shell so it survives leaving Notes.
 
-**Tradeoff:** this is recovery, not cross-client synchronization or durable backup. Note writes remain last-writer-wins across clients. Closing a tab may discard session storage; denied storage leaves only in-memory recovery. Unacknowledged edits trigger a browser unload warning, not a guaranteed final network save.
+**Tradeoff:** this is recovery, not cross-client synchronization or durable backup. Versioned autosaves detect changes from other clients. Legacy unconditional writes still replace the current text. Closing a tab may discard session storage; denied storage leaves only in-memory recovery. Unacknowledged edits trigger a browser unload warning, not a guaranteed final network save.
 
 ### Shared backend discovery and ownership
 
@@ -65,7 +67,7 @@ Local validation covers formatting, lint, typechecks, workspace/frontend builds,
 - MCP, calendar ingestion, and full Kanban lifecycle.
 - Enforced checkout/coaching, idle nudges, and background interventions.
 - Rich-text notes, database migration, broad UI restructuring, and release-pipeline expansion.
-- Cross-client note conflict resolution and automatic backend lifecycle reconciliation.
+- Automatic merging of concurrent note text and automatic backend lifecycle reconciliation.
 - Multi-day reflection until real usage demonstrates a useful workflow.
 
-Next priorities remain validating the voluntary planning/reflection loop with real use and deliberately considering cross-client save semantics. See [Feature gaps](../project-analysis/feature-gap-analysis.md).
+Next priorities remain validating the voluntary planning/reflection loop with real use and deliberately considering cross-client save semantics. See the [roadmap](../project-analysis/roadmap-status.md).

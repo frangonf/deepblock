@@ -23,25 +23,21 @@ pub async fn patch_outcome(
 ) -> AppResult<Json<DayPlan>> {
     let date = resolve_plan_date(query.date)?;
     if date > today_string() {
-        return Err(AppError::BadRequest(
-            "Outcomes can only be recorded for today or past days.".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::outcome_date()));
     }
     if request
         .actual_duration
         .flatten()
         .is_some_and(|minutes| minutes > 1440)
     {
-        return Err(AppError::BadRequest(
-            "Actual duration must be 0–1440 minutes.".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::actual_duration()));
     }
     if request
         .focus_rating
         .flatten()
         .is_some_and(|rating| !(1..=5).contains(&rating))
     {
-        return Err(AppError::BadRequest("Focus rating must be 1–5.".into()));
+        return Err(AppError::BadRequest(crate::messages::focus_rating()));
     }
     let lock = state.lock_for_date(&date);
     let _guard = lock.lock().await;
@@ -50,13 +46,11 @@ pub async fn patch_outcome(
     let before = plan
         .revisions
         .last()
-        .ok_or_else(|| AppError::BadRequest("No active revision".into()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::no_revision()))?
         .blocks[index]
         .clone();
     if before.status == BlockStatus::Cancelled {
-        return Err(AppError::BadRequest(
-            "Cancelled blocks do not need outcomes.".into(),
-        ));
+        return Err(AppError::BadRequest(crate::messages::cancelled_outcome()));
     }
     let mut after = before.clone();
     if let Some(value) = request.actual_duration {
@@ -80,11 +74,9 @@ pub async fn patch_outcome(
     if before == after {
         return Ok(Json(plan));
     }
-    let mut history = state.load_history_async(&date).await?;
-    history.snapshot(&plan);
     let details = block_update_details(&before, &after);
     plan.active_revision_mut()
-        .ok_or_else(|| AppError::BadRequest("No active revision".into()))?
+        .ok_or_else(|| AppError::BadRequest(crate::messages::no_revision()))?
         .blocks[index] = after;
     plan.change_log.push(ChangeLogEntry {
         timestamp: now_timestamp(),
@@ -93,7 +85,7 @@ pub async fn patch_outcome(
         block_label: before.label,
         details,
     });
-    state.commit_plan_async(&plan, &history).await?;
-    state.events.send_refresh("block_outcome_updated");
+    let plan = state.commit_edit_async(plan).await?;
+    state.events.send_day("block_outcome_updated", &plan.date);
     Ok(Json(plan))
 }

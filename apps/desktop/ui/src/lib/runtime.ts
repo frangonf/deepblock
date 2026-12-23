@@ -1,3 +1,4 @@
+import { translate, desktopError } from '@/i18n';
 export type ClientRuntime = 'desktop' | 'web';
 const WEB_SERVER_PORT_CANDIDATES = [8005, 8000] as const;
 
@@ -90,11 +91,15 @@ export async function resolveBrowserApiBaseUrl(explicitBaseUrl?: string) {
 
 export async function invokeTauriCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauriRuntime()) {
-    throw new Error(`Tauri command '${command}' is only available in the desktop shell.`);
+    throw new Error(translate('runtime.desktopOnly'));
   }
 
   const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<T>(command, args);
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw new Error(desktopError(error), { cause: error });
+  }
 }
 
 export async function isNotificationPermissionGranted() {

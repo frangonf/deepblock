@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getPlan, addBlock, getPlanReview, updateBlock, deleteBlock, replanBatch, getDesktopDistributionStatus, downloadBundle, nativeImportPreview, previewImport } from './api';
+import { getPlan, getPlanReview, replanBatch, getDesktopDistributionStatus, downloadBundle, nativeImportPreview, previewImport } from './api';
 
 const native = vi.hoisted(() => ({ enabled: false }));
 // Mock the environment and window
@@ -36,10 +36,10 @@ describe('api', () => {
     const runtime = await import('@/lib/runtime');
     vi.mocked(runtime.invokeTauriCommand).mockResolvedValueOnce(null);
     expect(await nativeImportPreview()).toBeNull();
-    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_import_preview');
+    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_import_preview', { language: 'en' });
     vi.mocked(runtime.invokeTauriCommand).mockResolvedValueOnce(false);
     expect(await downloadBundle(true)).toBe(false);
-    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_export_bundle', {recovery:true});
+    expect(runtime.invokeTauriCommand).toHaveBeenCalledWith('desktop_export_bundle', {recovery:true, language:'en'});
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it('browser import transports the original file without parsing arbitrary numeric metadata', async () => {
@@ -63,15 +63,10 @@ describe('api', () => {
     });
 
     it('sends Content-Type for POST requests with body', async () => {
-      await addBlock({
-        label: 'test',
-        start: '2026-10-01T10:00:00Z',
-        duration: 30,
-        type: 'focus'
-      });
+      await replanBatch({ operations: [{ op: 'delete', block_id: 'abc123' }] });
 
       expect(fetchMock).toHaveBeenCalledWith(
-        'http://localhost:3000/blocks',
+        'http://localhost:3000/plan/replan',
         expect.objectContaining({
           headers: expect.objectContaining({
             'Content-Type': 'application/json'
@@ -94,35 +89,6 @@ describe('api', () => {
       expect(fetchMock).toHaveBeenCalledWith(
         'http://localhost:3000/plan/review?date=2026-01-02',
         expect.any(Object)
-      );
-    });
-
-    it('addBlock passes the target date', async () => {
-      await addBlock({
-        label: 'test',
-        start: '10:00',
-        duration: 30,
-        type: 'focus'
-      }, '2026-01-03');
-      expect(fetchMock).toHaveBeenCalledWith(
-        'http://localhost:3000/blocks?date=2026-01-03',
-        expect.objectContaining({ method: 'POST' })
-      );
-    });
-
-    it('updateBlock passes the target date', async () => {
-      await updateBlock('abc123', { label: 'renamed' }, '2026-01-03');
-      expect(fetchMock).toHaveBeenCalledWith(
-        'http://localhost:3000/blocks/abc123?date=2026-01-03',
-        expect.objectContaining({ method: 'PATCH' })
-      );
-    });
-
-    it('deleteBlock passes the target date', async () => {
-      await deleteBlock('abc123', '2026-01-03');
-      expect(fetchMock).toHaveBeenCalledWith(
-        'http://localhost:3000/blocks/abc123?date=2026-01-03',
-        expect.objectContaining({ method: 'DELETE' })
       );
     });
 

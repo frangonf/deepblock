@@ -44,7 +44,10 @@ The linked feature documents identify automated workflow, compatibility,
 portability, and fault fixtures. Historical stack validation on 2026-10-08 recorded
 Rust/UI/script lint, workflow audits, 137 Rust/Tauri tests, 73 UI unit tests,
 58 Node helper tests, 30 browser flows, and Rust/Tauri plus web builds on Linux
-x86_64. These counts describe that tested source, rather than the current suite.
+x86_64. On 2026-10-09 the data management work passed 147 Rust/Tauri tests, 77 UI
+unit tests, 58 Node helper tests and 32 browser flows on Linux, and its Debian
+bundle built without being installed. These counts describe the tested source,
+rather than the current suite.
 
 [Post-SQLite storage and mock-load measurements](../features/advanced-module-contracts.md#measured-budgets-and-evidence)
 record save latency and endpoint responsiveness on the baseline host. The
@@ -77,8 +80,8 @@ Build on the completed foundations in this order: independent native recording,
 automatic application/remote project context, calibrated intent assessment, then
 reversible workspace assistance. Each new capability needs its own technical and
 ordinary-use evidence before production use. Research prototypes can proceed
-independently. A dedicated current/next-block view, full Kanban, calendar ingestion,
-broad MCP integration, and mobile support remain separate product decisions.
+independently. The current and next block summary is part of Focus. The [proposals](README.md#proposals)
+and mobile support remain separate product decisions.
 
 See [Advanced implementation phases](advanced-deepblock-vision.md#implementation-phases-and-acceptance-criteria)
-and [Feature gaps](feature-gap-analysis.md) for the future work.
+and the [roadmap](roadmap-status.md) for the future work.

@@ -17,7 +17,7 @@ pub fn now_timestamp() -> String {
 pub fn validate_date_param(date: &str) -> AppResult<()> {
     if date.len() != 10 {
         return Err(crate::error::AppError::BadRequest(
-            "Invalid date format".to_string(),
+            crate::messages::date_format(),
         ));
     }
     let chars: Vec<char> = date.chars().collect();
@@ -25,17 +25,17 @@ pub fn validate_date_param(date: &str) -> AppResult<()> {
         if i == 4 || i == 7 {
             if *c != '-' {
                 return Err(crate::error::AppError::BadRequest(
-                    "Invalid date format".to_string(),
+                    crate::messages::date_format(),
                 ));
             }
         } else if !c.is_ascii_digit() {
             return Err(crate::error::AppError::BadRequest(
-                "Invalid date format".to_string(),
+                crate::messages::date_format(),
             ));
         }
     }
     chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
-        .map_err(|_| crate::error::AppError::BadRequest("Invalid calendar date".to_string()))?;
+        .map_err(|_| crate::error::AppError::BadRequest(crate::messages::calendar_date()))?;
     Ok(())
 }
 pub fn today_string() -> String {
@@ -55,6 +55,7 @@ pub struct GlobalState {
     pub mode: InteractionMode,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockType {
@@ -65,6 +66,7 @@ pub enum BlockType {
     Break,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockStatus {
@@ -75,6 +77,7 @@ pub enum BlockStatus {
     Done,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RevisionCopyMode {
@@ -84,6 +87,7 @@ pub enum RevisionCopyMode {
     Empty,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RevisionStrategy {
@@ -94,6 +98,7 @@ pub enum RevisionStrategy {
     Never,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub enum TimeFormat {
     #[serde(rename = "12h")]
@@ -103,6 +108,7 @@ pub enum TimeFormat {
     TwentyFourHour,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct RealityLog {
     #[serde(default)]
@@ -118,6 +124,7 @@ fn default_top_app() -> String {
     "Unknown".to_string()
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Block {
     pub id: String,
@@ -141,6 +148,17 @@ pub struct Block {
 }
 
 impl Block {
+    /// Confirmed blocks keep their time unless the block says otherwise. Cancelled blocks
+    /// occupy no time, so nothing protects them. Keep in step with `isFixed` in the shared UI.
+    pub fn is_fixed(&self) -> bool {
+        self.status != BlockStatus::Cancelled
+            && self
+                .metadata
+                .get("fixed_time")
+                .and_then(|value| value.as_bool())
+                .unwrap_or(self.status == BlockStatus::Confirmed)
+    }
+
     pub fn from_request(request: AddBlockRequest, existing_blocks: &[Block]) -> Self {
         let id = loop {
             let candidate = Uuid::new_v4().to_string()[..8].to_string();
@@ -168,6 +186,7 @@ impl Block {
     }
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Revision {
     pub id: String,
@@ -177,6 +196,7 @@ pub struct Revision {
     pub blocks: Vec<Block>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChangeType {
@@ -187,6 +207,7 @@ pub enum ChangeType {
     Reposition,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ChangeLogEntry {
     pub timestamp: String,
@@ -197,6 +218,7 @@ pub struct ChangeLogEntry {
     pub details: BTreeMap<String, Value>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DayPlan {
     pub schema_version: u8,
@@ -209,6 +231,12 @@ pub struct DayPlan {
 }
 
 impl DayPlan {
+    pub(crate) fn bootstrap(date: &str) -> Self {
+        let mut plan = Self::new(date);
+        plan.revisions[0].created_at = format!("{date}T00:00:00.000000");
+        plan
+    }
+
     pub fn new(date: impl Into<String>) -> Self {
         Self {
             schema_version: 1,
@@ -270,6 +298,7 @@ where
     Option::<T>::deserialize(deserializer).map(Some)
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct UpdateBlockRequest {
     #[serde(
@@ -356,7 +385,8 @@ pub struct MoveBlockRequest {
 /// A single operation inside a `POST /plan/replan` batch. The `op` tag is
 /// deliberately not `type` — flattened block payloads already use `type` for
 /// the block type.
-#[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ReplanOperation {
     Create {
@@ -376,11 +406,16 @@ pub enum ReplanOperation {
     },
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct ReplanRequest {
     /// Optional optimistic precondition: a full snapshot, not just a revision
     /// letter (the active revision can be edited without changing its id).
     pub base_revision: Option<Revision>,
+    /// Optional id chosen by the client for this save. The change log entries
+    /// of the batch carry it as `details.submission_id`, one per operation in
+    /// order, so a client that lost the reply can tell that the save landed.
+    pub submission_id: Option<String>,
     pub reason: Option<String>,
     #[serde(default)]
     pub operations: Vec<ReplanOperation>,
@@ -414,6 +449,7 @@ pub struct ModeRequest {
     pub mode: InteractionMode,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ClientConfigUpdate {
     pub default_revision_copy_mode: Option<RevisionCopyMode>,
@@ -437,6 +473,7 @@ pub struct ClientConfigUpdate {
     pub notify_on_block_end: Option<bool>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ClientConfigResponse {
     pub default_revision_copy_mode: RevisionCopyMode,
@@ -525,11 +562,14 @@ pub struct HealthResponse {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct NoteContentResponse {
     pub content: String,
+    pub version: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SaveNoteRequest {
     pub content: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_version: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -554,11 +594,77 @@ pub struct Backlog {
     pub label: String,
     #[serde(default)]
     pub status: BacklogStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<TaskDetails>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TaskDetails {
+    pub project_id: Option<String>,
+    pub estimate: Option<u16>,
+    pub deadline: Option<String>,
+    pub priority: u8,
+    pub waiting: bool,
+    pub after: Option<String>,
+    pub repeat_days: Option<u16>,
+    pub steps: Vec<TaskStep>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct TaskStep {
+    pub label: String,
+    pub done: bool,
+}
+
+pub fn validate_tasks(tasks: &[Backlog]) -> AppResult<()> {
+    use crate::{error::AppError, messages};
+    let invalid = || AppError::BadRequest(messages::task_details());
+    let by_id: BTreeMap<_, _> = tasks.iter().map(|t| (t.id.as_str(), t)).collect();
+    if by_id.len() != tasks.len() {
+        return Err(invalid());
+    }
+    let mut checked = std::collections::BTreeSet::new();
+    for task in tasks {
+        let Some(d) = &task.details else {
+            continue;
+        };
+        if d.priority > 3
+            || matches!(d.estimate, Some(0 | 1441..))
+            || matches!(d.repeat_days, Some(0 | 366..))
+            || d.steps.len() > 100
+            || d.steps
+                .iter()
+                .any(|s| s.label.trim().is_empty() || s.label.len() > 1024)
+        {
+            return Err(invalid());
+        }
+        if let Some(date) = &d.deadline {
+            validate_date_param(date)?;
+        }
+        let mut path = std::collections::BTreeSet::new();
+        let mut cursor = task;
+        while !checked.contains(&cursor.id) {
+            if !path.insert(&cursor.id) {
+                return Err(invalid());
+            }
+            let Some(parent) = cursor.details.as_ref().and_then(|v| v.after.as_deref()) else {
+                break;
+            };
+            cursor = by_id.get(parent).ok_or_else(invalid)?;
+        }
+        checked.extend(path);
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct UpdateBacklogTaskRequest {
     pub status: BacklogStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<Backlog>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<TaskDetails>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -629,6 +735,8 @@ pub struct VarianceReport {
     pub variance_type: VarianceType,
     pub severity: VarianceSeverity,
     pub suggestion: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion_code: Option<String>,
     #[serde(default)]
     pub data: BTreeMap<String, Value>,
 }

@@ -17,6 +17,14 @@ APT::Update::Error-Mode "any";
 APT::Keep-Downloaded-Packages "true";
 Binary::apt::APT::Keep-Downloaded-Packages "true";
 EOF
+    # Hosted Ubuntu includes unrelated vendor feeds that can fail the entire
+    # update. CI needs only the official signed distribution sources.
+    if [[ -f "$root/etc/apt/sources.list.d/ubuntu.sources" && -f "$root/etc/apt/apt-mirrors.txt" ]]; then
+      run_privileged tee -a "$root/etc/apt/apt.conf.d/99deepblock-ci" >/dev/null <<'EOF'
+Dir::Etc::sourcelist "sources.list.d/ubuntu.sources";
+Dir::Etc::sourceparts "-";
+EOF
+    fi
     # Debian's container cleanup hook otherwise deletes archives before caching.
     run_privileged rm -f "$root/etc/apt/apt.conf.d/docker-clean"
     # GitHub's Ubuntu runner uses mirror+file with Azure first. Avoid that

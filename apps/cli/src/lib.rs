@@ -2,9 +2,10 @@ mod activitywatch;
 mod cli;
 mod client;
 mod output;
+mod tui;
 
 use anyhow::{Result, anyhow};
-use clap::Parser;
+use deepblock_server::messages::{in_language, spanish, text};
 
 use crate::{
     cli::{ArtifactCommand, AwCommand, BacklogCommand, Cli, Command, ConfigCommand, NoteCommand},
@@ -16,7 +17,41 @@ use crate::{
 };
 
 pub async fn run() -> Result<()> {
-    let cli = Cli::parse();
+    let language = std::env::var("DEEPBLOCK_LANGUAGE").unwrap_or_default();
+    in_language(&language, async {
+        let cli = Cli::parse_localized();
+        let result = execute(cli).await;
+        // Render while the per-command language is still in scope.
+        if spanish() {
+            result.map_err(|error| {
+                let Some(http) = error.downcast_ref::<reqwest::Error>() else {
+                    return anyhow!("{error:#}");
+                };
+                let message = if http.is_timeout() {
+                    "Se agotó el tiempo de espera del servidor"
+                } else if http.is_connect() {
+                    "No se pudo conectar con el servidor"
+                } else if http.is_decode() {
+                    "No se pudo interpretar la respuesta del servidor"
+                } else {
+                    "Falló la solicitud al servidor"
+                };
+                if let Some(status) = http.status() {
+                    anyhow!("{message} (HTTP {})", status.as_u16())
+                } else if let Some(url) = http.url() {
+                    anyhow!("{message} ({})", url.origin().ascii_serialization())
+                } else {
+                    anyhow!(message)
+                }
+            })
+        } else {
+            result
+        }
+    })
+    .await
+}
+
+async fn execute(cli: Cli) -> Result<()> {
     // Resolve only for HTTP commands. Local recovery (`stop`) must work
     // even when the storage owner's health endpoint is unresponsive.
     let client_base_url = || resolve_base_url(cli.server.clone());
@@ -53,7 +88,10 @@ pub async fn run() -> Result<()> {
                 && request.focus_rating.is_none()
                 && request.completed.is_none()
             {
-                return Err(anyhow!("Provide feedback or an explicit --clear-* flag"));
+                return Err(anyhow!(text(
+                    "Provide feedback or an explicit --clear-* flag",
+                    "Indica un resultado o usa una opción --clear-*"
+                )));
             }
             let date = date.unwrap_or_else(deepblock_server::models::today_string);
             let client = DeepBlockClient::new(client_base_url().await?);
@@ -69,6 +107,9 @@ pub async fn run() -> Result<()> {
             use deepblock_server::{config::DeepBlockPaths, storage};
             let paths = DeepBlockPaths::resolve()?;
             tokio::task::spawn_blocking(move || match command {
+                StorageCommand::ExportText { destination } => {
+                    storage::export_text_offline(&paths, &destination)
+                }
                 StorageCommand::Export { destination } => {
                     storage::export_offline(&paths, &destination)
                 }
@@ -85,7 +126,57 @@ pub async fn run() -> Result<()> {
                 } => storage::restore_backup(&source, &destination),
             })
             .await??;
-            println!("Storage operation completed.");
+            println!(
+                "{}",
+                text(
+                    "Storage operation completed.",
+                    "Operación de almacenamiento completada."
+                )
+            );
+        }
+        Command::Tui { date } => {
+            if cli.json {
+                anyhow::bail!(text(
+                    "Use list or replan for JSON output",
+                    "Usa list o replan para obtener JSON"
+                ));
+            }
+            tui::run(
+                client_base_url().await?,
+                date.unwrap_or_else(deepblock_server::models::today_string),
+            )
+            .await?;
+        }
+        Command::Replan { date, apply } => {
+            use deepblock_server::models::{ReplanRequest, today_string, validate_date_param};
+            let date = date.unwrap_or_else(today_string);
+            validate_date_param(&date)?;
+            let mut request: ReplanRequest = serde_json::from_reader(std::io::stdin().lock())?;
+            if request.operations.is_empty() {
+                anyhow::bail!(text("No operations supplied", "Faltan operaciones"));
+            }
+            let client = DeepBlockClient::new(client_base_url().await?);
+            let plan = client.get_plan(Some(&date)).await?;
+            if request.base_revision.is_none() {
+                request.base_revision = plan.active_revision().cloned();
+            }
+            let preview = deepblock_server::routes::plans::preview_replan(&plan, request.clone())?;
+            let result = if apply {
+                if date < today_string() {
+                    anyhow::bail!(text(
+                        "Past days are read-only",
+                        "Los días anteriores son de solo lectura"
+                    ));
+                }
+                client.replan(&date, &request).await?
+            } else {
+                preview
+            };
+            if cli.json {
+                print_json(&result)?;
+            } else {
+                print_plan(&result);
+            }
         }
         Command::List { date } => {
             let client = DeepBlockClient::new(client_base_url().await?);
@@ -97,12 +188,13 @@ pub async fn run() -> Result<()> {
             }
         }
         Command::Add {
+            date,
             label,
             start,
             duration,
             block_type,
         } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.add_block(label, start, duration, block_type).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -111,6 +203,7 @@ pub async fn run() -> Result<()> {
             }
         }
         Command::Edit {
+            date,
             block_id,
             label,
             start,
@@ -122,7 +215,7 @@ pub async fn run() -> Result<()> {
             next_action,
             content_path,
         } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let request = deepblock_server::models::UpdateBlockRequest {
                 project_id: None,
                 goal_id: None,
@@ -146,8 +239,8 @@ pub async fn run() -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Delete { block_id } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Delete { date, block_id } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.delete_block(&block_id).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -156,10 +249,11 @@ pub async fn run() -> Result<()> {
             }
         }
         Command::Move {
+            date,
             block_id,
             direction,
         } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.move_block(&block_id, direction).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -167,8 +261,12 @@ pub async fn run() -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Reposition { block_id, start } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Reposition {
+            date,
+            block_id,
+            start,
+        } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = client.reposition_block(&block_id, start).await?;
             if cli.json {
                 print_json(&plan)?;
@@ -176,8 +274,8 @@ pub async fn run() -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Artifact { command } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Artifact { date, command } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_schedule(date)?;
             let plan = match command {
                 ArtifactCommand::Add { block_id, artifact } => {
                     client.add_artifact(&block_id, artifact).await?
@@ -201,13 +299,26 @@ pub async fn run() -> Result<()> {
                 print_plan(&plan);
             }
         }
-        Command::Compare { base, compare } => {
-            let client = DeepBlockClient::new(client_base_url().await?);
+        Command::Compare {
+            date,
+            base,
+            compare,
+        } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_date(date)?;
             let comparison = client.compare(base, compare).await?;
             if cli.json {
                 print_json(&comparison)?;
             } else {
-                println!("{}", comparison.summary);
+                if spanish() {
+                    println!(
+                        "Añadidos: {}, eliminados: {}, modificados: {}",
+                        comparison.added.len(),
+                        comparison.removed.len(),
+                        comparison.modified.len()
+                    );
+                } else {
+                    println!("{}", comparison.summary);
+                }
             }
         }
         Command::Undo => {
@@ -247,8 +358,14 @@ pub async fn run() -> Result<()> {
                         println!("{}", response.content);
                     }
                 }
-                NoteCommand::Save { date, content } => {
-                    let response = client.save_note(date.as_deref(), content).await?;
+                NoteCommand::Save {
+                    date,
+                    content,
+                    base_version,
+                } => {
+                    let response = client
+                        .save_note(date.as_deref(), content, base_version)
+                        .await?;
                     if cli.json {
                         print_json(&response)?;
                     } else {
@@ -291,9 +408,10 @@ pub async fn run() -> Result<()> {
                         && notify_on_block_start.is_none()
                         && notify_on_block_end.is_none()
                     {
-                        return Err(anyhow!(
-                            "config set requires at least one notification flag"
-                        ));
+                        return Err(anyhow!(text(
+                            "config set requires at least one notification flag",
+                            "config set requiere al menos una opción de notificación"
+                        )));
                     }
 
                     let config = client
@@ -319,7 +437,12 @@ pub async fn run() -> Result<()> {
             if cli.json {
                 print_json(&response)?;
             } else {
-                println!("mode: {:?}", response.mode);
+                use deepblock_server::models::InteractionMode;
+                let mode = match response.mode {
+                    InteractionMode::Focus => text("Focus", "concentración"),
+                    InteractionMode::Reflect => text("Reflect", "reflexión"),
+                };
+                println!("{}: {mode}", text("mode", "modo"));
             }
         }
         Command::Aw { command } => match command {
@@ -352,11 +475,40 @@ pub async fn run() -> Result<()> {
             if cli.json {
                 print_json(&serde_json::json!({ "status": "stopped" }))?;
             } else {
-                println!("server stop signal sent");
+                println!(
+                    "{}",
+                    text(
+                        "server stop signal sent",
+                        "Se ha enviado la señal de parada al servidor"
+                    )
+                );
             }
         }
-        Command::Review => {
+        Command::RestoreRevision {
+            source,
+            blocks,
+            date,
+            apply,
+        } => {
+            let date = date.unwrap_or_else(deepblock_server::models::today_string);
+            deepblock_server::models::validate_date_param(&date)?;
             let client = DeepBlockClient::new(client_base_url().await?);
+            let mut plan = client.get_plan(Some(&date)).await?;
+            let result = client
+                .restore_revision(&plan, &source, &blocks, apply)
+                .await?;
+            if cli.json {
+                print_json(&result)?;
+            } else {
+                if !apply {
+                    println!("{}", text("Preview only", "Solo vista previa"));
+                }
+                plan.revisions = vec![result];
+                print_plan(&plan);
+            }
+        }
+        Command::Review { date } => {
+            let client = DeepBlockClient::new(client_base_url().await?).for_date(date)?;
             let review = client.review().await?;
             if cli.json {
                 print_json(&review)?;
@@ -376,15 +528,16 @@ pub async fn run() -> Result<()> {
         Command::Open => {
             let client = DeepBlockClient::new(client_base_url().await?);
             if client.health().await.is_err() {
-                return Err(anyhow!(
-                    "server is not reachable; run `deepb serve` or `mise run dev:server` first"
-                ));
+                return Err(anyhow!(text(
+                    "server is not reachable; run `deepb serve` or `mise run dev:server` first",
+                    "No se puede conectar al servidor. Ejecuta primero `deepb serve` o `mise run dev:server`"
+                )));
             }
             client.open_ui()?;
             if cli.json {
                 print_json(&serde_json::json!({ "status": "opened", "url": client.ui_url() }))?;
             } else {
-                println!("opened {}", client.ui_url());
+                println!("{} {}", text("opened", "Se abrió"), client.ui_url());
             }
         }
     }

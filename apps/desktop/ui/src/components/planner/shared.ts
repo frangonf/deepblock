@@ -1,3 +1,4 @@
+import { translate } from '@/i18n';
 import type { Block, BlockType, RevisionCopyMode } from '@/lib/api';
 import type { BlockStatus } from '@/lib/api';
 import { formatTime, parseTime } from '@/lib/utils';
@@ -5,6 +6,13 @@ import { formatTime, parseTime } from '@/lib/utils';
 export const typeOptions: BlockType[] = ['focus', 'shallow', 'urgent', 'break'];
 export const statusOptions: BlockStatus[] = ['proposed', 'confirmed', 'cancelled', 'done'];
 export const copyModeOptions: RevisionCopyMode[] = ['all', 'from_now', 'empty'];
+export function copyModeLabels(): Record<RevisionCopyMode, string> {
+  return {
+    all: translate('planner.allBlocks'),
+    from_now: translate('planner.blocksFromNowOn'),
+    empty: translate('planner.noBlocks'),
+  };
+}
 
 export function labelTone(type: BlockType) {
   return `block-type block-type--${type}`;

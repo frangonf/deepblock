@@ -27,4 +27,24 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.*', 'src/setupTests.ts'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        {
+          selector: 'JSXText[value=/[a-zA-Z]/]:not([value=/^\\s*(DeepBlock|ActivityWatch|English|Español)\\s*$/])',
+          message: 'Use a translated message for visible text.',
+        },
+        {
+          selector: 'JSXAttribute[name.name=/^(aria-label|aria-description|aria-valuetext|title|placeholder|alt|description|label|emptyLabel)$/] > Literal[value=/[a-zA-Z]/]',
+          message: 'Translate visible attributes and accessible names.',
+        },
+        {
+          selector: 'JSXExpressionContainer > Literal[value=/[a-zA-Z]/], CallExpression[callee.object.name="toast"] > Literal, NewExpression[callee.name="Error"] > Literal',
+          message: 'Use a translation key for UI messages.',
+        },
+      ],
+    },
+  },
 ]);

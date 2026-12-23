@@ -1,5 +1,6 @@
 packages:
   - apps/desktop/ui
+  - scripts/openapi
 
 minimumReleaseAge: 1440
 

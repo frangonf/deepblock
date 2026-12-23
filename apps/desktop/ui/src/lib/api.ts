@@ -1,9 +1,11 @@
+import type { components } from './contract';
+import { translate, requestError, language, fetchLocal } from '@/i18n';
 import { assertDataset, ensureDataset, retireDataset, checkDataset } from '@/lib/dataset';
 import { invokeTauriCommand, isTauriRuntime, resolveBrowserApiBaseUrl } from '@/lib/runtime';
 
-export type BlockType = 'focus' | 'shallow' | 'urgent' | 'break';
-export type BlockStatus = 'proposed' | 'confirmed' | 'cancelled' | 'done';
-export type RevisionCopyMode = 'all' | 'from_now' | 'empty';
+export type BlockType = components['schemas']['BlockType'];
+export type BlockStatus = components['schemas']['BlockStatus'];
+export type RevisionCopyMode = components['schemas']['RevisionCopyMode'];
 export type InteractionMode = 'focus' | 'reflect';
 export type BacklogStatus = 'todo' | 'inprogress' | 'done';
 export type ModulesResponse = { api_version: number; modules: Array<{ module_id: string; state: string; provider_id: string | null; failures: number; queued: number }> };
@@ -29,44 +31,11 @@ export function saveContext(base: ContextCatalog, catalog: ContextCatalog): Prom
   return apiFetch('/context', { method: 'PUT', body: JSON.stringify({ base, catalog }) });
 }
 
-export type RealityLog = {
-  total_active_seconds: number;
-  focus_score: number;
-  top_app: string;
-  category_breakdown: Record<string, number>;
-};
+export type Block = components['schemas']['Block'];
 
-export type Block = {
-  id: string;
-  label: string;
-  start: string;
-  duration: number;
-  type: BlockType;
-  status: BlockStatus;
-  created_at: string;
-  metadata: Record<string, unknown>;
-  content_path: string | null;
-  focus_rating: number | null;
-  actual_duration: number | null;
-  next_action: string | null;
-  artifacts: string[];
-  reality: RealityLog | null;
-};
+export type Revision = components['schemas']['Revision'];
 
-export type Revision = {
-  id: string;
-  created_at: string;
-  reason: string | null;
-  blocks: Block[];
-};
-
-export type DayPlan = {
-  schema_version: number;
-  date: string;
-  revisions: Revision[];
-  note_path: string | null;
-  change_log: Array<Record<string, unknown>>;
-};
+export type DayPlan = components['schemas']['DayPlan'];
 
 export type BlockDiff = {
   block_id: string;
@@ -95,6 +64,7 @@ export type VarianceReport = {
   variance_type: VarianceType;
   severity: VarianceSeverity;
   suggestion: string;
+  suggestion_code?: string;
   data: Record<string, unknown>;
 };
 
@@ -115,7 +85,19 @@ export type PlanReviewResponse = {
 };
 
 
+export type TaskDetails = {
+  project_id: string | null;
+  deadline: string | null;
+  priority: number;
+  estimate: number | null;
+  waiting: boolean;
+  after: string | null;
+  repeat_days: number | null;
+  steps: { label: string; done: boolean }[];
+};
+
 export type BacklogItem = {
+  details?: TaskDetails;
   id: string;
   label: string;
   status: BacklogStatus;
@@ -126,6 +108,7 @@ export type EnsureNoteResponse = {
 };
 
 export type NoteContentResponse = {
+  version: string;
   content: string;
 };
 
@@ -147,7 +130,7 @@ export type DesktopDistributionStatus = {
     installed: boolean;
     managed_by_deepblock: boolean;
     blocked_by_existing_entry: boolean;
-    shell_path_hint: string | null;
+    shell_path_directory: string | null;
   };
   activitywatch: {
     enabled: boolean;
@@ -203,27 +186,7 @@ export type ActivityWatchSummary = {
   };
 };
 
-export type ClientConfig = {
-  default_revision_copy_mode: RevisionCopyMode;
-  revision_strategy: 'manual' | 'timed' | 'every_change' | 'never';
-  revision_grace_minutes: number;
-  start_hour: number;
-  end_hour: number;
-  pixels_per_minute: number;
-  show_current_time_line: boolean;
-  toast_duration_ms: number;
-  time_format: '12h' | '24h';
-  default_duration: number;
-  default_type: BlockType;
-  rounding_interval: number;
-  min_duration: number;
-  max_duration: number;
-  notifications_enabled: boolean;
-  notify_minutes_before: number;
-  notify_on_block_start: boolean;
-  notify_on_block_end: boolean;
-  server_version: string;
-};
+export type ClientConfig = components['schemas']['ClientConfigResponse'];
 
 const explicitApiBaseUrl = import.meta.env.VITE_API_BASE as string | undefined;
 const fallbackWsUrl = import.meta.env.VITE_WS_URL as string | undefined;
@@ -250,12 +213,13 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   assertDataset();
   const headers: Record<string, string> = {
     'x-deepblock-dataset-generation': generation,
+    'Accept-Language': language(),
     ...(init?.headers as Record<string, string> ?? {}),
   };
   if (init?.body) {
     headers['Content-Type'] = headers['Content-Type'] ?? 'application/json';
   }
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetchLocal(`${baseUrl}${path}`, {
     ...init,
     headers,
   });
@@ -266,10 +230,14 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message = await response.text();
     if (response.status === 409) await checkDataset(baseUrl);
-    throw new Error(message || `${response.status} ${response.statusText}`);
+    throw new Error(requestError(message || `${response.status} ${response.statusText}`, response.status));
   }
 
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    throw new Error(translate('errors.invalidResponse'), { cause: error });
+  }
 }
 
 export async function getDesktopMetadata(): Promise<DesktopMetadata> {
@@ -289,7 +257,7 @@ export async function getDesktopDistributionStatus(): Promise<DesktopDistributio
         installed: false,
         managed_by_deepblock: false,
         blocked_by_existing_entry: false,
-        shell_path_hint: null,
+        shell_path_directory: null,
       },
       activitywatch: {
         enabled: status.enabled,
@@ -310,7 +278,7 @@ export async function getDesktopDistributionStatus(): Promise<DesktopDistributio
 
 export async function installBundledDesktopCli(): Promise<DesktopDistributionStatus> {
   if (!isTauriRuntime()) {
-    throw new Error('Bundled desktop tools are only available in the Tauri desktop app.');
+    throw new Error(translate('api.desktopOnly'));
   }
 
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_install_bundled_cli');
@@ -318,7 +286,7 @@ export async function installBundledDesktopCli(): Promise<DesktopDistributionSta
 
 export async function launchBundledActivityWatch(): Promise<DesktopDistributionStatus> {
   if (!isTauriRuntime()) {
-    throw new Error('Bundled ActivityWatch controls are only available in the Tauri desktop app.');
+    throw new Error(translate('api.activityWatchDesktopOnly'));
   }
 
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_launch_bundled_activitywatch');
@@ -357,37 +325,33 @@ export async function setMode(mode: InteractionMode): Promise<ModeResponse> {
   });
 }
 
-export async function getPlan(date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(date ? `/plan/${date}` : '/plan/today');
+export type ProjectEstimate = {
+  start: string;
+  end: string;
+  eligible: number;
+  reported: number;
+  days: number;
+  median_ratio: number | null;
+  suggested_minutes: number | null;
+};
+
+export function getProjectEstimate(project: string, minutes: number, signal: AbortSignal) {
+  const params = new URLSearchParams({ project, minutes: String(minutes) });
+  return apiFetch<ProjectEstimate>(`/review/estimate?${params}`, { signal });
+}
+
+type CalendarBlock = Pick<Block, 'id' | 'label' | 'start' | 'duration'> & { task_id?: string };
+export function getCalendar(start: string, end: string, signal: AbortSignal) {
+  return apiFetch<Record<string, CalendarBlock[]>>(`/plan/calendar?${new URLSearchParams({ start, end })}`, { signal });
+}
+
+export async function getPlan(date?: string, signal?: AbortSignal, active = false): Promise<DayPlan> {
+  return apiFetch<DayPlan>(`/plan/${date ?? 'today'}${active ? '?active=true' : ''}`, { signal });
 }
 
 function withDate(path: string, date?: string): string {
   if (!date) return path;
   return `${path}${path.includes('?') ? '&' : '?'}date=${date}`;
-}
-
-export async function addBlock(payload: {
-  label: string;
-  start: string;
-  duration: number;
-  type: BlockType;
-  status?: BlockStatus;
-  focus_rating?: number | null;
-  actual_duration?: number | null;
-  next_action?: string | null;
-  content_path?: string | null;
-}, date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate('/blocks', date), {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function updateBlock(blockId: string, payload: Record<string, unknown>, date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate(`/blocks/${blockId}`, date), {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
 }
 
 export type BlockOutcome = {
@@ -402,12 +366,6 @@ export async function saveBlockOutcome(blockId: string, payload: BlockOutcome, d
   });
 }
 
-export async function deleteBlock(blockId: string, date?: string): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate(`/blocks/${blockId}`, date), {
-    method: 'DELETE',
-  });
-}
-
 export async function revisePlan(payload: { reason?: string; copy_mode?: RevisionCopyMode }): Promise<DayPlan> {
   return apiFetch<DayPlan>('/plan/revise', {
     method: 'POST',
@@ -415,27 +373,48 @@ export async function revisePlan(payload: { reason?: string; copy_mode?: Revisio
   });
 }
 
-export type ReplanBatchOperation =
-  | {
-      op: 'create';
-      block_id?: string;
-      label: string;
-      start: string;
-      duration: number;
-      type: BlockType;
-      status?: BlockStatus;
-      focus_rating?: number | null;
-      next_action?: string | null;
-      content_path?: string | null;
-    }
-  | { op: 'update'; block_id: string } & Record<string, unknown>
-  | { op: 'delete'; block_id: string };
+export type ScheduleProposal = {
+  source: string;
+  block: Block;
+  dates: string[];
+  kind: 'move' | 'repeat';
+  start: string;
+  latest: string | null;
+};
+
+export function scheduleBlock(proposal: ScheduleProposal, fingerprint?: string) {
+  return apiFetch<{ slots: Record<string, string | null>; repeated: Record<string, string>; fingerprint: string }>('/plan/schedule', {
+    method: 'POST',
+    body: JSON.stringify({ proposal, mode: fingerprint ? 'commit' : 'preview', fingerprint }),
+  });
+}
+
+export type RestoreRequest = {
+  block_ids?: string[];
+  base_revision: Revision;
+  source_revision: Revision;
+  mode: 'preview' | 'commit';
+};
+
+export async function restoreRevision(payload: RestoreRequest, date: string): Promise<Revision> {
+  return apiFetch<Revision>(withDate('/plan/restore-revision', date), {
+    method: 'POST',
+    // Older servers ignore unknown fields. Use an explicit selective mode
+    // so they reject the request before performing a whole-day restore.
+    body: JSON.stringify(payload.block_ids
+      ? { ...payload, mode: payload.mode + '_selected' }
+      : payload),
+  });
+}
+
+export type ReplanBatchOperation = components['schemas']['ReplanOperation'];
 
 export async function replanBatch(
-  payload: { reason?: string; base_revision?: Revision; copy_mode?: RevisionCopyMode; operations: ReplanBatchOperation[] },
+  payload: components['schemas']['ReplanRequest'],
   date?: string,
+  active = false,
 ): Promise<DayPlan> {
-  return apiFetch<DayPlan>(withDate('/plan/replan', date), {
+  return apiFetch<DayPlan>(withDate(active ? '/plan/replan?active=true' : '/plan/replan', date), {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -506,6 +485,12 @@ export async function updateBacklogTask(taskId: string, status: BacklogStatus): 
   });
 }
 
+export function saveTaskDetails(base: BacklogItem, details: TaskDetails) {
+  return apiFetch<BacklogItem[]>('/backlog/' + encodeURIComponent(base.id), {
+    method: 'PATCH', body: JSON.stringify({ base, details, status: base.status }),
+  });
+}
+
 export async function deleteBacklogTask(taskId: string): Promise<BacklogItem[]> {
   return apiFetch<BacklogItem[]>(`/backlog/${taskId}`, {
     method: 'DELETE',
@@ -522,10 +507,10 @@ export async function getNote(date: string): Promise<NoteContentResponse> {
   return apiFetch<NoteContentResponse>(`/notes/${date}`);
 }
 
-export async function saveNote(date: string, content: string): Promise<NoteContentResponse> {
+export async function saveNote(date: string, content: string, baseVersion: string): Promise<NoteContentResponse> {
   return apiFetch<NoteContentResponse>(`/notes/${date}`, {
     method: 'PUT',
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, base_version: baseVersion }),
   });
 }
 
@@ -533,7 +518,7 @@ export async function getConfig(): Promise<ClientConfig> {
   return apiFetch<ClientConfig>('/config');
 }
 
-export async function patchConfig(payload: Partial<ClientConfig>): Promise<ClientConfig> {
+export async function patchConfig(payload: components['schemas']['ClientConfigUpdate']): Promise<ClientConfig> {
   return apiFetch<ClientConfig>('/config', {
     method: 'PATCH',
     body: JSON.stringify(payload),
@@ -542,28 +527,57 @@ export async function patchConfig(payload: Partial<ClientConfig>): Promise<Clien
 
 export async function initializeDataset() { return ensureDataset(await apiBaseUrl()); }
 export async function refreshDatasetIdentity() { return checkDataset(await apiBaseUrl()); }
-export type StorageStatus = { generation: string; recovery_available: boolean; unavailable: boolean };
+export type StorageStatus = components['schemas']['StorageStatus'];
 export type StorageCounts = { days: number; revisions: number; intent_snapshots: number; backlog_items: number; projects: number; goals: number; notes: number; first_date: string | null; last_date: string | null };
 export type ImportPreview = { preview_id: string; current: StorageCounts; incoming: StorageCounts; notes_added: string[]; notes_overwritten: string[]; notes_removed: string[]; configuration_included: boolean };
+export type SearchHit = {kind: 'note' | 'block' | 'task'; date: string | null; id: string | null; text:string};
+export function searchJournal(query:string) {
+  return apiFetch<SearchHit[]>('/search',{method:'POST',body:JSON.stringify({query})});
+}
+
 export function getStorageStatus(): Promise<StorageStatus> { return apiFetch('/storage/status'); }
 export function previewRecovery(): Promise<ImportPreview> { return apiFetch('/storage/recovery/preview', { method: 'POST' }); }
 export async function previewImport(file: File): Promise<ImportPreview | null> {
-  if (isTauriRuntime()) return invokeTauriCommand<ImportPreview | null>('desktop_import_preview');
-  if (file.size > 1024 * 1024 * 1024) throw new Error('Import exceeds 1 GiB.');
+  if (isTauriRuntime()) return invokeTauriCommand<ImportPreview | null>('desktop_import_preview', { language: language() });
+  if (file.size > 1024 * 1024 * 1024) throw new Error(translate('api.importExceeds1GiB'));
   return apiFetch('/storage/import/preview', { method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file });
 }
-export async function nativeImportPreview(): Promise<ImportPreview | null> { return invokeTauriCommand('desktop_import_preview'); }
+export async function nativeImportPreview(): Promise<ImportPreview | null> { return invokeTauriCommand('desktop_import_preview', { language: language() }); }
 export async function commitImport(previewId: string) {
   const result = await apiFetch<{ generation: string }>('/storage/import/commit', { method: 'POST', body: JSON.stringify({preview_id: previewId}) });
   retireDataset();
   return result;
 }
+export function acceptCapture(id:string,label:string) {
+  return apiFetch<BacklogItem>('/capture',{method:'POST',body:JSON.stringify({id,label})});
+}
+export function previewSnapshot(bytes:ArrayBuffer) {
+  return apiFetch<ImportPreview>('/storage/import/preview',{method:'POST', headers:{'Content-Type':'application/octet-stream'},body:bytes});
+}
+export async function snapshotBytes() {
+  const base=await apiBaseUrl();
+  await checkDataset(base);
+  assertDataset();
+  const response=await fetchLocal(base+'/storage/export',{cache:'no-store'});
+  if(!response.ok || !response.body) throw new TypeError();
+  const reader=response.body.getReader();
+  const chunks:BlobPart[]=[];
+  let size=0;
+  for(;;) {
+    const {value,done}=await reader.read();
+    if(done) {await checkDataset(base);assertDataset();return new Blob(chunks).arrayBuffer();}
+    size+=value.length;
+    if(size>10*1024*1024){await reader.cancel();throw new RangeError();}
+    chunks.push(value);
+  }
+}
+
 export async function downloadBundle(recovery = false): Promise<boolean> {
-  if (isTauriRuntime()) return invokeTauriCommand<boolean>('desktop_export_bundle', { recovery });
+  if (isTauriRuntime()) return invokeTauriCommand<boolean>('desktop_export_bundle', { recovery, language: language() });
   const base = await apiBaseUrl();
   assertDataset();
-  const response = await fetch(`${base}/storage/${recovery ? 'recovery' : 'export'}`);
-  if (!response.ok) throw new Error(await response.text());
+  const response = await fetchLocal(`${base}/storage/${recovery ? 'recovery' : 'export'}`, { headers: { 'Accept-Language': language() } });
+  if (!response.ok) throw new Error(requestError(await response.text()));
   const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement('a');
   anchor.href = url; anchor.download = recovery ? 'deepblock-recovery.zip' : 'deepblock-export.zip';

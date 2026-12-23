@@ -5,6 +5,10 @@ on:
 
 permissions: {}
 
+env:
+  # Runners start with an empty mbx cache, so build packages with plain Cargo.
+  MBX_DISABLE: '1'
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false

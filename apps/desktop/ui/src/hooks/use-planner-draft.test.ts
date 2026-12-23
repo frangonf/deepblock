@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { Block, Revision } from '@/lib/api';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Block, DayPlan, Revision } from '@/lib/api';
 import { usePlannerDraft } from './use-planner-draft';
 
 const block: Block = {
@@ -12,7 +12,37 @@ const revision: Revision = { id: 'A', created_at: '2026-10-01T00:00:00', reason:
 const date = '2026-10-01';
 
 describe('planner draft safety', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
+
+  it('replays a whole template and a later edit, and drops redo on a new edit', () => {
+    const { result } = renderHook(() => usePlannerDraft(date, revision, false));
+    act(() => result.current.addTemplate([
+      { label: 'One', start: '11:00', duration: 30, type: 'focus' },
+      { label: 'Two', start: '12:00', duration: 30, type: 'break' },
+    ]));
+    act(() => result.current.update('work', { label: 'Revised' }));
+    act(() => result.current.undo());
+    act(() => result.current.undo());
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.canRedo).toBe(true);
+    act(() => result.current.redo());
+    expect(result.current.blocks.map(item => item.label)).toEqual(['Work', 'One', 'Two']);
+    act(() => result.current.redo());
+    expect(result.current.blocks[0].label).toBe('Revised');
+    expect(result.current.canRedo).toBe(false);
+    act(() => result.current.undo());
+    act(() => result.current.update('work', { label: 'Different' }));
+    expect(result.current.canRedo).toBe(false);
+  });
+
+  it('does not partially apply invalid template blocks', () => {
+    const { result } = renderHook(() => usePlannerDraft(date, revision, false));
+    expect(() => result.current.addTemplate([
+      { label: 'Valid', start: '11:00', duration: 30, type: 'focus' },
+      { label: 'Overflow', start: '23:45', duration: 30, type: 'break' },
+    ])).toThrow('24:00');
+    expect(result.current.dirty).toBe(false);
+  });
 
   it('counts affected blocks and clears drafts that return to the saved plan', () => {
     const { result } = renderHook(() => usePlannerDraft(date, revision, false));
@@ -48,6 +78,24 @@ describe('planner draft safety', () => {
     });
     expect(result.current.blocks[0]).toMatchObject({ label: 'Renamed', start: '10:00' });
     expect(result.current.operations).toHaveLength(2);
+  });
+
+  it('undoes a whole scheduling gesture after reload without discarding earlier edits', () => {
+    const neighbor = { ...block, id: 'meeting', label: 'Meeting', start: '09:30' };
+    const day = { ...revision, blocks: [block, neighbor] };
+    const first = renderHook(() => usePlannerDraft(date, day, false));
+    act(() => first.result.current.update('work', { label: 'Renamed' }));
+    act(() => first.result.current.updateMany([
+      { blockId: 'work', payload: { duration: 45 } },
+      { blockId: 'meeting', payload: { label: 'Moved meeting' } },
+    ]));
+    expect(first.result.current.blocks[1]).toMatchObject({ label: 'Moved meeting', start: '09:45' });
+    first.unmount();
+
+    const recovered = renderHook(() => usePlannerDraft(date, day, false));
+    act(() => recovered.result.current.undo());
+    expect(recovered.result.current.blocks).toEqual([{ ...block, label: 'Renamed' }, neighbor]);
+    expect(recovered.result.current.operations).toEqual([{ type: 'update', blockId: 'work', payload: { label: 'Renamed' } }]);
   });
 
   it('rejects a compound move atomically before changing the retained draft', () => {
@@ -140,8 +188,104 @@ describe('planner draft safety', () => {
     const { result, rerender } = renderHook(({ revision }) => usePlannerDraft(date, revision, false), { initialProps: { revision } });
     act(() => result.current.update('work', { label: 'Retained' }));
     rerender({ revision: { ...revision, blocks: [] } });
-    expect(() => act(() => result.current.rebase())).toThrow('deleted remotely');
+    expect(() => act(() => result.current.rebase())).toThrow('removed in another window or by the CLI');
     expect(result.current.blocks[0].label).toBe('Retained');
     expect(result.current.conflict).toBe(true);
   });
+});
+
+describe('a save whose reply was lost', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
+  const start = () => renderHook(({ revision, log }) => usePlannerDraft(date, revision, false, log),
+    { initialProps: { revision, log: [] as DayPlan['change_log'] } });
+  const entry = (id: string, blockId: string) => ({
+    timestamp: '', change_type: 'add' as const, block_id: blockId, block_label: '', details: { submission_id: id },
+  });
+
+  it('is recognised after a reload, whatever changed since', () => {
+    const { result, rerender, unmount } = start();
+    act(() => { result.current.create({ label: 'Added', start: '11:00', duration: 30, type: 'focus' }); });
+    let id = '';
+    act(() => { id = result.current.submit(); });
+    const props = {
+      revision: { ...revision, id: 'C', blocks: [{ ...block, label: 'Elsewhere' }, { ...block, id: 'added', label: 'Added', start: '11:00' }] },
+      log: [entry(id, 'added'), entry('other', 'work')],
+    };
+    rerender({ ...props, log: [entry('other', 'work')] });
+    expect(result.current).toMatchObject({ conflict: true, landed: false });
+    rerender(props);
+    expect(result.current.landed).toBe(true);
+    unmount();
+    const reopened = renderHook(() => usePlannerDraft(date, props.revision, false, props.log));
+    expect(reopened.result.current.landed).toBe(true);
+  });
+
+  it('is not sent again with the edits made after it', () => {
+    const { result, rerender } = start();
+    let added!: Block;
+    act(() => { added = result.current.create({ label: 'Added', start: '11:00', duration: 30, type: 'focus' }); });
+    act(() => result.current.update('work', { label: 'Undone' }));
+    let id = '';
+    act(() => { id = result.current.submit(); });
+    act(() => result.current.undo());
+    act(() => result.current.update(added.id, { next_action: 'Call' }));
+    act(() => { result.current.create({ label: 'Later', start: '13:00', duration: 30, type: 'focus' }); });
+    const saved = { ...revision, id: 'B', blocks: [{ ...block, label: 'Undone' }, { ...added, id: 'added' }] };
+    rerender({ revision: saved, log: [entry(id, 'added'), entry(id, 'work')] });
+    expect(result.current).toMatchObject({ conflict: true, landed: false });
+    act(() => result.current.rebase());
+    expect(result.current.conflict).toBe(false);
+    expect(result.current.blocks.map(item => [item.label, item.next_action])).toEqual([['Undone', 'Original'], ['Added', 'Call'], ['Later', null]]);
+    act(() => result.current.undo());
+    expect(result.current.blocks.map(item => item.label)).toEqual(['Undone', 'Added']);
+    act(() => result.current.undo());
+    expect(result.current.dirty).toBe(false);
+  });
+
+  it('still counts after redo', () => {
+    const { result, rerender } = start();
+    act(() => { result.current.create({ label: 'One', start: '11:00', duration: 30, type: 'focus' }); });
+    act(() => { result.current.create({ label: 'Two', start: '12:00', duration: 30, type: 'focus' }); });
+    let id = '';
+    act(() => { id = result.current.submit(); });
+    act(() => result.current.undo());
+    act(() => result.current.redo());
+    rerender({ revision: { ...revision, id: 'B', blocks: result.current.blocks }, log: [entry(id, 'one'), entry(id, 'two')] });
+    expect(result.current.landed).toBe(true);
+  });
+});
+
+it('drops a draft when the latest plan already matches it', () => {
+  sessionStorage.clear();
+  localStorage.clear();
+  const { result, rerender } = renderHook(({ revision }) => usePlannerDraft(date, revision, false), { initialProps: { revision } });
+  act(() => result.current.update('work', { label: 'Same' }));
+  rerender({ revision: { ...revision, id: 'B', blocks: [{ ...block, label: 'Same' }] } });
+  expect(result.current.conflict).toBe(true);
+  act(() => result.current.rebase());
+  expect(result.current.dirty).toBe(false);
+  expect(result.current.blocks[0].label).toBe('Same');
+});
+
+it('keeps the previous checkpoint on quota failure and recovers stale work as a conflict', () => {
+  sessionStorage.clear();
+  localStorage.clear();
+  const first = renderHook(() => usePlannerDraft(date, revision, false));
+  act(() => first.result.current.update('work', { label: 'Checkpoint' }));
+  const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
+  try {
+    act(() => first.result.current.update('work', { label: 'In memory' }));
+    expect(first.result.current.recoveryError).toBe(true);
+    expect(first.result.current.blocks[0].label).toBe('In memory');
+  } finally { quota.mockRestore(); }
+  first.unmount();
+  sessionStorage.clear();
+  const changed = { ...revision, reason: 'Edited elsewhere' };
+  const second = renderHook(() => usePlannerDraft(date, changed, false));
+  expect(second.result.current.dirty).toBe(false);
+  act(() => second.result.current.recover());
+  expect(second.result.current.conflict).toBe(true);
+  expect(second.result.current.blocks[0].label).toBe('Checkpoint');
+  act(() => second.result.current.discard());
+  expect(second.result.current.recovery).toBeNull();
 });

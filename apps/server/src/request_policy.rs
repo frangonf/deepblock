@@ -35,14 +35,12 @@ impl RequestPolicy {
         match std::env::var("DEEPBLOCK_DEV_ORIGINS") {
             Ok(origins) => {
                 if std::env::var("DEEPBLOCK_DEV_MODE").as_deref() != Ok("1") {
-                    return Err(AppError::BadRequest("DEEPBLOCK_DEV_ORIGINS requires DEEPBLOCK_DEV_MODE=1; do not expose an unauthenticated production backend".into()));
+                    return Err(AppError::BadRequest(crate::messages::dev_mode()));
                 }
                 Self::development(&origins)
             }
             Err(std::env::VarError::NotPresent) => Ok(Self::default()),
-            Err(error) => Err(AppError::BadRequest(format!(
-                "Invalid DEEPBLOCK_DEV_ORIGINS: {error}"
-            ))),
+            Err(error) => Err(AppError::BadRequest(crate::messages::dev_origins(&error))),
         }
     }
 
@@ -50,11 +48,7 @@ impl RequestPolicy {
         let mut policy = Self::default();
         for origin in origins.split(',') {
             let origin = origin.trim();
-            let invalid = || {
-                AppError::BadRequest(format!(
-                    "Invalid development origin {origin:?}: expected an exact http(s) origin without credentials, path, query, wildcard, or fragment"
-                ))
-            };
+            let invalid = || AppError::BadRequest(crate::messages::invalid_origin(&origin));
             let url = reqwest::Url::parse(origin).map_err(|_| invalid())?;
             if !matches!(url.scheme(), "http" | "https")
                 || !url.username().is_empty()

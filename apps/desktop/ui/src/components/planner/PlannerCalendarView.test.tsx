@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Block, ClientConfig, Revision } from '@/lib/api';
 import { PlannerDraftControls } from './PlannerDraftControls';
-import { PlannerCalendarView, plannerBlockAnchor, revisionTimeWindow } from './PlannerCalendarView';
+import { canPositionDirectly, PlannerCalendarView, plannerBlockAnchor, revisionTimeWindow } from './PlannerCalendarView';
 
 const setEvents = vi.fn();
+const updateEvent = vi.fn();
+const getEvent = vi.fn();
+let calendarReady: () => void;
 
 vi.mock('@schedule-x/calendar', () => ({
   createViewDay: () => ({ name: 'day' }),
@@ -15,21 +18,16 @@ vi.mock('@schedule-x/current-time', () => ({
   createCurrentTimePlugin: () => ({ name: 'current-time' }),
 }));
 
-vi.mock('@schedule-x/drag-and-drop', () => ({
-  createDragAndDropPlugin: () => ({ name: 'drag-and-drop' }),
-}));
-
 vi.mock('@schedule-x/events-service', () => ({
-  createEventsServicePlugin: () => ({ set: setEvents }),
+  createEventsServicePlugin: () => ({ set: setEvents, get: getEvent, update: updateEvent }),
 }));
 
 vi.mock('@schedule-x/react', () => ({
   ScheduleXCalendar: () => <div data-testid="schedule-x-calendar" />,
-  useCalendarApp: () => ({ name: 'calendar-app' }),
-}));
-
-vi.mock('@schedule-x/resize', () => ({
-  createResizePlugin: () => ({ name: 'resize' }),
+  useCalendarApp: (config: { callbacks: { onRender: () => void } }) => {
+    calendarReady = config.callbacks.onRender;
+    return { name: 'calendar-app' };
+  },
 }));
 
 function makeBlock(overrides: Partial<Block> = {}): Block {
@@ -64,12 +62,14 @@ function makeRevision(id: string, blocks: Block[]): Revision {
 function renderPlannerCalendarView({
   historyRevisions = [makeRevision('A', [makeBlock()])],
   currentRevision = makeRevision('B', [makeBlock({ id: 'block-2', label: 'Review draft' })]),
+  showHistory = false,
   isDraftDirty = true,
   isCommittingDraft = false,
   config = undefined,
 }: {
   historyRevisions?: Revision[];
   currentRevision?: Revision | null;
+  showHistory?: boolean;
   isDraftDirty?: boolean;
   isCommittingDraft?: boolean;
   config?: ClientConfig;
@@ -82,9 +82,11 @@ function renderPlannerCalendarView({
 
   render(
     <>
-    <PlannerDraftControls dirty={isDraftDirty} saving={isCommittingDraft} conflict={false} changeCount={1} reason="" onReasonChange={vi.fn()} onSave={onCommitDraft} onDiscard={onDiscardDraft} onRebase={() => {}} />
+    <PlannerDraftControls onInspect={vi.fn()} dirty={isDraftDirty} saving={isCommittingDraft} conflict={false} changeCount={1} reason="" onReasonChange={vi.fn()} onSave={onCommitDraft} onDiscard={onDiscardDraft} onRebase={() => {}} />
     <PlannerCalendarView
       historyRevisions={historyRevisions}
+      showHistory={showHistory}
+      onCloseHistory={vi.fn()}
       selectedDate="2026-04-20"
       currentRevision={currentRevision}
       canEdit
@@ -107,6 +109,51 @@ function renderPlannerCalendarView({
 }
 
 describe('PlannerCalendarView', () => {
+  it('patches one event, skips equivalent copies and publishes ripples and reorders atomically', () => {
+    const first = makeBlock();
+    const second = makeBlock({ id: 'other', start: '10:00' });
+    const saved = makeRevision('A', [first, second]);
+    const view = (blocks: Block[]) => (
+      <PlannerCalendarView
+        selectedDate="2026-04-20"
+        currentRevision={makeRevision('A', blocks)}
+        savedRevision={saved}
+        historyRevisions={[]}
+        showHistory={false}
+        canEdit
+        isCommittingDraft={false}
+        onCloseHistory={vi.fn()}
+        onDraftCreate={vi.fn()}
+        onDraftUpdate={vi.fn()}
+        onDraftDelete={vi.fn()}
+      />
+    );
+    const { rerender } = render(view(saved.blocks));
+    calendarReady();
+    setEvents.mockClear();
+    getEvent.mockReturnValue(first);
+    rerender(view(structuredClone(saved.blocks)));
+    expect(setEvents).not.toHaveBeenCalled();
+    expect(updateEvent).not.toHaveBeenCalled();
+    const edited = { ...first, metadata: { fixed_time: true } };
+    rerender(view([edited, second]));
+    expect(updateEvent).toHaveBeenCalledWith(expect.objectContaining({ block: edited, isUnsaved: true }));
+    expect(setEvents).not.toHaveBeenCalled();
+
+    const shifted = [{ ...first, duration: 75 }, { ...second, start: '10:15' }];
+    rerender(view(shifted));
+    expect(setEvents).toHaveBeenCalledTimes(1);
+    expect(setEvents.mock.lastCall?.[0].map((event: { block: Block }) => event.block)).toEqual(shifted);
+    rerender(view(shifted.toReversed()));
+    expect(setEvents).toHaveBeenCalledTimes(2);
+    rerender(view([second]));
+    expect(setEvents).toHaveBeenCalledTimes(3);
+    getEvent.mockReturnValue(undefined);
+    rerender(view([{ ...second, label: 'Recover a missing event' }]));
+    expect(setEvents).toHaveBeenCalledTimes(4);
+    expect(updateEvent).toHaveBeenCalledTimes(1);
+  });
+
   describe('plannerBlockAnchor', () => {
     it('positions the inline editor to the left of the block when history is visible', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
@@ -137,54 +184,31 @@ describe('PlannerCalendarView', () => {
   });
 
   describe('revisionTimeWindow', () => {
-    it('uses full-day boundaries for the active planner column by default', () => {
-      const result = revisionTimeWindow({
-        revision: makeRevision('A', []),
-        config: undefined,
-        slotStep: 15,
-        compact: false,
-      });
+    it('uses full-day boundaries for revision columns by default', () => {
+      const result = revisionTimeWindow({});
 
       expect(result).toEqual({
         startBoundary: 0,
         endBoundary: 1440,
         gridHeight: 1440,
-        eventWidth: 96,
       });
     });
 
-    it('compacts history columns around the revision blocks', () => {
-      const result = revisionTimeWindow({
-        revision: makeRevision('A', [
-          makeBlock({ id: 'block-1', start: '09:00', duration: 60 }),
-          makeBlock({ id: 'block-2', start: '12:00', duration: 120 }),
-        ]),
-        config: undefined,
-        slotStep: 15,
-        compact: true,
-      });
+    it('scales the grid without changing the time boundaries', () => {
+      const result = revisionTimeWindow({ gridScale: 1.25 });
 
       expect(result).toEqual({
-        startBoundary: 480,
-        endBoundary: 900,
-        gridHeight: 294,
-        eventWidth: 88,
+        startBoundary: 0,
+        endBoundary: 1440,
+        gridHeight: 1800,
       });
     });
   });
 
   describe('draft controls', () => {
-    it('toggles history visibility and triggers draft actions', () => {
-      const { onCommitDraft, onDiscardDraft } = renderPlannerCalendarView();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
-      expect(screen.getByText('Plan revisions')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Hide history' }));
-      expect(screen.queryByText('Plan revisions')).not.toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
-      expect(screen.getByText('Plan revisions')).toBeInTheDocument();
+    it('shows requested history and triggers draft actions', () => {
+      const { onCommitDraft, onDiscardDraft } = renderPlannerCalendarView({ showHistory: true });
+      expect(screen.getByRole('region', { name: 'Plan revisions' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('planner-discard-draft'));
       fireEvent.click(screen.getByTestId('planner-commit-replan'));
@@ -196,9 +220,27 @@ describe('PlannerCalendarView', () => {
     it('shows the saved state and disables draft actions when nothing is staged', () => {
       renderPlannerCalendarView({ isDraftDirty: false });
 
+      expect(screen.queryByRole('region', { name: 'Plan revisions' })).not.toBeInTheDocument();
       expect(screen.getByText('All changes saved')).toBeInTheDocument();
-      expect(screen.getByTestId('planner-discard-draft')).toBeDisabled();
+      expect(screen.queryByTestId('planner-discard-draft')).not.toBeInTheDocument();
       expect(screen.getByTestId('planner-commit-replan')).toBeDisabled();
     });
   });
+});
+
+it('positions all dense blocks up to midnight and defers collisions and clipping to Schedule-X', () => {
+  const blocks = Array.from({ length: 48 }, (_, index) => makeBlock({
+    id: 'item-' + index,
+    start: String(Math.floor(index / 2)).padStart(2, '0') + (index % 2 ? ':30' : ':00'),
+    duration: 30,
+  }));
+  expect(canPositionDirectly(blocks, 0, 1440)).toBe(true);
+  expect(canPositionDirectly(blocks, 60, 1440)).toBe(false);
+  expect(canPositionDirectly(blocks, 0, 1380)).toBe(false);
+  expect(canPositionDirectly(blocks.toReversed(), 0, 1440)).toBe(false);
+  renderPlannerCalendarView({ currentRevision: makeRevision('B', blocks) });
+  expect(screen.getAllByTestId('calendar-event')).toHaveLength(48);
+  expect(screen.getAllByRole('button', { name: /Deep work/ }).at(-1)).toHaveAccessibleName(/23:30.*24:00/);
+  blocks[0].duration++;
+  expect(canPositionDirectly(blocks, 0, 1440)).toBe(false);
 });

@@ -118,6 +118,26 @@ pub struct BlockConfig {
     pub max_duration: u16,
 }
 
+pub(crate) const MAX_BLOCK_DURATION_MINUTES: u16 = 480;
+const MIN_DEFAULT_DURATION_MINUTES: u16 = 15;
+
+impl BlockConfig {
+    /// Earlier versions saved block settings that updates now reject. Bring them
+    /// inside the limits so an unrelated change is not refused because of them.
+    fn within_limits(mut self) -> Self {
+        self.max_duration = self
+            .max_duration
+            .clamp(MIN_DEFAULT_DURATION_MINUTES, MAX_BLOCK_DURATION_MINUTES);
+        self.min_duration = self.min_duration.clamp(1, self.max_duration);
+        self.default_duration = self.default_duration.clamp(
+            self.min_duration.max(MIN_DEFAULT_DURATION_MINUTES),
+            self.max_duration,
+        );
+        self.rounding_interval = self.rounding_interval.max(1);
+        self
+    }
+}
+
 impl Default for BlockConfig {
     fn default() -> Self {
         Self {
@@ -125,7 +145,7 @@ impl Default for BlockConfig {
             default_block_type: BlockType::Shallow,
             rounding_interval: 15,
             min_duration: 15,
-            max_duration: 480,
+            max_duration: MAX_BLOCK_DURATION_MINUTES,
         }
     }
 }
@@ -299,17 +319,35 @@ impl Settings {
         let end_hour = update.end_hour.unwrap_or(self.client.display.end_hour);
         if start_hour >= 24 {
             return Err(crate::error::AppError::BadRequest(
-                "start_hour must be between 0 and 23".to_string(),
+                crate::messages::start_hour(),
             ));
         }
         if !(1..=24).contains(&end_hour) {
             return Err(crate::error::AppError::BadRequest(
-                "end_hour must be between 1 and 24".to_string(),
+                crate::messages::end_hour(),
             ));
         }
         if start_hour >= end_hour {
             return Err(crate::error::AppError::BadRequest(
-                "start_hour must be before end_hour".to_string(),
+                crate::messages::hour_order(),
+            ));
+        }
+
+        let blocks = &self.client.blocks;
+        let min = update.min_duration.unwrap_or(blocks.min_duration);
+        let max = update.max_duration.unwrap_or(blocks.max_duration);
+        let default = update.default_duration.unwrap_or(blocks.default_duration);
+        if min == 0
+            || max > MAX_BLOCK_DURATION_MINUTES
+            || !(min.max(MIN_DEFAULT_DURATION_MINUTES)..=max).contains(&default)
+        {
+            return Err(crate::error::AppError::BadRequest(
+                crate::messages::invalid_block_limits(),
+            ));
+        }
+        if update.rounding_interval.unwrap_or(blocks.rounding_interval) == 0 {
+            return Err(crate::error::AppError::BadRequest(
+                crate::messages::invalid_rounding(),
             ));
         }
 
@@ -381,9 +419,8 @@ pub struct DeepBlockPaths {
 
 impl DeepBlockPaths {
     pub fn resolve() -> AppResult<Self> {
-        let home_dir = dirs::home_dir().ok_or_else(|| {
-            crate::error::AppError::BadRequest("Unable to resolve home directory".to_string())
-        })?;
+        let home_dir = dirs::home_dir()
+            .ok_or_else(|| crate::error::AppError::BadRequest(crate::messages::home()))?;
         let data_root = env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| home_dir.join(".local").join("share"))
@@ -463,11 +500,16 @@ impl DeepBlockPaths {
 
 pub fn load_settings(paths: &DeepBlockPaths) -> AppResult<Settings> {
     let path = paths.config_file();
-    if path.exists() {
-        persist::read_toml_file(&path)
-    } else {
-        Ok(Settings::default())
+    if !path.exists() {
+        return Ok(Settings::default());
     }
+    let mut settings: Settings = persist::read_toml_file(&path)?;
+    let blocks = settings.client.blocks.clone().within_limits();
+    if blocks != settings.client.blocks {
+        tracing::warn!(stored = ?settings.client.blocks, applied = ?blocks, "Adjusted out-of-range block settings");
+        settings.client.blocks = blocks;
+    }
+    Ok(settings)
 }
 
 pub fn save_settings(paths: &DeepBlockPaths, settings: &Settings) -> AppResult<()> {
@@ -520,5 +562,53 @@ mod tests {
                 .expect("round trip"),
             expected
         );
+    }
+
+    #[test]
+    fn saved_limits_from_earlier_versions_do_not_lock_settings() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let paths = DeepBlockPaths::from_roots(
+            dir.path().join("data"),
+            dir.path().join("config"),
+            dir.path().join("state"),
+        );
+        // default, min, max, rounding as saved, then as loaded.
+        for (saved, loaded) in [
+            ((10, 15, 480, 15), (15, 15, 480, 15)),
+            ((60, 5, 600, 15), (60, 5, 480, 15)),
+            ((600, 0, 600, 0), (480, 1, 480, 1)),
+            ((60, 90, 480, 15), (90, 90, 480, 15)),
+            ((60, 90, 30, 15), (30, 30, 30, 15)),
+            ((45, 20, 240, 5), (45, 20, 240, 5)),
+        ] {
+            let mut settings = Settings::default();
+            let blocks = &mut settings.client.blocks;
+            (
+                blocks.default_duration,
+                blocks.min_duration,
+                blocks.max_duration,
+                blocks.rounding_interval,
+            ) = saved;
+            save_settings(&paths, &settings).expect("save");
+
+            let mut settings = load_settings(&paths).expect("load");
+            let blocks = &settings.client.blocks;
+            assert_eq!(
+                (
+                    blocks.default_duration,
+                    blocks.min_duration,
+                    blocks.max_duration,
+                    blocks.rounding_interval,
+                ),
+                loaded
+            );
+            settings
+                .apply_client_update(&ClientConfigUpdate {
+                    notifications_enabled: Some(false),
+                    ..Default::default()
+                })
+                .expect("an unrelated update succeeds");
+            assert!(!settings.notifications.enabled);
+        }
     }
 }

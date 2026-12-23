@@ -1,19 +1,29 @@
 # Project analysis
 
-This directory separates current product guidance, implementation status, future
-architecture, and historical evidence for the Rust/Tauri repository. Merged code,
-platform verification, and acceptance through ordinary use are distinct statuses.
+Background on where DeepBlock is going and how it got here. For everyday use, start with the [documentation index](../README.md).
 
-- [`mindful-self-direction.md`](mindful-self-direction.md): product purpose and experience criteria; notebook simplicity, neutral open time, voluntary reflection, and user-controlled assistance
+## Current
 
-- [`feature-gap-analysis.md`](feature-gap-analysis.md) — current Rust/Tauri gaps and their relationship to the agreed preparation and advanced roadmap
+- [Roadmap and acceptance checks](roadmap-status.md): what is available, what still needs checking and what is open
+- [Release candidate checks](v1-readiness.md): candidate scope, recovery test and requirements before stable distribution
+- [Mindful self-direction](mindful-self-direction.md): the product's purpose and the experience it should give
+- [Advanced vision](advanced-deepblock-vision.md): long-term ideas for recording, context, assessment and assistance
 
-- [`pre-advanced-roadmap.md`](pre-advanced-roadmap.md) — completed planning, storage, review, and module-boundary work, recorded evidence, and ongoing validation
+## Proposals
 
-- [`advanced-deepblock-vision.md`](advanced-deepblock-vision.md) — future recording, automatic context enrichment, inferred assessment, and workspace assistance; manual projects/goals and intent history already exist
+These describe ideas. The features in them do not exist unless a linked reference page says so.
 
-- [`ui-ux-audit-2026-10-01.md`](ui-ux-audit-2026-10-01.md) — historical interface findings and resolution/validation record; later identity work is documented in [Design System v1](../design-system.md)
+- [Calendar subscriptions](proposals/calendar-feeds.md)
+- [Full task board lifecycle](proposals/task-board.md)
+- [Rust MCP server](proposals/mcp-server.md)
 
-- [`planning-baseline.md`](planning-baseline.md): dated pre-migration data and performance baseline, reusable regression checks, and revision-specific distribution evidence
+## Dated records
 
-Other historical records (removed Python MVP inventory, completed release-planning docs) live in [../archived/](../archived/).
+Each belongs to its date and commit. They are kept as evidence and are not updated.
+
+- [Completed planning foundations](pre-advanced-roadmap.md), October 2026
+- [Feature gap analysis](feature-gap-analysis.md), October 2026
+- [Planning compatibility baseline](planning-baseline.md), October 8, 2026, with a candidate rehearsal from December 12
+- [UI and UX audit](ui-ux-audit-2026-10-01.md), October 1, 2026
+- [Interface wording and layout review](ui-smell-review-2026-12-05.md), December 5, 2026
+- [Archived documents](../archived/README.md) from the removed Python version and early planning

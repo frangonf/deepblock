@@ -1,0 +1,11 @@
+{
+  "name": "@deepblock/openapi",
+  "private": true,
+  "scripts": {
+    "generate": "openapi-typescript ../../docs/openapi.json --default-non-nullable false -o ../../apps/desktop/ui/src/lib/contract.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

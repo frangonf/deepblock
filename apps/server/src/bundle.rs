@@ -1,4 +1,5 @@
 //! Versioned portable ZIPs. Markdown remains files; structured values never pass through JS.
+mod text;
 use crate::{
     error::{AppError, AppResult},
     storage::PortablePlanning,
@@ -11,6 +12,7 @@ use std::{
     io::{Read, Write},
     path::Path,
 };
+pub use text::{read_directory, write_directory};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 pub const MAX_JSON: u64 = 64 * 1024 * 1024;
@@ -30,7 +32,7 @@ struct Manifest {
     files: BTreeMap<String, Entry>,
 }
 fn invalid(message: impl ToString) -> AppError {
-    AppError::BadRequest(message.to_string())
+    AppError::BadRequest(crate::messages::invalid_archive(&message.to_string()))
 }
 pub fn digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -43,16 +45,6 @@ pub fn fingerprint(portable: &PortablePlanning) -> AppResult<String> {
 }
 
 pub fn write(path: &Path, portable: &PortablePlanning) -> AppResult<()> {
-    portable.validate()?;
-    let mut planning = portable.clone();
-    planning.notes.clear();
-    planning.configuration = None;
-    let json = serde_json::to_vec_pretty(&planning)?;
-    if json.len() as u64 > MAX_JSON {
-        return Err(invalid(
-            "Planning JSON exceeds 64 MiB; no partial export was created",
-        ));
-    }
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -61,55 +53,19 @@ pub fn write(path: &Path, portable: &PortablePlanning) -> AppResult<()> {
     let mut staged = tempfile::NamedTempFile::new_in(parent)?;
     {
         let mut zip = ZipWriter::new(staged.as_file_mut());
-        let mut files = BTreeMap::new();
-        let mut total = 0_u64;
-        let mut add = |name: String, bytes: &[u8]| -> AppResult<()> {
-            total = total
-                .checked_add(bytes.len() as u64)
-                .ok_or_else(|| invalid("Bundle too large"))?;
-            if total > MAX_BUNDLE {
-                return Err(invalid(
-                    "Expanded bundle exceeds 1 GiB; no partial export was created",
-                ));
-            }
+        text::emit(portable, |name, bytes| {
             zip.start_file(
-                &name,
+                name,
                 SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
             )
             .map_err(invalid)?;
             zip.write_all(bytes)?;
-            files.insert(
-                name,
-                Entry {
-                    size: bytes.len() as u64,
-                    sha256: digest(bytes),
-                },
-            );
             Ok(())
-        };
-        add("planning.json".into(), &json)?;
-        for (date, text) in &portable.notes {
-            add(format!("notes/{date}.md"), text.as_bytes())?;
-        }
-        if let Some(configuration) = &portable.configuration {
-            add("configuration/config.toml".into(), configuration.as_bytes())?;
-        }
-        let manifest = serde_json::to_vec_pretty(&Manifest {
-            bundle_version: 1,
-            files,
         })?;
-        if manifest.len() as u64 > MAX_MANIFEST || total + manifest.len() as u64 > MAX_BUNDLE {
-            return Err(invalid("Bundle manifest too large"));
-        }
-        zip.start_file("manifest.json", SimpleFileOptions::default())
-            .map_err(invalid)?;
-        zip.write_all(&manifest)?;
         zip.finish().map_err(invalid)?;
     }
     if staged.as_file().metadata()?.len() > MAX_BUNDLE {
-        return Err(invalid(
-            "Compressed bundle exceeds 1 GiB; no partial export was created",
-        ));
+        return Err(AppError::BadRequest(crate::messages::export_compressed()));
     }
     staged.as_file().sync_all()?;
     staged
@@ -119,20 +75,28 @@ pub fn write(path: &Path, portable: &PortablePlanning) -> AppResult<()> {
     Ok(())
 }
 
+// Keep malformed imported resources a 400, including serde and TOML failures.
+fn invalid_planning(error: AppError) -> AppError {
+    match error {
+        AppError::BadRequest(_) => error,
+        other => invalid(other),
+    }
+}
+
 pub fn read(path: &Path) -> AppResult<PortablePlanning> {
     if fs::metadata(path)?.len() > MAX_BUNDLE {
-        return Err(invalid("Import exceeds 1 GiB"));
+        return Err(AppError::BadRequest(crate::messages::import_size()));
     }
     let mut file = fs::File::open(path)?;
     let mut magic = [0; 4];
     let count = file.read(&mut magic)?;
     if count != 4 || magic != *b"PK\x03\x04" {
         if fs::metadata(path)?.len() > MAX_JSON {
-            return Err(invalid("Legacy JSON exceeds 64 MiB"));
+            return Err(AppError::BadRequest(crate::messages::legacy_size()));
         }
         let portable: PortablePlanning =
             serde_json::from_reader(fs::File::open(path)?).map_err(invalid)?;
-        portable.validate().map_err(invalid)?;
+        portable.validate().map_err(invalid_planning)?;
         return Ok(portable);
     }
     let mut archive = ZipArchive::new(fs::File::open(path)?).map_err(invalid)?;
@@ -148,19 +112,29 @@ pub fn read(path: &Path) -> AppResult<PortablePlanning> {
                 .unix_mode()
                 .is_some_and(|mode| mode & 0o170000 != 0 && mode & 0o170000 != 0o100000)
         {
-            return Err(invalid("Unsafe, duplicate or unexpected archive entry"));
+            return Err(AppError::BadRequest(crate::messages::unsafe_entry()));
         }
         total = total
             .checked_add(entry.size())
-            .ok_or_else(|| invalid("Archive too large"))?;
+            .ok_or_else(|| AppError::BadRequest(crate::messages::archive_size()))?;
         if total > MAX_BUNDLE {
-            return Err(invalid("Expanded bundle exceeds 1 GiB"));
+            return Err(AppError::BadRequest(crate::messages::expanded_size()));
         }
     }
     let manifest_bytes = entry_bytes(&mut archive, "manifest.json", MAX_MANIFEST)?;
-    let manifest: Manifest = serde_json::from_slice(&manifest_bytes).map_err(invalid)?;
-    if manifest.bundle_version != 1 {
-        return Err(invalid("Unsupported bundle version"));
+    decode(&manifest_bytes, names, |name, limit| {
+        entry_bytes(&mut archive, name, limit)
+    })
+}
+
+fn decode(
+    manifest_bytes: &[u8],
+    names: BTreeSet<String>,
+    mut read: impl FnMut(&str, u64) -> AppResult<Vec<u8>>,
+) -> AppResult<PortablePlanning> {
+    let manifest: Manifest = serde_json::from_slice(manifest_bytes).map_err(invalid)?;
+    if !matches!(manifest.bundle_version, 1 | 2) {
+        return Err(AppError::BadRequest(crate::messages::bundle_version()));
     }
     let declared: BTreeSet<_> = manifest
         .files
@@ -169,23 +143,27 @@ pub fn read(path: &Path) -> AppResult<PortablePlanning> {
         .chain(std::iter::once("manifest.json".into()))
         .collect();
     if declared != names || !manifest.files.contains_key("planning.json") {
-        return Err(invalid("Missing or undeclared bundle entries"));
+        return Err(AppError::BadRequest(crate::messages::bundle_entries()));
     }
     let mut planning = None;
+    let mut days = BTreeMap::<String, crate::storage::StoredDayPlan>::new();
+    let mut started = BTreeSet::new();
+    let mut intents = Vec::new();
+    let mut page = 0;
     let mut notes = BTreeMap::new();
     let mut configuration = None;
     for (name, expected) in manifest.files {
-        let limit = if name == "planning.json" {
+        let limit = if name.ends_with(".json") {
             MAX_JSON
         } else {
             MAX_BUNDLE
         };
         if expected.size > limit {
-            return Err(invalid("Bundle entry exceeds its size limit"));
+            return Err(AppError::BadRequest(crate::messages::bundle_entry_size()));
         }
-        let bytes = entry_bytes(&mut archive, &name, expected.size)?;
+        let bytes = read(&name, expected.size)?;
         if bytes.len() as u64 != expected.size || digest(&bytes) != expected.sha256 {
-            return Err(invalid("Bundle size or checksum mismatch"));
+            return Err(AppError::BadRequest(crate::messages::checksum()));
         }
         match name.as_str() {
             "planning.json" => {
@@ -195,29 +173,91 @@ pub fn read(path: &Path) -> AppResult<PortablePlanning> {
             "configuration/config.toml" => {
                 configuration = Some(String::from_utf8(bytes).map_err(invalid)?)
             }
-            _ => {
+            name if name.starts_with("plans/") && manifest.bundle_version == 2 => {
+                let date = &name[6..name.len() - 5];
+                days.insert(
+                    date.to_owned(),
+                    serde_json::from_slice(&bytes).map_err(invalid)?,
+                );
+            }
+            name if name == format!("intents/{page:08}.json") && manifest.bundle_version == 2 => {
+                let chunk: Vec<crate::context::IntentSnapshot> =
+                    serde_json::from_slice(&bytes).map_err(invalid)?;
+                if chunk.is_empty() || chunk.len() > 128 {
+                    return Err(AppError::BadRequest(crate::messages::bundle_entries()));
+                }
+                intents.extend(chunk);
+                page += 1;
+            }
+            // The manifest is a BTreeMap. Both stacks sort after their plan headers.
+            name if text::history_path(name).is_some() && manifest.bundle_version == 2 => {
+                let bad = || AppError::BadRequest(crate::messages::bundle_entries());
+                let (redo, date, offset) = text::history_path(name).ok_or_else(bad)?;
+                let history = days
+                    .get_mut(date)
+                    .and_then(|d| d.history.as_mut())
+                    .ok_or_else(bad)?;
+                let stack = if redo {
+                    &mut history.redo
+                } else {
+                    &mut history.undo
+                };
+                if stack.len() != offset || (started.insert((date.to_owned(), redo)) && offset != 0)
+                {
+                    return Err(bad());
+                }
+                let records: Vec<crate::models::DayPlan> =
+                    serde_json::from_slice(&bytes).map_err(invalid)?;
+                if records.is_empty() || records.len() > text::HISTORY_PAGE {
+                    return Err(bad());
+                }
+                stack.extend(records);
+            }
+            name if name.starts_with("notes/") => {
                 let date = &name[6..name.len() - 3];
                 notes.insert(date.to_owned(), String::from_utf8(bytes).map_err(invalid)?);
             }
+            _ => return Err(AppError::BadRequest(crate::messages::bundle_entries())),
         }
     }
-    let mut portable = planning.ok_or_else(|| invalid("Missing planning data"))?;
+    let mut portable =
+        planning.ok_or_else(|| AppError::BadRequest(crate::messages::missing_planning()))?;
     if !portable.notes.is_empty() || portable.configuration.is_some() {
-        return Err(invalid(
-            "ZIP planning data must reference separate notes and configuration",
-        ));
+        return Err(AppError::BadRequest(crate::messages::separate_files()));
+    }
+    if manifest.bundle_version == 2 {
+        if !portable.days.is_empty() || !portable.intents.is_empty() {
+            return Err(AppError::BadRequest(crate::messages::bundle_entries()));
+        }
+        portable.days = days;
+        portable.intents = intents;
     }
     portable.notes = notes;
     portable.configuration = configuration;
-    portable.validate().map_err(invalid)?;
+    portable.validate().map_err(invalid_planning)?;
     Ok(portable)
 }
 fn safe_name(name: &str) -> bool {
+    if text::history_path(name).is_some() {
+        return true;
+    }
     if matches!(
         name,
         "manifest.json" | "planning.json" | "configuration/config.toml"
     ) {
         return true;
+    }
+    if let Some(s) = name
+        .strip_prefix("plans/")
+        .and_then(|s| s.strip_suffix(".json"))
+    {
+        return crate::models::validate_date_param(s).is_ok();
+    }
+    if let Some(s) = name
+        .strip_prefix("intents/")
+        .and_then(|s| s.strip_suffix(".json"))
+    {
+        return s.len() == 8 && s.bytes().all(|c| c.is_ascii_digit());
     }
     name.strip_prefix("notes/")
         .and_then(|s| s.strip_suffix(".md"))
@@ -226,12 +266,12 @@ fn safe_name(name: &str) -> bool {
 fn entry_bytes(archive: &mut ZipArchive<fs::File>, name: &str, limit: u64) -> AppResult<Vec<u8>> {
     let entry = archive.by_name(name).map_err(invalid)?;
     if entry.size() > limit {
-        return Err(invalid("Archive entry exceeds its size limit"));
+        return Err(AppError::BadRequest(crate::messages::archive_entry_size()));
     }
     let mut bytes = Vec::new();
     entry.take(limit + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
-        return Err(invalid("Archive expansion exceeds its declared size"));
+        return Err(AppError::BadRequest(crate::messages::archive_expansion()));
     }
     Ok(bytes)
 }

@@ -128,9 +128,9 @@ test("context editing preserves identities and exposes historical labels", async
   for (const snapshot of await snapshots.all())
     await snapshot.locator("summary").click();
   await expect(
-    page.getByText("M8 original project · personal · Unassigned goal"),
+    page.getByText("M8 original project · personal"),
   ).toBeVisible();
   await expect(
-    page.getByText("M8 renamed project · employer · Unassigned goal"),
+    page.getByText("M8 renamed project · employer"),
   ).toBeVisible();
 });

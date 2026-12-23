@@ -1,5 +1,7 @@
 # Feature gap analysis
 
+> **Historical record, October 2026.** Use the [roadmap](roadmap-status.md) for the current state. Since this assessment DeepBlock gained opt-in desktop recording, project rules, a focus card, calendar files, a task board, an experimental MCP adapter and a new Rust terminal planner. The gaps, deferred list and non-goals below predate them.
+
 **Assessment date: 2026-10-08; implementation status reconciled 2026-10-17.** This describes the remaining gaps in the current Rust/Tauri runtime and relates them to the agreed preparation phase before advanced assessment and assistance:
 
 - `apps/server` — Axum server
@@ -45,12 +47,12 @@ The original [October UI audit](ui-ux-audit-2026-10-01.md) preserves findings th
 | Structured storage                   | Canonical SQLite, validated legacy import and portable export/backup/restore are implemented; native upgrade evidence remains scoped                             | Implemented; repeat native upgrade checks for supported releases    | Establishes transactional structured storage with isolated future evidence ownership   |
 | Reflection over time                 | Daily and multi-day review exist; range summaries declare final-plan baselines and feedback coverage                                                             | Implemented; evaluate usefulness through ordinary use               | Delivers useful feedback without sensors and establishes honest summary semantics      |
 | Project and goal identity            | Optional project/goal identities and manual draft associations are implemented; automatic project discovery remains future work                                  | Manual associations implemented; automatic discovery is future work | Gives project adapters and classifiers an explicit target vocabulary                   |
-| Execution presentation               | Shared Focus/Reflect intent is a marker; the design reference illustrates a focused current/next-block view beyond the shipped routes                            | Optional small feature if real use supports it                      | Helps users follow intentions without making an attention-measurement claim            |
+| Execution presentation               | Focus shows the current and next blocks inside today’s planner                                                                                                   | Evaluate during ordinary use                                        | Helps users follow intentions without making an attention-measurement claim            |
 | Distribution and recovery confidence | v0.2.0 passed Debian/release checks; notarization and current-source native upgrades remain scoped. Durable portability now complements session recovery         | Ongoing platform, release, and recovery verification                | Native recording later adds helper signing, permissions, startup, and storage concerns |
 | Independent recording                | ActivityWatch is optional on-demand enrichment; there is no first-party production event source                                                                  | Next advanced capability; research and prototypes can proceed       | Creates the authoritative observation boundary                                         |
 | Semantic assessment and control      | No calibrated project/goal assessment or workspace controller exists                                                                                             | After recording, context, and intent contracts                      | Depends on evidence quality, freshness, user policy, and reversible actions            |
 
-The current audit labels its metric category match and explains its limits, but colored percentage badges and fixed variance severities still need an experience review. Favor understandable observations over a perceived performance grade. The recorder's future open-time timeline must describe context neutrally when no intention applies; current audits cover planned windows.
+The current audit labels its metric category match and explains its limits, and uses neutral percentages. Fixed variance severities still need an experience review. Favor understandable observations over a perceived performance grade. The recorder's future open-time timeline must describe context neutrally when no intention applies; current audits cover planned windows.
 
 The different save contracts are deliberate compatibility choices. Complete unification of every CLI/API/UI mutation is outside preparation scope. Trustworthy assessment needs a clear definition of committed intent and a timestamped snapshot/version contract that works even when the active head is mutable.
 
@@ -62,7 +64,7 @@ and data-management work. Feature documents hold the current contracts and fixtu
 Ongoing ordinary-use and platform checks are summarized in
 [Ongoing validation](pre-advanced-roadmap.md#ongoing-validation).
 
-An optional current/next-block view can reduce navigation cost without measuring engagement. The current intent marker does not change editing or reminders, and the shipped routes have no dedicated focus page. See [Shared UI behavior](../shared-ui-runtime.md), [Application routes](../../apps/desktop/ui/src/App.tsx), and [Design direction](../design-system.md). This optional view is a separate product decision.
+The Focus summary follows the local clock without measuring engagement. It shares the existing planner and reminder preferences. See [Shared UI behavior](../shared-ui-runtime.md), [Application routes](../../apps/desktop/ui/src/App.tsx), and [Design direction](../design-system.md).
 
 Distribution evidence remains scoped to the audience/platform actually supported. Preserve isolated local replay with retained artifacts before another release candidate run. Session draft recovery and bounded undo do not replace durable backup/restore; native helper signing and permissions add further advanced work. See [Releases](../releases.md), [Desktop distribution](../desktop-distribution.md), [Linux development](../linux-development.md), and [Storage safety](../storage-and-request-safety.md).
 

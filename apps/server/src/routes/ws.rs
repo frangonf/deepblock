@@ -22,7 +22,11 @@ pub async fn validate_origin(
 ) -> Response {
     let origin = headers.get(header::ORIGIN);
     if origin.is_none_or(|origin| !policy.allows(origin)) {
-        return (StatusCode::FORBIDDEN, "Origin not allowed").into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            crate::messages::text("Origin not allowed", "Origen no permitido"),
+        )
+            .into_response();
     }
 
     next.run(request).await
@@ -77,7 +81,8 @@ pub async fn handle_socket_with(mut socket: WebSocket, state: AppState, keepaliv
                         break;
                     }
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                // Reconnect forces a dataset check and full cache reconciliation.
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => break,
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             },
             _ = ping_ticker.tick() => {

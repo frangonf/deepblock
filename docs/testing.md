@@ -1,5 +1,70 @@
 # DeepBlock testing guide
 
+For the feature freeze, follow the [review week procedure](how-to/review-candidate.md) on the [pinned commit](reference/review-baseline.md). See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
+
+## Focused planner checks
+
+From the repository root, start with the smallest check that exercises the change.
+
+| Command                          | When to run                                                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run test:planner:fast`     | During edits to scheduling, draft history, comparisons and quick entry. Includes generated draft sequences.                                              |
+| `mise run test:planner:web`      | After interaction changes. Runs planning, fixed commitments, revisions, restore, alternatives, screenshots and accessibility against a temporary server. |
+| `mise run test:mutation:planner` | When testing the strength of the planner assertions. Local only, independent of hooks and PR checks.                                                     |
+
+The focused unit and browser runs took about 12 seconds and one minute respectively on a warm Linux checkout with a built server. Allow extra time for the first Rust build. Run the broader quality gates before shipping.
+
+### Dense planner benchmark
+
+Run `mise run bench:planner` alone with the usual Playwright ports free. The separate Playwright configuration uses the disposable server and a synthetic day of 96 consecutive 15-minute blocks. It saves 32 revisions through the compact Rust API, changing one label at a time and sending the current base revision. The report compares active and full JSON sizes in bytes at revision 32. The final assertion checks that opening and exploring history left the entire plan unchanged.
+
+For a longer history, set `DEEPBLOCK_BENCH_REVISIONS=128` (range 11–365). Keep the revision count and build profile identical across comparisons. Dense sorted, non-overlapping schedules with at least 40 blocks inside the visible day use direct minute positions. All active blocks stay mounted for keyboard users. The benchmark checks the visible intervals in each historical column.
+
+The command prints the individual samples and medians in milliseconds and writes `planner-timings.json` under `apps/desktop/ui/test-results/`. Copy it before the next browser run. Compare two commits with the same machine, build profile, browser and background load.
+
+| Metric                      | Measurement                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `earlyWrites`, `lateWrites` | First and last five single-label saves during setup, including the response and JSON decoding              |
+| `readPlan`                  | 11 reads of the full saved day over loopback including JSON decoding                                       |
+| `calendar`                  | Five navigations to the planner until all 96 active cards are present                                      |
+| `history`                   | Three openings until 32 headings and the visible cards in every visible column are ready                   |
+| `timeline`                  | Seven keyboard round trips between the first and last revision in the inspector                            |
+| `undoRedo`                  | Nine keyboard undo and redo pairs, waiting for the correct calendar title and draft marker after each step |
+
+Reads and UI measurements discard one warm-up each. Calendar and history also wait two animation frames. These end-to-end measurements include Playwright overhead and use a development server. They help identify regressions locally. They have no machine-specific pass threshold and stay outside normal PR checks.
+
+The report also records `mountedColumns` and `mountedCards`. The original history benchmark waited for all 3,072 cards, including offscreen cards. Use the same visible-column measurement on both commits when comparing versions. On a shared Linux x64 Ryzen 5 3600 with Chromium 159, Vite and the debug server, windowing reduced the initial mounted calendars from 32 to 5 and median opening time from 6,418 ms to 987 ms. Run on an idle machine before setting a performance budget.
+
+## Planner usability checks
+
+Use a disposable dataset and synthetic names. The [planner reference](features/planner-grid-ux.md) describes the interactions. Run the following scenarios from the UI directory with the local server ports available.
+
+```bash
+pnpm exec playwright test overview.spec.ts quick-block.spec.ts revision-inspector.spec.ts fixed-time.spec.ts adjust-time.spec.ts planning-day.spec.ts
+```
+
+The Spanish planning-day scenario starts in a 390 × 844 viewport, follows a change of plans and ends in a 1280 × 720 revision review. The smaller English scenarios isolate keyboard, touch and scheduling behavior. Browser assertions establish the resulting plan and revision history. They cannot establish whether a person can discover the controls unaided.
+
+### Planner visual regression
+
+Linux Chromium compares six focused regions in normal Playwright runs. They cover a small empty planner, a dense schedule, a protected overlap, an alternative, the Spanish timeline and a restore preview. The fixtures use a fixed clock, UTC, the bundled Inter font, explicit themes, reduced motion and a mask over the server-generated timestamp. On other platforms, continue to run the behavioral journeys. The pixel reference is Linux only.
+
+Run `pnpm -C apps/desktop/ui exec playwright test planner-visual.spec.ts`. On an intentional design change, inspect the expected, actual and diff images in the UI test results before using `--update-snapshots`. Review the changed PNGs and rerun without that flag. Keep the synthetic dates reserved for these fixtures.
+
+### Planner accessibility
+
+`pnpm -C apps/desktop/ui exec playwright test planner-accessibility.spec.ts` runs axe checks for WCAG A and AA rules through 2.2 on the calendar, fixed-time conflict, alternatives, mobile timeline and restore preview. The tests exercise keyboard opening, closing and focus return, with English dark and Spanish light themes. Automation covers specific states and rules. Physical touch and screen reader checks still require an observed session.
+
+### Observed session on a physical device
+
+Use mock commitments. Ask for consent before taking notes. Leave activity recording off. Give the participant the goal before naming any controls.
+
+1. Plan writing for 09:00–10:00 and a call for 10:00–11:00 that must stay in place. Leave lunch open. Ask which version is saved.
+2. Introduce a 50-minute delay. Have the participant find a new time for the full writing hour, check what moved, reverse the edit and recover it. Have them reload before saving the revision.
+3. Ask the participant to show the original plan, the final plan and why they changed. Ask whether any other day changed.
+
+Repeat with keyboard alone, physical touch, and a screen reader in both languages. In a separate opt-in recording session, verify that minimizing planner controls leaves recording status and pause access visible. Record device and input method, time to first saved plan, assistance requested, unintended changes, and whether the person could explain the difference between the draft and the saved plan. A five-minute planning pass is a design goal. Avoid recording personal schedule content or grading participants.
+
 ## Quality gates
 
 From the repository root:
@@ -14,9 +79,12 @@ mise run version:check
 - Rust: formatting, clippy with warnings denied, workspace tests/build.
 - Shared UI: ESLint, TypeScript project-reference checking, Vitest, Playwright, Vite build.
 - Node helpers: strict/erasable TypeScript checking, ESLint, Node's native test runner.
+- Unused TypeScript: [Knip](https://knip.dev/) reports unused files, exports and dependencies, code that only tests use, and import cycles.
 - Shell/workflows: locked ShellCheck/actionlint; strict `zizmor --pedantic --no-ignores .github` audit (no ignored findings; runs in CI and locally via `hk.pkl`).
 
-`hk.pkl` checks Node helpers, workflow changes (`actionlint` + `actions:audit`), product-version agreement, dependency licenses (`licenses:check`), Markdown formatting, and commit messages in addition to Rust/UI checks. Install hooks with `mise run hooks:install`. Signing warnings for explicitly ad-hoc bundles reflect missing production credentials, not a notarization result.
+`hk.pkl` checks Node helpers, unused TypeScript (`lint:unused`), workflow changes (`actionlint` + `actions:audit`), product-version agreement, dependency licenses (`licenses:check`), Markdown formatting, and commit messages in addition to Rust/UI checks. Install hooks with `mise run hooks:install`. Signing warnings for explicitly ad-hoc bundles reflect missing production credentials, not a notarization result.
+
+`mise run lint:unused` reads `knip.jsonc`. Remove what it reports when nothing needs it. For an export used from outside the TypeScript sources, such as generated code or a documented interface, add a `@public` comment that names the user. Add a script started by hand to the root `entry` list. An exception that is no longer needed also fails the check. Rust code is outside its scope.
 
 The PR Rust test job runs pinned `cargo-nextest` across the workspace, followed by
 doc tests. It sets `CARGO_PROFILE_TEST_DEBUG=0` to limit debug-symbol and linker
@@ -24,6 +92,8 @@ size on hosted runners; debug assertions and the full test set remain enabled.
 Disk usage is logged before the test build and after success or failure. This
 mitigates the repeated optional-module CI linker `SIGBUS` before test execution; the original
 logs alone did not establish whether storage pressure or a linker defect caused it.
+The two tests that enforce a local write latency budget reserve all nextest threads while they run. This keeps competing integration tests out of the measured intervals. The optional worker still runs concurrently within the saturation fixture, and its combined plan and note p95 must remain below 250 ms.
+
 Replay that job locally with the installed CI-pinned nextest version:
 
 ```bash
@@ -63,7 +133,7 @@ preservation across copy modes, Unicode label ordering, immutable draft operatio
 strict release versions/tags and complete release asset inventories. They use the
 real implementation and requirement-based oracles, with bounded generated cases.
 
-Rust runs 128 cases per property and persists shrunk failures in
+The planner model exercises edits, grouped undo and redo, rejected gestures, saves, date switches and reloads across two days. The Rust integration property uses 16 bounded command sequences against a temporary SQLite database, including restore previews and stale writers. Rust library properties run 128 cases each. Rust persists shrunk failures in
 `proptest-regressions/`. Commit those regression seeds when they capture a real
 bug. Replay a run with `PROPTEST_RNG_SEED=<reported seed>`; proptest also prints
 minimal failing inputs. TypeScript runs 100 cases with seed `20261009` for stable
@@ -71,6 +141,15 @@ mutation results; fast-check reports the seed and shrink path. To replay, set th
 reported `seed` and `path` in that property's `fc.assert` options. Change seeds
 intentionally when exploring more cases. The Rust mutation task fixes its seed
 without changing the ordinary property-test seed selection.
+
+### Shared planner cases
+
+The [schedule cases](../apps/desktop/ui/src/components/planner/schedule-cases.json) give the UI draft hook and Rust API the same starting rows, timing edits and independently specified expected results. A null result means the batch must be rejected atomically. Use unique labels within each case so both tests can match rows across generated IDs. Run both sides when changing scheduling behavior.
+
+```bash
+pnpm -C apps/desktop/ui exec vitest run schedule-parity
+cargo test --locked -p deepblock-server --test schedule_parity
+```
 
 ## Local mutation testing
 
@@ -169,6 +248,51 @@ SQL, shell/YAML workflows, macro expansions and installed native GUI behavior
 are outside automatic mutation coverage. Existing shell/workflow regression tests
 still execute in the Node suite; native Tauri runtime and packaging checks remain
 separate. A mutation score does not establish that every requirement is tested.
+
+### Focused planner mutations
+
+The separate planner task finds `isFixed`, `collisions`, `changes` and `openAlternative` by name with the TypeScript parser. Missing or ambiguous declarations stop the task. After Stryker finishes, the task checks each selected file for at least 90% actual kills. It fails on an empty sample, a timeout or a runner error. Surviving and uncovered mutations count against the target. The broad suites retain their existing settings.
+
+Inspect `apps/desktop/ui/reports/mutation/planner.html` or `planner.json` after a run. In the initial sample, the remaining revision comparison cases involve a defensive guard on keys drawn from the union of both maps and empty field lists on added or removed blocks. Recheck these assumptions if the comparison changes. The sample measures only those functions.
+
+## ActivityWatch through the CLI and browser
+
+The regular Playwright suite builds `deepb`, starts `deepb serve` with a disposable SQLite database and runs a browser audit against a loopback ActivityWatch API fixture. Run just this flow from the repository root with the usual Playwright ports available.
+
+```bash
+mise exec -- pnpm -C apps/desktop/ui exec playwright test activitywatch.spec.ts
+```
+
+To run the same assertions through the real ActivityWatch query engine, supply an absolute path to a trusted [ActivityWatch release](https://github.com/ActivityWatch/activitywatch/releases) server executable. Tested with `aw-server-rust` v0.14.3 on Linux x86_64.
+
+```bash
+DEEPBLOCK_TEST_AW_SERVER=/absolute/path/to/aw-server-rust \
+  mise exec -- pnpm -C apps/desktop/ui exec playwright test activitywatch.spec.ts
+```
+
+This mode starts a separate testing process on loopback with temporary storage and legacy import disabled. It verifies a fresh device ID before posting synthetic window and AFK events. No watcher runs, and the test accepts no URL for an existing installation. Eight minutes in Code followed by 22 minutes away with another app open should produce 480 active seconds in Code. The test also checks an unavailable endpoint, repeated audits, voluntary outcomes, a future block, the previous revision, browser reload and server restart. Live desktop capture and OS permissions need separate checks.
+
+## Daily planning and review checks
+
+On a production web build with disposable storage, open Notes directly with
+ActivityWatch unavailable. Check the browser network panel. The page should
+load the translation catalogs and defer the Planner JavaScript until the
+planner opens. A cold-load size comparison must include all module preloads.
+
+1. Write a note. Navigate to Backlog during autosave and schedule a task for today.
+2. Save the first draft, move the block and save again. Compare should report
+   one modified block. Inspect both start times in history.
+3. Open Review with no activity data. Return to Notes and check that the text
+   survived navigation. Switch to Spanish, reload and reopen the planner.
+4. Repeat with a second session editing the note. Resolve the conflict and
+   verify both the saved result and the original plan history.
+
+The browser suite covers these interactions in `core-trust`, `reliability`,
+`note-conflicts`, `focus`, `schedule`, `template` and `language`. Automated
+replays cannot establish usability over ordinary days. During everyday use,
+record the platform and revision, approximate time to plan, interruptions
+while revising and any useful observation from voluntary review. Compare
+against the [product criteria](project-analysis/mindful-self-direction.md#acceptance-through-real-use).
 
 ## Browser and LAN tests
 
@@ -287,7 +411,7 @@ Jobs:
 - **Rust caching:** both Rust jobs and Desktop UI run plain Cargo (`MBX_DISABLE=1`) so `rust-cache` can keep compiled dependencies in `target/`. Only runs on `main` save the cache; PRs restore it.
 - **Desktop UI:** `pnpm audit -r`, fail-fast helper lint/tests, license bundle/policy checks, and version checks before Chromium setup, then eslint, typecheck, unit tests, frontend build, and browser tests.
 
-`.github/workflows/release.yml` runs only on manual dispatch. It tests the selected commit, builds macOS ARM64 and Debian amd64 packages, runs native Linux and Debian 12/13 installation checks, and uploads a checksummed `release-candidate` Actions artifact. It does not publish a release. See [QA builds](releases.md).
+`.github/workflows/release.yml` runs only on manual dispatch. It tests the selected commit, builds macOS ARM64 and Debian amd64 packages, runs native Linux and Debian 12/13 installation checks, and uploads a checksummed `release-candidate` Actions artifact. Like CI, it builds with plain Cargo (`MBX_DISABLE=1`). It does not publish a release. See [QA builds](releases.md).
 
 ## Existing regression coverage
 
@@ -297,6 +421,9 @@ Jobs:
 - `apps/server/tests/runtime_ownership.rs`: duplicate writers, crash lock release, runtime-metadata ownership.
 - `apps/server/tests/ws_keepalive.rs`: responsive peers survive; silent peers time out.
 - Planner unit/browser regression suites: conflicts, retained drafts, explicit rebase, commit freezes, cross-date completion during browser-history navigation, late/live calendar settings, HTTP-compatible draft identifiers, nested JSON draft isolation, shared block-field persistence/payloads, and native 12/24-hour clock labels at midnight/noon.
+- `apps/server/tests/schedule.rs`, `e2e/multi-day.spec.ts` and `e2e/draft-recovery.spec.ts`: moves and repeats over several days, and replies that are lost after the server has saved.
+- `e2e/note-conflicts.spec.ts`: note conflicts between windows and the cursor position while autosaving.
+- `src/pages/audit-regressions.test.tsx`: draft, dialog and save flow with only the calendar library mocked. It does not cover dragging or native rendering.
 - macOS distribution unit tests: preserve regular files and unrelated/dangling symlinks.
 
 Prefer focused Rust tests for server/CLI rules, Node tests for helper decisions, and Playwright for shared UI behavior. Use native runtime checks when behavior depends on Tauri rather than the browser app.

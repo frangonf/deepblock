@@ -1,6 +1,7 @@
 use std::{env, path::PathBuf};
 
 use anyhow::Result;
+use deepblock_server::messages::{spanish, text};
 use deepblock_server::{
     aw::ActivityWatchClient,
     config::{DeepBlockPaths, load_settings},
@@ -33,26 +34,50 @@ pub async fn print_status(json: bool) -> Result<()> {
         return Ok(());
     }
 
-    println!("activitywatch enabled: {}", yes_no(status.enabled));
-    println!("configured url: {}", status.url);
-    println!("server reachable: {}", yes_no(status.reachable));
+    println!(
+        "{}: {}",
+        text("activitywatch enabled", "ActivityWatch activado"),
+        yes_no(status.enabled)
+    );
+    println!(
+        "{}: {}",
+        text("configured url", "URL configurada"),
+        status.url
+    );
+    println!(
+        "{}: {}",
+        text("server reachable", "servidor accesible"),
+        yes_no(status.reachable)
+    );
     if status.local_binaries.is_empty() {
         println!(
-            "local binaries: none detected under {}",
+            "{} {}",
+            text(
+                "local binaries: none detected under",
+                "no se detectaron ejecutables locales en"
+            ),
             bin_dir()?.display()
         );
     } else {
-        println!("local binaries: {}", status.local_binaries.join(", "));
+        println!(
+            "{}: {}",
+            text("local binaries", "ejecutables locales"),
+            status.local_binaries.join(", ")
+        );
     }
     if let Some(path) = &status.system_install_path {
-        println!("system install: {}", path);
+        println!(
+            "{}: {}",
+            text("system install", "instalación del sistema"),
+            path
+        );
     }
     Ok(())
 }
 
 pub async fn print_doctor(json: bool) -> Result<()> {
     let status = collect_status().await?;
-    let guidance = recommended_steps(&status.os);
+    let guidance = recommended_steps(&status.os, !json && spanish());
 
     if json {
         println!(
@@ -70,36 +95,80 @@ pub async fn print_doctor(json: bool) -> Result<()> {
         return Ok(());
     }
 
-    println!("ActivityWatch doctor");
-    println!("OS: {}", status.os);
-    println!("integration enabled: {}", yes_no(status.enabled));
-    println!("configured url: {}", status.url);
-    println!("server reachable: {}", yes_no(status.reachable));
+    println!(
+        "{}",
+        text("ActivityWatch doctor", "Diagnóstico de ActivityWatch")
+    );
+    println!("{}: {}", text("OS", "SO"), status.os);
+    println!(
+        "{}: {}",
+        text("integration enabled", "integración activada"),
+        yes_no(status.enabled)
+    );
+    println!(
+        "{}: {}",
+        text("configured url", "URL configurada"),
+        status.url
+    );
+    println!(
+        "{}: {}",
+        text("server reachable", "servidor accesible"),
+        yes_no(status.reachable)
+    );
     if status.local_binaries.is_empty() {
-        println!("local binaries: none detected");
+        println!(
+            "{}",
+            text(
+                "local binaries: none detected",
+                "No se detectaron ejecutables locales"
+            )
+        );
     } else {
-        println!("local binaries: {}", status.local_binaries.join(", "));
+        println!(
+            "{}: {}",
+            text("local binaries", "ejecutables locales"),
+            status.local_binaries.join(", ")
+        );
     }
     if let Some(path) = &status.system_install_path {
-        println!("system install: {}", path);
+        println!(
+            "{}: {}",
+            text("system install", "instalación del sistema"),
+            path
+        );
     }
     println!();
     if !status.enabled {
         println!(
-            "Enable [activitywatch].enabled = true in config.toml to turn the reality layer on."
+            "{}",
+            text(
+                "Enable [activitywatch].enabled = true in config.toml to turn the reality layer on.",
+                "Activa [activitywatch].enabled = true en config.toml para habilitar Realidad."
+            )
         );
         return Ok(());
     }
-    println!("Recommended setup:");
+    println!(
+        "{}",
+        text("Recommended setup:", "Configuración recomendada:")
+    );
     for step in guidance {
         println!("- {step}");
     }
     println!(
-        "- Use `deepb check` or the desktop Reality page to run audits against completed blocks."
+        "{}",
+        text(
+            "- Use `deepb check` or the desktop Reality page to run audits against completed blocks.",
+            "- Usa `deepb check` o la página Realidad para analizar los bloques terminados."
+        )
     );
     if !status.reachable {
         println!(
-            "- The ActivityWatch server is not reachable right now; start aw-qt or aw-server before auditing."
+            "{}",
+            text(
+                "- The ActivityWatch server is not reachable right now; start aw-qt or aw-server before auditing.",
+                "- No se puede conectar a ActivityWatch. Inicia aw-qt o aw-server antes del análisis."
+            )
         );
     }
     Ok(())
@@ -152,7 +221,24 @@ fn bin_dir() -> Result<PathBuf> {
     Ok(DeepBlockPaths::resolve()?.state_root.join("bin"))
 }
 
-fn recommended_steps(os: &str) -> &'static [&'static str] {
+fn recommended_steps(os: &str, es: bool) -> &'static [&'static str] {
+    if es {
+        return match os {
+            "macos" => &[
+                "Instala ActivityWatch (aw-qt) y ábrelo una vez.",
+                "Activa el inicio automático en los ítems de inicio para mantener el servidor y los monitores en ejecución.",
+                "En DeepBlock.app puedes iniciar la copia incluida desde Ajustes > Herramientas de escritorio incluidas sin sustituir la instalación existente.",
+            ],
+            "windows" => &[
+                "Instala ActivityWatch (aw-qt) para Windows y ábrelo una vez.",
+                "Activa el inicio automático del servidor y los monitores en Aplicaciones de inicio.",
+            ],
+            _ => &[
+                "Instala ActivityWatch (aw-qt) o ejecuta aw-server y los monitores predeterminados.",
+                "Activa el inicio automático en el escritorio para mantener el servidor y los monitores disponibles.",
+            ],
+        };
+    }
     match os {
         "macos" => &[
             "Install the ActivityWatch desktop app (aw-qt) and launch it once.",
@@ -171,7 +257,7 @@ fn recommended_steps(os: &str) -> &'static [&'static str] {
 }
 
 fn yes_no(value: bool) -> &'static str {
-    if value { "yes" } else { "no" }
+    if value { text("yes", "sí") } else { "no" }
 }
 
 fn detected_system_install() -> Option<String> {

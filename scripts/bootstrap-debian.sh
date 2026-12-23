@@ -9,4 +9,4 @@ apt-get install -y --no-install-recommends \
   build-essential git curl wget file ca-certificates xz-utils pkg-config libatomic1 \
   libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
   libayatana-appindicator3-dev librsvg2-dev patchelf dpkg-dev \
-  webkit2gtk-driver xvfb xauth dbus-x11 fonts-dejavu-core libgl1-mesa-dri
+  webkit2gtk-driver xvfb xauth x11-utils dbus-x11 fonts-dejavu-core libgl1-mesa-dri

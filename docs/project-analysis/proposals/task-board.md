@@ -1,6 +1,6 @@
-# Kanban Workflow Integration
+# Proposal: full task board lifecycle
 
-**Status: proposal.** The current backlog is implemented; the fuller board, task lifecycle, and displacement automation below remain proposed. Apply the [mindful self-direction principles](../project-analysis/mindful-self-direction.md) and current [intent/outcome contracts](planning-context-contracts.md).
+> **Proposal, not current behavior.** DeepBlock already has a [task board](../../features/task-board.md). This page keeps the ideas for a fuller lifecycle: a drawer beside the grid, displacement history and activity evidence on cards. Apply the [product principles](../mindful-self-direction.md) and the current [intent and outcome contracts](../../features/planning-context-contracts.md) before building any of it.
 
 ## Why this document exists
 
@@ -79,7 +79,7 @@ Activity evidence may be linked to a scheduled card for voluntary review:
 3. Keep that completion annotation separate from evidence references and optional notes. Unreported outcomes remain unknown rather than failed.
 4. Describe activity outside scheduled blocks neutrally when no applicable intention exists. That timeline belongs to future recording work; the current ActivityWatch audit covers planned windows.
 
-Reconcile this proposal with [multi-day review](multi-day-review.md) and the [advanced assessment contract](../project-analysis/advanced-deepblock-vision.md#intent-and-assessment) before implementing it.
+Reconcile this proposal with [multi-day review](../../features/multi-day-review.md) and the [advanced assessment contract](../advanced-deepblock-vision.md#intent-and-assessment) before implementing it.
 
 ---
 

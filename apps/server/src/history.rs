@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 
 use crate::models::DayPlan;
 
-const HISTORY_DEPTH: usize = 50;
+pub(crate) const HISTORY_DEPTH: usize = 50;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PlanHistory {
