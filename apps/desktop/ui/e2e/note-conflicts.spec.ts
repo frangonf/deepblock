@@ -33,3 +33,21 @@ test('a concurrent note edit survives reload and requires an explicit resolution
   await expect(page.getByRole('status')).toHaveText('Saved');
   expect((await (await request.get(url)).json()).content).toBe('Combined text');
 });
+
+test('typing inside a note keeps the cursor in place', async ({ page, request }) => {
+  const date = '2044-07-15';
+  const url = 'http://127.0.0.1:8010/notes/' + date;
+  expect((await request.put(url, { data: { content: 'start finish' } })).ok()).toBe(true);
+  await page.goto('/notes?date=' + date);
+  const editor = page.getByTestId('notes-editor');
+  await expect(editor).toHaveValue('start finish');
+  await editor.press('ControlOrMeta+Home');
+  for (let i = 0; i < 6; i++) await editor.press('ArrowRight');
+  await page.keyboard.type('one two ', { delay: 20 });
+  await expect(editor).toHaveValue('start one two finish');
+  // The autosave reply must leave the cursor alone too.
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await page.keyboard.type('three four ');
+  await expect(editor).toHaveValue('start one two three four finish');
+  await expect.poll(async () => (await (await request.get(url)).json()).content).toBe('start one two three four finish');
+});

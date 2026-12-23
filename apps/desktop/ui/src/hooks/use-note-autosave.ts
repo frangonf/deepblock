@@ -1,6 +1,6 @@
 import { translate } from '@/i18n';
 import { draftNamespace } from '@/lib/dataset';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { saveNote, type NoteContentResponse } from '@/lib/api';
 
@@ -108,9 +108,13 @@ export function useNoteAutosave(date: string, saved: NoteContentResponse | undef
 
   useEffect(() => () => flush(date), [date, flush]);
 
+  const [, renderNow] = useReducer((count: number) => count + 1, 0);
   const setDraft = (next: Draft | null) => {
     reset();
     client.setQueryData(draftKey(date), next);
+    // The cache notifies a tick later. By then React has put the old text back,
+    // which moves the cursor to the end and drops fast keystrokes.
+    renderNow();
     persist(date, next);
   };
   const update = (content: string) => setDraft({ content, base: draft ? draft.base : saved?.version ?? null });
