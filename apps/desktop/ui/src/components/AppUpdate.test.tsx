@@ -9,60 +9,75 @@ vi.mock('@/lib/api', async (original) => ({
   ...await original<typeof api>(), checkForUpdate: vi.fn(), downloadUpdate: vi.fn(), installUpdate: vi.fn(),
 }));
 
+let client: QueryClient;
+const settings = () => render(<QueryClientProvider client={client}><AppUpdate /></QueryClientProvider>);
 beforeEach(() => {
   vi.clearAllMocks();
+  client = new QueryClient();
   vi.mocked(api.checkForUpdate).mockResolvedValue({ version: '1.0.0', notes: '- Faster' });
   vi.mocked(api.downloadUpdate).mockResolvedValue();
   vi.mocked(api.installUpdate).mockResolvedValue();
-  render(<QueryClientProvider client={new QueryClient()}><AppUpdate /></QueryClientProvider>);
 });
 afterEach(() => setFormDirty('test', false));
 
-const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-const install = async () => fireEvent.click(await screen.findByRole('button', { name: 'Update and restart' }));
+const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
 
 it('contacts GitHub only after a click', async () => {
-  expect(api.checkForUpdate).not.toHaveBeenCalled();
   vi.mocked(api.checkForUpdate).mockResolvedValue(null);
-  check();
+  settings();
+  expect(api.checkForUpdate).not.toHaveBeenCalled();
+  await press('Check for updates');
   expect(await screen.findByText('You have the latest published version.')).toBeInTheDocument();
 });
 
-it('shows the version and notes, then downloads and installs', async () => {
-  check();
+it('checks, downloads and restarts as three separate choices', async () => {
+  settings();
+  await press('Check for updates');
   expect(await screen.findByText('Version 1.0.0 is available.')).toBeInTheDocument();
   expect(screen.getByText('- Faster')).toBeInTheDocument();
   expect(api.downloadUpdate).not.toHaveBeenCalled();
-  await install();
+  await press('Download');
+  expect(await screen.findByText('Version 1.0.0 is ready.')).toBeInTheDocument();
+  expect(api.installUpdate).not.toHaveBeenCalled();
+  await press('Restart to update');
   await waitFor(() => expect(api.installUpdate).toHaveBeenCalledOnce());
-  expect(screen.getByRole('button', { name: 'Updating…' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Restarting…' })).toBeDisabled();
 });
 
-it('keeps unsaved work by refusing to download', async () => {
-  setFormDirty('test', true);
-  check();
-  await install();
-  expect(await screen.findByRole('alert')).toHaveTextContent('Save or discard');
-  expect(api.downloadUpdate).not.toHaveBeenCalled();
-});
-
-it('does not install over work typed during the download', async () => {
+it('finishes the download while another page is open', async () => {
   let finish = () => {};
   vi.mocked(api.downloadUpdate).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-  check();
-  await install();
-  await waitFor(() => expect(api.downloadUpdate).toHaveBeenCalledOnce());
-  setFormDirty('test', true);
-  act(() => finish());
-  expect(await screen.findByRole('alert')).toHaveTextContent('Save or discard');
-  expect(api.installUpdate).not.toHaveBeenCalled();
+  const { unmount } = settings();
+  await press('Check for updates');
+  await press('Download');
+  expect(await screen.findByRole('button', { name: 'Downloading…' })).toBeDisabled();
+  unmount();
+  await act(async () => finish());
+  settings();
+  expect(await screen.findByRole('button', { name: 'Restart to update' })).toBeEnabled();
+  expect(api.downloadUpdate).toHaveBeenCalledOnce();
 });
 
-it('lets a failed install be retried', async () => {
-  vi.mocked(api.installUpdate).mockRejectedValueOnce(new Error('No backup'));
-  check();
-  await install();
-  expect(await screen.findByRole('alert')).toHaveTextContent('No backup');
-  await install();
-  await waitFor(() => expect(api.installUpdate).toHaveBeenCalledTimes(2));
+it('does not restart over unsaved work', async () => {
+  settings();
+  await press('Check for updates');
+  await press('Download');
+  setFormDirty('test', true);
+  await press('Restart to update');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Save or discard');
+  expect(api.installUpdate).not.toHaveBeenCalled();
+  setFormDirty('test', false);
+  await press('Restart to update');
+  await waitFor(() => expect(api.installUpdate).toHaveBeenCalledOnce());
+});
+
+it('lets a failed download be retried', async () => {
+  vi.mocked(api.downloadUpdate).mockRejectedValueOnce(new Error('Bad signature'));
+  settings();
+  await press('Check for updates');
+  await press('Download');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bad signature');
+  await press('Download');
+  expect(await screen.findByRole('button', { name: 'Restart to update' })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

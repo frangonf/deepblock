@@ -54,7 +54,8 @@ Closing the main macOS window hides it while the menu-bar app remains running. T
 
 - An update needs a higher version and a signature made with the project's key for that same version. The public key is in `tauri.conf.json`.
 - The app must use its embedded backend. With a separate server, updating is refused.
-- Order: download and verify, save a ZIP export in `deepblock-backups` beside the data directory, replace the app, restart. Unsaved work stops it before the download and again before the backup.
+- Downloading verifies the package and keeps it in memory. It is lost when the app quits.
+- **Restart to update** stops if there is unsaved work. Otherwise it saves a ZIP export in `deepblock-backups` beside the data directory, replaces the app and restarts.
 - The restarted app waits up to five seconds for the previous process to release the storage.
 - Other platforms do not offer updates.
 

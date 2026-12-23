@@ -767,9 +767,14 @@
     "current": "Tienes la última versión publicada.",
     "available": "La versión {{version}} está disponible.",
     "backupHint": "Tus planes y notas se conservan. Se guarda una copia automáticamente por si quieres volver atrás.",
-    "install": "Actualizar y reiniciar",
-    "installing": "Actualizando…",
-    "unsaved": "Guarda o descarta los planes, notas y ajustes pendientes antes de actualizar."
+    "unsaved": "Guarda o descarta los planes, notas y ajustes pendientes antes de actualizar.",
+    "ready": "La versión {{version}} está lista.",
+    "readyNotice": "La actualización está lista. Reinicia desde Ajustes cuando te venga bien.",
+    "download": "Descargar",
+    "downloading": "Descargando…",
+    "keepWorking": "Puedes seguir trabajando.",
+    "restart": "Reiniciar para actualizar",
+    "restarting": "Reiniciando…"
   },
   "suggestions": {
     "adjust_estimate": "Ajusta la próxima versión o revisa tus estimaciones para este tipo de trabajo.",

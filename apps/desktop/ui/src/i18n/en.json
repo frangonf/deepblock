@@ -767,9 +767,14 @@
     "current": "You have the latest published version.",
     "available": "Version {{version}} is available.",
     "backupHint": "Your plans and notes stay in place. A copy is saved automatically in case you want to go back.",
-    "install": "Update and restart",
-    "installing": "Updating…",
-    "unsaved": "Save or discard your unsaved plans, notes and settings before updating."
+    "unsaved": "Save or discard your unsaved plans, notes and settings before updating.",
+    "ready": "Version {{version}} is ready.",
+    "readyNotice": "The update is ready. Restart from Settings when it suits you.",
+    "download": "Download",
+    "downloading": "Downloading…",
+    "keepWorking": "You can keep working.",
+    "restart": "Restart to update",
+    "restarting": "Restarting…"
   },
   "suggestions": {
     "adjust_estimate": "Adjust the next revision or update your estimates for this kind of work.",

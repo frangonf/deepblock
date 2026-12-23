@@ -2,11 +2,13 @@
 
 The macOS app can replace itself with a newer published release. It contacts GitHub only when you press the button. On Debian, [install the new packages](../linux-development.md) instead.
 
-1. Save or discard unsaved plans, notes and settings.
-2. Open **Settings → About DeepBlock** and choose **Check for updates**.
-3. Read the notes, then choose **Update and restart**.
+1. Open **Settings → About DeepBlock** and choose **Check for updates**.
+2. Read the notes and choose **Download**. You can keep working, also on other pages.
+3. When it is ready, choose **Restart to update**. If you have unsaved plans, notes or settings, DeepBlock asks you to save or discard them first.
 
-That is all. DeepBlock downloads the update, checks its signature, saves a copy of your data, replaces the app and opens it again. If a step fails, it stops there and your current version stays installed.
+DeepBlock checks the signature of the download. When you restart, it saves a copy of your data, replaces the app and opens it again. If a step fails, it stops there and your current version stays installed.
+
+If you quit without choosing **Restart to update**, nothing is installed. Check again when you want the update.
 
 The first version with this button has to be [installed by hand](../releases.md#build-and-download-a-candidate).
 
