@@ -7,18 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Changes made during the 1.0.0-rc.1 review. The package version is unchanged, so identify a build by its commit. See the [review baseline](docs/reference/review-baseline.md).
+## [1.0.0-rc.2] - 2026-12-23
+
+A test version. It keeps the plans and notes you already have.
 
 ### Added
 
 - The Mac app can update itself from **Settings → About DeepBlock**. It contacts GitHub only when asked and saves a backup first.
-- A Publish workflow signs a tested build and prepares a draft GitHub Release.
 
 ### Changed
 
 - Up, Down and `deepb move` swap a block with its neighbor and leave the rest of the day in place.
 - Repeating a block again adds only the dates that do not have it yet.
-- Release packages are built with plain Cargo.
 
 ### Fixed
 
@@ -33,6 +33,11 @@ Changes made during the 1.0.0-rc.1 review. The package version is unchanged, so 
 - Calendar files place moved occurrences correctly and load with many long-running series.
 - A full capture inbox can recover, and context hints from separate producers no longer replace each other.
 - The Spanish terminal planner explains a stale plan.
+
+### Development
+
+- A Publish workflow signs a tested build and prepares a draft GitHub Release.
+- Release packages are built with plain Cargo.
 
 ## 1.0.0-rc.1 - 2026-12-12
 
@@ -126,4 +131,5 @@ Initial pre-release baseline: the Python MVP with its ActivityWatch workflows, t
 - ActivityWatch installer resolves the correct release asset before download and links binaries into `$XDG_BIN_HOME` or `~/.local/bin`. (2026-02-06)
 - Web build TypeScript error from unused resize handle refs. (2026-02-06)
 
-[Unreleased]: https://github.com/frangonf/deepblock/commits/main/
+[Unreleased]: https://github.com/frangonf/deepblock/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/frangonf/deepblock/releases/tag/v1.0.0-rc.2
