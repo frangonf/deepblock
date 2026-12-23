@@ -100,7 +100,7 @@ CARGO_PROFILE_TEST_DEBUG=0 mise exec -- cargo test --doc --locked --workspace
 
 ## Dependency updates
 
-[Dependabot](../.github/dependabot.yml) opens weekly grouped version-update PRs for `cargo` and `pnpm` (`minor`/`patch`) and `github-actions` (all updates) with a 7-day cooldown alongside GitHub's **Grouped security updates**. [`dependabot-automerge.yml`](../.github/workflows/dependabot-automerge.yml) enables squash auto-merge on Dependabot PRs when every bump is a patch or minor update (patch only below 1.0), so they merge once the required checks pass; review and merge the rest manually (major updates and Cargo `0.x` bumps still open outside the minor/patch groups). Because the ruleset requires up-to-date branches and Dependabot only rebases on conflicts, an hourly job merges `main` into auto-merge PRs that fell behind and dispatches the Tests workflow on them. For dependency updates, `mise run licenses:check` verifies that Cargo and production UI dependencies stay on accepted permissive licenses, and `mise run licenses:bundle` generates the distribution inventory and upstream license texts under `dist/licenses/` during CI and packaging. Review Tauri Rust and JavaScript updates together when they need to land in sync.
+[Dependabot](../.github/dependabot.yml) opens weekly grouped version-update PRs for `cargo` and `pnpm` (`minor`/`patch`) and `github-actions` (all updates) with a 7-day cooldown alongside GitHub's **Grouped security updates**. [`dependabot-automerge.yml`](../.github/workflows/dependabot-automerge.yml) enables squash auto-merge on Dependabot PRs when every bump is a patch or minor update (patch only below 1.0), so they merge once the required checks pass; review and merge the rest manually (major updates and Cargo `0.x` bumps still open outside the minor/patch groups). Because the ruleset requires up-to-date branches, each ecosystem opens its PR on a different day so they do not fall behind each other. If one still does, comment `@dependabot rebase` on it. For dependency updates, `mise run licenses:check` verifies that Cargo and production UI dependencies stay on accepted permissive licenses, and `mise run licenses:bundle` generates the distribution inventory and upstream license texts under `dist/licenses/` during CI and packaging. Review Tauri Rust and JavaScript updates together when they need to land in sync.
 
 Repository settings keep issues open, keep PR creation aligned with the README, require approval for workflow runs from all external contributors, and enable Dependabot alerts and security updates. Alerts are not a substitute for auditing the lockfile.
 
@@ -396,7 +396,7 @@ Repeat with the Debian 13 image pinned in `release.yml`. Check the artifact's so
 
 All test jobs run on GitHub-hosted `ubuntu-26.04` runners so public pull requests do not execute untrusted code on a self-hosted machine.
 
-`.github/workflows/test.yml` runs on pushes to `main`, PRs, and manual dispatch. If changes are limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore`, PRs run Workflow lint and skip the three expensive jobs. Pushes to `main` with only those changes skip the workflow. Other changes, manual dispatch, and PRs whose diff cannot be determined run all jobs.
+`.github/workflows/test.yml` runs on pushes to `main`, PRs, manual dispatch, and twice a week on `main` to keep its caches current after Dependabot auto-merges. If changes are limited to `docs/**` or root `README.md`, `AGENTS.md`, and `.gitignore`, PRs run Workflow lint and skip the three expensive jobs. Pushes to `main` with only those changes skip the workflow. Other changes, scheduled runs, manual dispatch, and PRs whose diff cannot be determined run all jobs.
 
 Keep path filtering at the job level for PRs. Skipping the entire workflow would leave the required checks pending and block merging.
 
@@ -405,6 +405,7 @@ Jobs:
 - **Workflow lint:** actionlint + locked ShellCheck + strict zizmor audit (`mise run actions:audit` over `.github`).
 - **Rust lint:** fmt and clippy.
 - **Rust tests:** locked workspace and doc tests.
+- **Rust caching:** both Rust jobs and Desktop UI run plain Cargo (`MBX_DISABLE=1`) so `rust-cache` can keep compiled dependencies in `target/`. Only runs on `main` save the cache; PRs restore it.
 - **Desktop UI:** `pnpm audit -r`, fail-fast helper lint/tests, license bundle/policy checks, and version checks before Chromium setup, then eslint, typecheck, unit tests, frontend build, and browser tests.
 
 `.github/workflows/release.yml` runs only on manual dispatch. It tests the selected commit, builds macOS ARM64 and Debian amd64 packages, runs native Linux and Debian 12/13 installation checks, and uploads a checksummed `release-candidate` Actions artifact. It does not publish a release. See [QA builds](releases.md).

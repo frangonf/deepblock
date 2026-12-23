@@ -9,6 +9,10 @@ on:
       - "README.md"
       - "AGENTS.md"
       - ".gitignore"
+  schedule:
+    # Dependabot auto-merges start no run on main, and unused caches expire after
+    # 7 days. These runs keep the caches that PRs restore current.
+    - cron: "17 5 * * 2,5"
   pull_request: {} # Keep required PR checks reporting; filter jobs below.
 
 permissions: {}
@@ -36,7 +40,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/pr-paths.sh
       - name: Set up mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           version: 2026.12.3
           install: false
@@ -56,23 +60,22 @@ jobs:
     if: needs.actions.outputs.lightweight-only != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    env:
+      # mbx builds outside target/, which left rust-cache with no compiled crates.
+      MBX_DISABLE: "1"
     permissions:
       contents: read # Check out code for Rust quality gates.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Reclaim runner disk for Rust checks
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghcup
-          df -h /
       - name: Install desktop development dependencies
         timeout-minutes: 8
         uses: $/.github/actions/setup-apt
         with:
           profile: desktop
       - name: Set up mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           version: 2026.12.3
           install: false
@@ -83,6 +86,10 @@ jobs:
           mise exec -- rustup component add rustfmt clippy
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v1-rust
+          # Pull requests can read main's cache but not each other's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: mise exec -- cargo fmt --all -- --check
       - name: Clippy
@@ -95,6 +102,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
+      # mbx builds outside target/, which left rust-cache with no compiled crates.
+      MBX_DISABLE: "1"
       # Bound test artifact/linker size on hosted runners; assertions stay enabled.
       CARGO_PROFILE_TEST_DEBUG: "0"
     permissions:
@@ -103,17 +112,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Reclaim runner disk for Rust tests
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghcup
-          df -h /
       - name: Install desktop development dependencies
         timeout-minutes: 8
         uses: $/.github/actions/setup-apt
         with:
           profile: desktop
       - name: Set up mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           version: 2026.12.3
           install: false
@@ -121,11 +126,15 @@ jobs:
       - name: Install locked Rust toolchain
         run: mise install --locked rust mr-boxington
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-nextest@0.9.150
       - name: Restore Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v1-rust
+          # Pull requests can read main's cache but not each other's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
         run: |
           df -h . "$RUNNER_TEMP"
@@ -144,6 +153,9 @@ jobs:
     if: needs.actions.outputs.lightweight-only != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    env:
+      # Playwright compiles the Rust server; see the Rust jobs for why mbx is off.
+      MBX_DISABLE: "1"
     permissions:
       contents: read # Check out shared UI and backend fixtures.
     steps:
@@ -151,7 +163,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           version: 2026.12.3
           install: false
@@ -161,6 +173,12 @@ jobs:
           mise install --locked node pnpm rust mr-boxington shellcheck
           mise exec -- rustup component add rust-docs
           pnpm install --frozen-lockfile
+      - name: Restore Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v1-rust
+          # Pull requests can read main's cache but not each other's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Audit dependencies
         run: pnpm audit -r
       - name: Helper quality gates
