@@ -3,6 +3,11 @@ import { test, expect, type Page } from './fixtures';
 import { openScene, planScene } from './planner-scenes';
 
 async function audit(page: Page, screen: string) {
+  // A button that has just become enabled is still fading in. Measure the
+  // colors people read, not a frame on the way there.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) if (animation instanceof CSSTransition) animation.finish();
+  });
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
