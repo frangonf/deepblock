@@ -57,12 +57,11 @@ import { formatMinutes, formatTime, parseTime, shiftDate, todayString } from "@/
 import {
   ArtifactDialog,
   BlockDialog,
-  type BlockDialogInitialValues,
   RevisionDialog,
 } from "@/components/planner/PlannerDialogs";
 import { ScheduleDialog } from "@/components/planner/ScheduleDialog";
 import { PlannerCalendarView } from "@/components/planner/PlannerCalendarView";
-import { findEdit } from "@/components/planner/open-edit";
+import { dropEdit, findEdit, type DialogInitial, type OpenEdit } from "@/components/planner/open-edit";
 import { PlannerDraftControls } from "@/components/planner/PlannerDraftControls";
 import { PlannerListView } from "@/components/planner/PlannerListView";
 import { Button } from "@/components/ui/button";
@@ -86,11 +85,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const [showTemplate, setShowTemplate] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const historyTrigger = useRef<HTMLButtonElement>(null);
-  const [blockDialogInitialValues, setBlockDialogInitialValues] = useState<
-    BlockDialogInitialValues | undefined
-  >(undefined);
-  const [editingBlock, setEditingBlock] = useState<Block | null>(null);
-  const [isBlockDialogOpen, setIsBlockDialogOpen] = useState(false);
+  const [dialog, setDialog] = useState<{ block: Block | null; initial?: DialogInitial; typed?: OpenEdit['values'] } | null>(null);
   const [isRevisionDialogOpen, setIsRevisionDialogOpen] = useState(false);
   const [artifactBlock, setArtifactBlock] = useState<Block | null>(null);
   const isCommittingDraft =
@@ -196,6 +191,24 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const pastDraft = !canEdit && draft.dirty;
   const currentDraftBlocks = canEdit ? draft.blocks : activeRevision?.blocks ?? noBlocks;
   const isDraftDirty = canEdit && draft.dirty;
+  // Browser Back can change the day under an open dialog. Each one belongs to
+  // the day it was opened on, and typed text waits there.
+  const place = [selectedDate, ...['new', 'schedule', 'scheduleTask'].map(name => searchParams.get(name))].join('|');
+  const [shown, setShown] = useState({ place, restored: false });
+  if (shown.place !== place) {
+    setShown({ place, restored: false });
+    setDialog(null);
+    setArtifactBlock(null);
+    setIsRevisionDialogOpen(false);
+  } else if (!shown.restored && canEdit && activeRevision) {
+    setShown({ place, restored: true });
+    const kept = findEdit<DialogInitial>(selectedDate, draft.blocks, 'dialog');
+    if (kept) setDialog({
+      block: 'blockId' in kept ? draft.blocks.find(block => block.id === kept.blockId) ?? null : null,
+      initial: 'initial' in kept ? kept.initial : undefined,
+      typed: kept.values,
+    });
+  }
   const stageDraftCreate = draft.create;
   const stageDraftUpdate = (blockId: string, payload: Record<string, unknown>) => {
     try { draft.update(blockId, payload); return true; }
@@ -329,11 +342,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
     [plan?.revisions, activeRevision?.id, sideBySide],
   );
 
-  const openNewBlockDialog = (initialValues?: BlockDialogInitialValues) => {
-    setEditingBlock(null);
-    setBlockDialogInitialValues(initialValues);
-    setIsBlockDialogOpen(true);
-  };
+  const openNewBlockDialog = (initial: DialogInitial) => setDialog({ block: null, initial });
   const addBlock = () => {
     const duration = configQuery.data?.default_duration ?? 60;
     const clock = new Date();
@@ -413,28 +422,27 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
   const duration = Number(searchParams.get('duration'));
   const scheduled = queuedLabel && start && /^([01]\d|2[0-3]):[0-5]\d$/.test(start) &&
     Number.isInteger(duration) && duration > 0 && duration + parseTime(start) <= 1440 ? { start, duration } : {};
-  const queuedInitialValues =
+  const queuedInitialValues: DialogInitial | undefined =
     (queuedLabel || newBlock) && canEdit
       ? {
           label: queuedLabel || "",
           duration: sessionDuration(task?.details?.estimate ?? configQuery.data?.default_duration ?? 60, configQuery.data),
           ...scheduled,
           type: configQuery.data?.default_type ?? "focus",
+          backlog_task_id: task?.id,
+          project_id: task?.details?.project_id ?? undefined,
         }
       : undefined;
-  const blockDialogOpen = Boolean(
-    isBlockDialogOpen ||
+  const dialogInitial = dialog ? dialog.initial : queuedInitialValues;
+  const blockDialogOpen = canEdit && Boolean(
+    dialog ||
       (queuedInitialValues &&
         activeRevision &&
         !planQuery.isLoading &&
         !configQuery.isLoading),
   );
 
-  const openEditBlockDialog = (block: Block) => {
-    setBlockDialogInitialValues(undefined);
-    setEditingBlock(block);
-    setIsBlockDialogOpen(true);
-  };
+  const openEditBlockDialog = (block: Block) => setDialog({ block });
 
   const stageMove = (blockId: string, direction: -1 | 1) => {
     const ordered = currentDraftBlocks.filter((block) => block.status !== 'cancelled');
@@ -850,16 +858,17 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
         }} onApply={draft.addTemplate} />
       )}
       <BlockDialog
+        date={selectedDate}
         config={configQuery.data}
         blocks={currentDraftBlocks}
         open={blockDialogOpen}
-        block={editingBlock}
-        initialValues={queuedInitialValues ?? blockDialogInitialValues}
+        block={dialog?.block ?? null}
+        initialValues={dialogInitial}
+        typed={dialog?.typed}
         onOpenChange={(open) => {
-          setIsBlockDialogOpen(open);
           if (!open) {
-            setEditingBlock(null);
-            setBlockDialogInitialValues(undefined);
+            dropEdit(selectedDate, 'dialog');
+            setDialog(null);
             if (queuedLabel || taskId || newBlock) {
               setSearchParams(
                 (current) => {
@@ -877,8 +886,8 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           }
         }}
         onSubmit={async (payload) => {
-          if (editingBlock) {
-            draft.update(editingBlock.id, payload);
+          if (dialog?.block) {
+            draft.update(dialog.block.id, payload);
             return;
           }
           const nextDraftPayload = {
@@ -896,12 +905,12 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
               (payload.content_path as string | null | undefined) ?? null,
           };
 
-          stageDraftCreate({ ...nextDraftPayload, backlog_task_id: task?.id, project_id: task?.details?.project_id ?? undefined });
+          stageDraftCreate({ ...nextDraftPayload, backlog_task_id: dialogInitial?.backlog_task_id, project_id: dialogInitial?.project_id });
         }}
         onDelete={
-          editingBlock
+          dialog?.block
             ? async () => {
-                stageDraftDelete(editingBlock.id);
+                if (dialog.block) stageDraftDelete(dialog.block.id);
               }
             : undefined
         }

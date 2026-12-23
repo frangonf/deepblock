@@ -31,7 +31,7 @@ it('defaults to the first nonempty saved plan, leaving legacy bootstrap revision
 });
 it('keeps a rejected block edit open and reports the scheduling error', async () => {
   const close = vi.fn();
-  page(<BlockDialog open block={null} onOpenChange={close} onSubmit={async () => { throw new Error('Cascade exceeds 24:00'); }} />);
+  page(<BlockDialog date="2099-01-02" open block={null} onOpenChange={close} onSubmit={async () => { throw new Error('Cascade exceeds 24:00'); }} />);
   fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Late work' } });
   fireEvent.click(screen.getByRole('button', { name: 'Apply to draft' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Cascade exceeds 24:00');
@@ -60,7 +60,7 @@ it('retains block fields across parent renders and submits their draft values', 
   const submit = vi.fn(async () => {});
   const close = vi.fn();
   const initialValues = { label: 'Seed', start: '10:00', duration: 45, type: 'shallow' } as const;
-  const { rerender } = render(<BlockDialog open block={null} initialValues={initialValues} onOpenChange={close} onSubmit={submit} />);
+  const { rerender } = render(<BlockDialog date="2099-01-02" open block={null} initialValues={initialValues} onOpenChange={close} onSubmit={submit} />);
   fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Work' } });
   fireEvent.change(screen.getByLabelText('Start'), { target: { value: '11:00' } });
   fireEvent.change(screen.getByLabelText('Duration (minutes)'), { target: { value: '90' } });
@@ -69,13 +69,13 @@ it('retains block fields across parent renders and submits their draft values', 
   fireEvent.change(screen.getByLabelText('Focus rating'), { target: { value: '4' } });
   fireEvent.change(screen.getByLabelText('Artifact path'), { target: { value: 'work.md' } });
   fireEvent.change(screen.getByLabelText('Next action'), { target: { value: 'Ship' } });
-  rerender(<BlockDialog open block={null} initialValues={{ ...initialValues, label: 'Changed seed' }} onOpenChange={close} onSubmit={submit} />);
+  rerender(<BlockDialog date="2099-01-02" open block={null} initialValues={{ ...initialValues, label: 'Changed seed' }} onOpenChange={close} onSubmit={submit} />);
   expect(screen.getByLabelText('Label')).toHaveValue('Work');
   fireEvent.click(screen.getByRole('button', { name: 'Apply to draft' }));
   await waitFor(() => expect(submit).toHaveBeenCalledWith({ label: 'Work', start: '11:00', duration: 90, type: 'focus', status: 'done', focus_rating: 4, next_action: 'Ship', content_path: 'work.md' }));
   expect(close).toHaveBeenCalledWith(false);
 });
-it('explains form limits before submission', () => { page(<BlockDialog open block={null} onOpenChange={vi.fn()} onSubmit={vi.fn()} />); expect(screen.getByLabelText('Label')).toBeRequired(); expect(screen.getByText('15–480 minutes, ending by midnight.')).toBeInTheDocument(); expect(screen.getByText('Optional · 1 (low) to 5 (high).')).toBeInTheDocument(); });
+it('explains form limits before submission', () => { page(<BlockDialog date="2099-01-02" open block={null} onOpenChange={vi.fn()} onSubmit={vi.fn()} />); expect(screen.getByLabelText('Label')).toBeRequired(); expect(screen.getByText('15–480 minutes, ending by midnight.')).toBeInTheDocument(); expect(screen.getByText('Optional · 1 (low) to 5 (high).')).toBeInTheDocument(); });
 it('labels ActivityWatch as today’s activity and keeps event details collapsed', async () => {
   const { ActivityWatchPage } = await import('./ActivityWatchPage');
   vi.mocked(api.getActivityWatchSummary).mockResolvedValue({ device_id: 'test-device', hostname: 'local', server_version: 'test', current_status: 'not-afk', current_window: null, current_web_tab: null, watchers: [], today: { active_seconds: 0, top_apps: [], top_domains: [], recent_windows: [{ timestamp: '2026-10-01T12:00:00', duration_seconds: 60, app: 'Editor', title: 'Example', url: null, domain: null, status: null }] } });

@@ -202,7 +202,7 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     change((draft) => {
       for (const { blockId, payload } of updates) {
         const before = draft.blocks.find((block) => block.id === blockId);
-        if (!before) continue;
+        if (!before) throw new Error(translate('use-planner-draft.blockGone'));
         // Rebase only intentional form changes, not unrelated remote feedback.
         const changes = Object.fromEntries(Object.entries(payload).filter(([key, value]) =>
           JSON.stringify(key === 'project_id' || key === 'goal_id' || key === 'fixed_time' ? before.metadata[key] ?? null : before[key as keyof Block]) !== JSON.stringify(value)));

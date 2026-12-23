@@ -401,6 +401,7 @@
     "closeDialog": "Close dialog"
   },
   "use-planner-draft": {
+    "blockGone": "This block is no longer in the plan. Copy what you need, then close it.",
     "removedBlock": "A block in this draft was removed in another window or by the CLI. Your draft is retained; discard or adjust it before retrying."
   },
   "api": {

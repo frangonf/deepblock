@@ -7,21 +7,24 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { copyModeLabels, copyModeOptions } from '@/components/planner/shared';
-import { BlockFields, SelectField, useBlockForm, type BlockFormInitialValues as BlockDialogInitialValues } from './BlockFields';
-
-export type { BlockFormInitialValues as BlockDialogInitialValues } from './BlockFields';
+import { BlockFields, SelectField, useBlockForm } from './BlockFields';
+import { useKeepEdit, type DialogInitial, type OpenEdit } from './open-edit';
 
 function BlockDialogForm({
+  date,
   block,
   initialValues,
+  typed,
   blocks,
   config,
   onOpenChange,
   onSubmit,
   onDelete,
 }: {
+  date: string;
   block: Block | null;
-  initialValues?: BlockDialogInitialValues;
+  initialValues?: DialogInitial;
+  typed?: OpenEdit['values'];
   blocks?: Block[];
   config?: ClientConfig;
   onOpenChange: (open: boolean) => void;
@@ -29,7 +32,8 @@ function BlockDialogForm({
   onDelete?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const form = useBlockForm(block, initialValues);
+  const form = useBlockForm(block, initialValues, typed);
+  useKeepEdit(date, 'dialog', { ...(block ? { blockId: block.id } : { initial: initialValues ?? {} }), values: form.touched });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -96,33 +100,39 @@ function BlockDialogForm({
 }
 
 export function BlockDialog({
+  date,
   open,
   block,
   initialValues,
+  typed,
   blocks,
   config,
   onOpenChange,
   onSubmit,
   onDelete,
 }: {
+  date: string;
   open: boolean;
   block: Block | null;
-  initialValues?: BlockDialogInitialValues;
+  initialValues?: DialogInitial;
+  typed?: OpenEdit['values'];
   blocks?: Block[];
   config?: ClientConfig;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
   onDelete?: () => Promise<void>;
 }) {
-  const dialogKey = block?.id ?? `new:${initialValues?.start ?? '09:00'}:${initialValues?.duration ?? '60'}`;
+  const dialogKey = `${date}:${block?.id ?? ''}:${initialValues?.start ?? '09:00'}:${initialValues?.duration ?? '60'}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open ? (
         <BlockDialogForm
           key={dialogKey}
+          date={date}
           block={block}
           initialValues={initialValues}
+          typed={typed}
           blocks={blocks}
           config={config}
           onOpenChange={onOpenChange}

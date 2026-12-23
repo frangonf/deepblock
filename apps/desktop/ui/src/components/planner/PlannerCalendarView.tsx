@@ -52,7 +52,7 @@ import {
   todayString,
 } from "@/lib/utils";
 import { applyDraftUpdate, type DraftBlockInput } from "@/components/planner/calendarDraft";
-import { dropEdit, findEdit, keepEdit, type OpenEdit } from "./open-edit";
+import { dropEdit, findEdit, useKeepEdit, type OpenEdit } from "./open-edit";
 
 const dayView = createViewDay();
 const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -423,14 +423,7 @@ function PlannerInlineEditor({
   const { touched } = form;
   const dirty = Object.keys(touched).length > 0;
   const [reopened] = useState(Boolean(typed));
-  const blockId = block?.id;
-
-  // Leaving the day, the view or the page unmounts this editor.
-  useEffect(() => {
-    if (!dirty) dropEdit(date);
-    else if (blockId) keepEdit(date, { blockId, values: touched });
-    else if (initial) keepEdit(date, { initial, values: touched });
-  }, [date, dirty, touched, blockId, initial]);
+  useKeepEdit(date, 'calendar', { ...(block ? { blockId: block.id } : { initial: initial! }), values: touched });
 
   // Let Save point back here instead of closing the editor over typed changes.
   useEffect(() => {

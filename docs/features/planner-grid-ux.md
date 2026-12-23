@@ -82,7 +82,7 @@ changing the retained draft. A block may end exactly at midnight.
 
 Applying an edit sends only the fields you changed, so a status or time saved elsewhere while the editor was open is kept. Apply or cancel an open edit before saving. Save leaves the editor open and returns to it when it holds changes that are not in the draft.
 
-Changes typed in the calendar's editor stay in this tab when you switch day, view or page, zoom or reload. The editor reopens with them when you return to that day's calendar. Untouched fields show the block as it is now. Closing the tab discards them.
+Changes typed in the calendar's editor stay in this tab when you switch day, view or page, zoom or reload. The editor reopens with them when you return to that day's calendar. Untouched fields show the block as it is now. The pop-up editor behind **Add block**, List and Fit day follows the same rule. It belongs to the day it was opened on, so the browser's Back button closes it and returning to the day reopens it. If the block was deleted elsewhere, the editor says so and keeps your text. Closing the tab discards unapplied text.
 
 The inline editor renders through a portal outside calendar panels. It receives
 keyboard focus, grows to 42rem when space permits, and uses the available width

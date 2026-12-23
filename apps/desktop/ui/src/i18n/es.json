@@ -401,6 +401,7 @@
     "closeDialog": "Cerrar diálogo"
   },
   "use-planner-draft": {
+    "blockGone": "Este bloque ya no está en el plan. Copia lo que necesites y ciérralo.",
     "removedBlock": "Se eliminó un bloque de este borrador desde otra ventana o desde la línea de comandos. Se conserva tu borrador. Descártalo o modifícalo antes de reintentar."
   },
   "api": {

@@ -221,3 +221,92 @@ test('a block being added is there again after changing day', async ({ page, req
   await editor(page).getByText('Apply to draft').click();
   await expect(card(page, 'New idea')).toBeVisible();
 });
+
+test('the pop-up editor stays with its day', async ({ page, request }) => {
+  const [first, second] = ['2061-11-01', '2061-11-02'];
+  const [alpha] = await save(request, first, [block('Alpha', '09:00')]);
+  await save(request, second, [block('Beta', '09:00')]);
+  await page.goto('/planner?date=' + second);
+  await page.getByRole('tab', { name: 'List' }).click();
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(page).toHaveURL(new RegExp(first));
+  const dialog = page.getByRole('dialog');
+  const label = dialog.getByLabel('Label', { exact: true });
+
+  // Editing a block.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await label.fill('Alpha typed');
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(second));
+  await expect(page.getByRole('heading', { name: 'Beta' })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await save(request, first, [{ op: 'update', block_id: alpha.id, status: 'done' }]);
+  await page.goForward();
+  await expect(label).toHaveValue('Alpha typed');
+  await dialog.getByText('Apply to draft').click();
+  await expect(dialog).toHaveCount(0);
+
+  // Adding one.
+  await page.getByRole('button', { name: 'Add block', exact: true }).click();
+  await label.fill('New idea');
+  await dialog.getByLabel('Start', { exact: true }).fill('14:00');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Beta' })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('planner-commit-replan')).toBeDisabled();
+  await page.goForward();
+  await expect(label).toHaveValue('New idea');
+  await page.reload();
+  await expect(label).toHaveValue('New idea');
+  await dialog.getByText('Apply to draft').click();
+  await page.getByTestId('planner-commit-replan').click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  const days = await Promise.all([first, second].map(async date => (await (await request.get(plan + date)).json()).revisions.at(-1).blocks));
+  expect(days).toMatchObject([
+    [{ label: 'Alpha typed', status: 'done' }, { label: 'New idea', start: '14:00' }], [{ label: 'Beta' }],
+  ]);
+
+  // Cancelling lets go of the text.
+  await page.getByRole('button', { name: 'Add block', exact: true }).click();
+  await label.fill('Dropped');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.reload();
+  await expect(page.getByTestId('calendar-event')).toHaveCount(2);
+  await expect(dialog).toHaveCount(0);
+});
+
+test('a planned task keeps its link when its pop-up returns', async ({ page, request }) => {
+  const [first, second] = ['2061-11-10', '2061-11-11'];
+  const created = await request.post('http://127.0.0.1:8010/backlog', { data: { label: 'Linked task' } });
+  expect(created.ok(), await created.text()).toBe(true);
+  const task = (await created.json()).findLast((item: { label: string }) => item.label === 'Linked task');
+  await page.goto(`/planner?date=${second}`);
+  await page.goto(`/planner?date=${first}&scheduleTask=${task.id}`);
+  const label = page.getByRole('dialog').getByLabel('Label', { exact: true });
+  await expect(label).toHaveValue('Linked task');
+  await label.fill('Linked task, part 1');
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(second));
+  await page.goto(`/planner?date=${first}`);
+  await expect(label).toHaveValue('Linked task, part 1');
+  await page.getByText('Apply to draft').click();
+  await page.getByTestId('planner-commit-replan').click();
+  await expect(page.getByText('All changes saved')).toBeVisible();
+  const saved = await (await request.get(plan + first)).json();
+  expect(saved.revisions.at(-1).blocks).toMatchObject([{ label: 'Linked task, part 1', metadata: { backlog_task_id: task.id } }]);
+});
+
+test('the pop-up keeps its text when the block was deleted elsewhere', async ({ page, request }) => {
+  const date = '2061-11-20';
+  const [alpha] = await save(request, date, [block('Alpha', '09:00'), block('Beta', '11:00')]);
+  await page.goto('/planner?date=' + date);
+  await page.getByRole('tab', { name: 'List' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Label', { exact: true }).fill('Alpha typed');
+  await save(request, date, [{ op: 'delete', block_id: alpha.id }]);
+  await expect(page.locator('.planner-day-summary')).toContainText('1 block');
+  await dialog.getByText('Apply to draft').click();
+  await expect(dialog.getByRole('alert')).toContainText('no longer in the plan');
+  await expect(dialog.getByLabel('Label', { exact: true })).toHaveValue('Alpha typed');
+});
