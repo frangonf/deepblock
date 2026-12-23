@@ -1,13 +1,14 @@
 # 1.0.0-rc.1 review baseline
 
-**Feature freeze in effect from December 12, 2026.** The review week runs December 14–18. The freeze stays in effect until the review decision. The candidate is for local testing. Production approval remains open.
+**Feature freeze in effect since December 12, 2026.** On December 23 the review target moved from #99 to #128 to include confirmed fixes and current `main`. The freeze stays in effect until the review decision. The candidate is for local testing. Production approval remains open.
 
-| Item                  | Frozen value                                                                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Source commit         | [`dc169d96c1056f52c07c8313c620e20b421a35c1`](https://github.com/frangonf/deepblock/tree/dc169d96c1056f52c07c8313c620e20b421a35c1)                                            |
-| Top of stack          | [#99, selective restore](https://github.com/frangonf/deepblock/pull/99)                                                                                                      |
-| Combined change       | [73 PRs from `20c6934` through `dc169d9`](https://github.com/frangonf/deepblock/compare/20c69342232204cad1e925b56efff78bd7c44ef2...dc169d96c1056f52c07c8313c620e20b421a35c1) |
-| Outside the candidate | Proposals #12 and #13, dependency updates #76 and #77, the [Actions update on main](https://github.com/frangonf/deepblock/pull/75) and subsequent documentation changes      |
+| Item                     | Frozen value                                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source commit            | [`6eba21b3981020cf583a558e53969fcf7ab00327`](https://github.com/frangonf/deepblock/tree/6eba21b3981020cf583a558e53969fcf7ab00327)                               |
+| Top of stack             | [#128, keep an unapplied edit](https://github.com/frangonf/deepblock/pull/128)                                                                                  |
+| Combined change          | [93 PRs, #25 through #128, compared with `main`](https://github.com/frangonf/deepblock/compare/a555cfe...6eba21b3981020cf583a558e53969fcf7ab00327)              |
+| Since the first baseline | [20 PRs, #100 and #110–#128](https://github.com/frangonf/deepblock/compare/dc169d96c1056f52c07c8313c620e20b421a35c1...6eba21b3981020cf583a558e53969fcf7ab00327) |
+| Outside the candidate    | Proposals #12 and #13, dependency update #108 and subsequent documentation changes                                                                              |
 
 Several builds carry the same package version. The commit identifies the test target even if a branch moves.
 
@@ -17,7 +18,28 @@ Several builds carry the same package version. The commit identifies the test ta
 - Put a confirmed blocker fix in a separate PR. Record its parent, reproducer, regression test and new commit. Retest the affected workflows before proposing a replacement baseline. Keep the original results tied to their original commit.
 - Use local checks and normal PR CI. Hosted release QA, merges, tags and publication are separate decisions. The freeze is a project agreement. It changes no repository permissions.
 
-## Evidence at the freeze
+## Changes since the first baseline
+
+These need another look even if you reviewed the first baseline. [Retest the changed workflows](../how-to/review-candidate.md#retest-what-changed).
+
+- **Moving blocks** (#124, #127). Up, Down, `deepb move` and its route swap two blocks. Later blocks no longer close up.
+- **Editing blocks** (#121–#123, #128). An edit sends only the fields you changed. Unapplied text returns with its day, and Save asks you to apply or cancel it first.
+- **Planner messages and gestures** (#117, #118, #122, #125). These cover past-day drafts, save errors, Escape during a drag, cancelled fixed blocks and stale plans in the Spanish terminal planner.
+- **Other fixes** (#110–#116). These cover saved limits, search, calendar files, the inbox and context hints.
+- **Dependencies and checks** (#119, #120, #126). Current `main` is merged in, with its dependency updates. Knip and steadier accessibility tests change no app behavior.
+
+## Evidence for this baseline
+
+| Check      | Result and limits                                                                                                                                                                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack      | GitHub reported successful checks on all 93 heads. 55 PRs were drafts. No submitted reviews were recorded. The top merges into `main` without conflicts.                                                                                                                                 |
+| Tests      | [CI for #128](https://github.com/frangonf/deepblock/actions/runs/51221008633) passed, including the browser suite. Locally on Linux, 265 Rust tests passed with one ignored, and 173 UI unit tests passed. The Rust run includes the recovery tests.                                     |
+| Upgrade    | On Linux, `main` at `a555cfe` created a disposable dataset with five days of revised plans and a note. This commit opened it with identical plans and notes, and kept an edit after restart. **Going back failed.** `main` could not start on the upgraded data and rejected its export. |
+| Not tested | Native desktop windows, macOS, package installation, screen readers and touch hardware. No release packages exist for this commit.                                                                                                                                                       |
+
+## First baseline
+
+The December 14–18 review targeted [`dc169d9`](https://github.com/frangonf/deepblock/tree/dc169d96c1056f52c07c8313c620e20b421a35c1), the top of #99, with 73 PRs. These results belong to that commit.
 
 | Check          | Result and limits                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
