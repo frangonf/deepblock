@@ -292,6 +292,25 @@ export async function launchBundledActivityWatch(): Promise<DesktopDistributionS
   return invokeTauriCommand<DesktopDistributionStatus>('desktop_launch_bundled_activitywatch');
 }
 
+export interface AvailableUpdate {
+  version: string;
+  notes: string | null;
+}
+
+/** Contacts GitHub. Call it only when the person asks. */
+export function checkForUpdate(): Promise<AvailableUpdate | null> {
+  return invokeTauriCommand<AvailableUpdate | null>('update_check');
+}
+
+export function downloadUpdate(): Promise<void> {
+  return invokeTauriCommand<void>('update_download');
+}
+
+/** Saves a backup, replaces the app and restarts it. */
+export function installUpdate(): Promise<void> {
+  return invokeTauriCommand<void>('update_install');
+}
+
 export async function getWsUrl(): Promise<string> {
   if (fallbackWsUrl) {
     return fallbackWsUrl;

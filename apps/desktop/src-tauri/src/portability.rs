@@ -126,11 +126,25 @@ pub async fn desktop_export_bundle(
         return Ok(false);
     };
     let base = app.state::<DesktopRuntimeState>().api_base_url.clone();
+    save_bundle(
+        &base,
+        if recovery { "recovery" } else { "export" },
+        &path,
+        spanish,
+    )
+    .await?;
+    Ok(true)
+}
+
+/// Streams a bundle from the backend and publishes it at `path` once complete.
+pub(crate) async fn save_bundle(
+    base: &str,
+    kind: &str,
+    path: &std::path::Path,
+    spanish: bool,
+) -> Result<(), String> {
     let mut response = reqwest::Client::new()
-        .get(format!(
-            "{base}/storage/{}",
-            if recovery { "recovery" } else { "export" }
-        ))
+        .get(format!("{base}/storage/{kind}"))
         .header("Accept-Language", if spanish { "es" } else { "en" })
         .send()
         .await
@@ -150,12 +164,12 @@ pub async fn desktop_export_bundle(
     }
     file.sync_all().await.map_err(|e| e.to_string())?;
     drop(file);
-    staged.persist(&path).map_err(|e| e.error.to_string())?;
+    staged.persist(path).map_err(|e| e.error.to_string())?;
     #[cfg(unix)]
     std::fs::File::open(parent)
         .and_then(|file| file.sync_all())
         .map_err(|e| e.to_string())?;
-    Ok(true)
+    Ok(())
 }
 #[tauri::command]
 pub async fn desktop_export_drafts(

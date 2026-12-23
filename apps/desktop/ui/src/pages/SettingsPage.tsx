@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { displayValue, translate, changeLanguage } from '@/i18n';
 import { DataSettings } from '@/components/DataSettings';
 import { setFormDirty } from '@/lib/dataset';
+import { AppUpdate } from '@/components/AppUpdate';
 import { ContextSettings } from '@/components/ContextSettings';
 import { AdvancedModulesStatus } from '@/components/AdvancedModulesStatus';
 import { Select } from '@/components/ui/select';
@@ -150,8 +151,9 @@ export function SettingsPage() {
       <ContextSettings />
       <Card>
         <CardHeader><CardTitle className="text-lg">{t('settings.aboutDeepBlock')}</CardTitle><CardDescription>{t('settings.aboutDescription')}</CardDescription></CardHeader>
-        <CardContent className="text-sm text-muted">
+        <CardContent className="grid gap-4 text-sm text-muted">
           {metadataQuery.data ? t('settings.version', { version: metadataQuery.data.version }) : t('settings.loading')}
+          {distribution?.supported && <AppUpdate />}
         </CardContent>
       </Card>
       <Card>

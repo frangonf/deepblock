@@ -751,7 +751,25 @@
     "binaryMissing": "Bundled binary path not found.",
     "launchFailed": "Could not open the installed ActivityWatch app.",
     "recordingFailed": "Could not access local recording. Check storage and desktop access.",
-    "pinFailed": "Cannot change the focus card. Check the current saved block and try again."
+    "pinFailed": "Cannot change the focus card. Check the current saved block and try again.",
+    "updateUnsupported": "Updates from the app are available on macOS only.",
+    "updateExternalServer": "This app is using a DeepBlock server that runs separately. Quit the app, stop that server with deepb stop, then open the app and update.",
+    "updateCheckFailed": "Could not check for updates. Check your connection and try again.",
+    "updateNone": "Check for updates again before installing.",
+    "updateDownloadFailed": "The update could not be downloaded or its signature is not valid. Nothing was changed.",
+    "updateBackupFailed": "The backup could not be saved, so the update was not installed.",
+    "updateInstallFailed": "The update could not be installed. Move DeepBlock to the Applications folder and try again."
+  },
+  "update": {
+    "hint": "DeepBlock contacts GitHub only when you check for updates.",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "current": "You have the latest published version.",
+    "available": "Version {{version}} is available.",
+    "backupHint": "Your plans are backed up first, in the deepblock-backups folder beside your data. After updating, older versions may not open your data.",
+    "install": "Back up, update and restart",
+    "installing": "Updating…",
+    "unsaved": "Save or discard your unsaved plans, notes and settings before updating."
   },
   "suggestions": {
     "adjust_estimate": "Adjust the next revision or update your estimates for this kind of work.",
