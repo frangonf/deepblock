@@ -766,8 +766,8 @@
     "checking": "Checking…",
     "current": "You have the latest published version.",
     "available": "Version {{version}} is available.",
-    "backupHint": "Your plans are backed up first, in the deepblock-backups folder beside your data. After updating, older versions may not open your data.",
-    "install": "Back up, update and restart",
+    "backupHint": "Your plans and notes stay in place. A copy is saved automatically in case you want to go back.",
+    "install": "Update and restart",
     "installing": "Updating…",
     "unsaved": "Save or discard your unsaved plans, notes and settings before updating."
   },

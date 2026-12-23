@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => setFormDirty('test', false));
 
 const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-const install = async () => fireEvent.click(await screen.findByRole('button', { name: 'Back up, update and restart' }));
+const install = async () => fireEvent.click(await screen.findByRole('button', { name: 'Update and restart' }));
 
 it('contacts GitHub only after a click', async () => {
   expect(api.checkForUpdate).not.toHaveBeenCalled();

@@ -766,8 +766,8 @@
     "checking": "Buscando…",
     "current": "Tienes la última versión publicada.",
     "available": "La versión {{version}} está disponible.",
-    "backupHint": "Antes se guarda una copia de tus planes en la carpeta deepblock-backups, junto a tus datos. Después de actualizar, es posible que las versiones anteriores no puedan abrirlos.",
-    "install": "Hacer copia, actualizar y reiniciar",
+    "backupHint": "Tus planes y notas se conservan. Se guarda una copia automáticamente por si quieres volver atrás.",
+    "install": "Actualizar y reiniciar",
     "installing": "Actualizando…",
     "unsaved": "Guarda o descarta los planes, notas y ajustes pendientes antes de actualizar."
   },

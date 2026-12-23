@@ -4,9 +4,9 @@ The macOS app can replace itself with a newer published release. It contacts Git
 
 1. Save or discard unsaved plans, notes and settings.
 2. Open **Settings → About DeepBlock** and choose **Check for updates**.
-3. Read the notes, then choose **Back up, update and restart**.
+3. Read the notes, then choose **Update and restart**.
 
-DeepBlock downloads the update, checks its signature, saves a backup, replaces the app and opens it again. If a step fails, it stops there and your current version stays installed.
+That is all. DeepBlock downloads the update, checks its signature, saves a copy of your data, replaces the app and opens it again. If a step fails, it stops there and your current version stays installed.
 
 The first version with this button has to be [installed by hand](../releases.md#build-and-download-a-candidate).
 
