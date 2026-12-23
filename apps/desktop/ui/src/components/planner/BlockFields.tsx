@@ -28,6 +28,20 @@ export type BlockFormInitialValues = Partial<Omit<BlockFormValues, 'duration' | 
   focusRating?: string | number;
 };
 
+function blockPayload(values: BlockFormValues) {
+  return {
+    ...(values.fixed === undefined ? {} : {fixed_time: values.fixed}),
+    label: values.label,
+    start: values.start,
+    duration: Number(values.duration),
+    type: values.type,
+    status: values.status,
+    focus_rating: values.focusRating ? Number(values.focusRating) : null,
+    next_action: values.nextAction || null,
+    content_path: values.contentPath || null,
+  };
+}
+
 export function useBlockForm(block: Block | null, initialValues?: BlockFormInitialValues) {
   const [values, setValues] = useState<BlockFormValues>(() => ({
     label: initialValues?.label ?? block?.label ?? '',
@@ -43,18 +57,13 @@ export function useBlockForm(block: Block | null, initialValues?: BlockFormIniti
   const update = <K extends keyof BlockFormValues>(key: K, value: BlockFormValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
   };
-  const payload = {
-    ...(values.fixed === undefined ? {} : {fixed_time: values.fixed}),
-    label: values.label,
-    start: values.start,
-    duration: Number(values.duration),
-    type: values.type,
-    status: values.status,
-    focus_rating: values.focusRating ? Number(values.focusRating) : null,
-    next_action: values.nextAction || null,
-    content_path: values.contentPath || null,
-  };
-  return { block, values, update, payload };
+  const [opened] = useState<Record<string, unknown>>(() => blockPayload(values));
+  const payload = blockPayload(values);
+  // The block can change elsewhere while its editor is open. Leave out what
+  // this form did not touch, so applying it cannot put old values back.
+  const changes: Partial<typeof payload> = Object.fromEntries(
+    Object.entries(payload).filter(([key, value]) => value !== opened[key]));
+  return { block, values, update, payload, changes };
 }
 
 export function SelectField({ value, onChange, options, label, labels }: {

@@ -410,7 +410,7 @@ function PlannerInlineEditor({
   getAnchor: () => InlineEditorAnchor | null;
   showHistory: boolean;
   pendingEditRef?: PendingEdit;
-  onSave: (payload: ReturnType<typeof useBlockForm>['payload']) => void;
+  onSave: (form: Pick<ReturnType<typeof useBlockForm>, 'payload' | 'changes'>) => void;
   onDelete: () => void;
   onCancel: () => void;
 }) {
@@ -521,7 +521,7 @@ function PlannerInlineEditor({
         onSubmit={(event) => {
           event.preventDefault();
           try {
-            onSave(form.payload);
+            onSave(form);
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : t('planner.couldNotApplyThisBlock'));
           }
@@ -1370,8 +1370,8 @@ function RevisionCalendarRuntime({
           getAnchor={getEditorAnchor}
           pendingEditRef={pendingEditRef}
           showHistory={showHistory}
-          onSave={(payload) => {
-            if (editingBlock) onDraftUpdate?.(editingBlock.id, payload);
+          onSave={({ payload, changes }) => {
+            if (editingBlock) onDraftUpdate?.(editingBlock.id, changes);
             else if (editingInitial) onDraftCreate?.(payload);
             setEditorState(null);
           }}

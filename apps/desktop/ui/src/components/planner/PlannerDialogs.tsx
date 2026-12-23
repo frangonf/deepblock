@@ -49,7 +49,7 @@ function BlockDialogForm({
           setIsSubmitting(true);
           setSubmitError(null);
           try {
-            await onSubmit(form.payload);
+            await onSubmit(block ? form.changes : form.payload);
             onOpenChange(false);
           } catch (error) {
             setSubmitError(error instanceof Error ? error.message : t('planner.couldNotApplyThisBlock'));

@@ -66,3 +66,24 @@ test('a draft that outlives its day can be reviewed and discarded', async ({ pag
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.includes('planner-draft')))).toEqual([]);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('recovery')))).toEqual([]);
 });
+
+for (const view of ['calendar', 'list'] as const) {
+  test(`renaming a block from the ${view} keeps a status and time saved elsewhere meanwhile`, async ({ page, request }) => {
+    const date = view === 'calendar' ? '2061-05-01' : '2061-05-02';
+    const [alpha] = await save(request, date, [block('Alpha', '09:00')]);
+    await page.goto('/planner?date=' + date);
+    if (view === 'calendar') await card(page, 'Alpha').click();
+    else {
+      await page.getByRole('tab', { name: 'List' }).click();
+      await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    }
+    await page.getByLabel('Label', { exact: true }).fill('Renamed');
+    await save(request, date, [{ op: 'update', block_id: alpha.id, status: 'done', start: '10:00' }]);
+    await expect(page.locator('.planner-day-summary')).toContainText('1 completed');
+    await page.getByText('Apply to draft').click();
+    await page.getByTestId('planner-commit-replan').click();
+    await expect(page.getByText('All changes saved')).toBeVisible();
+    const saved = await (await request.get(plan + date)).json();
+    expect(saved.revisions.at(-1).blocks).toMatchObject([{ label: 'Renamed', status: 'done', start: '10:00' }]);
+  });
+}

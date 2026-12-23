@@ -859,6 +859,10 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           }
         }}
         onSubmit={async (payload) => {
+          if (editingBlock) {
+            draft.update(editingBlock.id, payload);
+            return;
+          }
           const nextDraftPayload = {
             ...(typeof payload.fixed_time === "boolean" ? {fixed_time:payload.fixed_time} : {}),
             label: String(payload.label),
@@ -874,8 +878,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
               (payload.content_path as string | null | undefined) ?? null,
           };
 
-          if (editingBlock) draft.update(editingBlock.id, nextDraftPayload);
-          else stageDraftCreate({ ...nextDraftPayload, backlog_task_id: task?.id, project_id: task?.details?.project_id ?? undefined });
+          stageDraftCreate({ ...nextDraftPayload, backlog_task_id: task?.id, project_id: task?.details?.project_id ?? undefined });
         }}
         onDelete={
           editingBlock

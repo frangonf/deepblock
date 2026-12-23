@@ -78,7 +78,7 @@ input order. Cancelled blocks neither consume ripple time nor displace other
 blocks. Invalid times and cascades extending past 24:00 are rejected without
 changing the retained draft. A block may end exactly at midnight.
 
-Apply or cancel an open edit before saving. Save leaves the editor open and returns to it when it holds changes that are not in the draft.
+Applying an edit sends only the fields you changed, so a status or time saved elsewhere while the editor was open is kept. Apply or cancel an open edit before saving. Save leaves the editor open and returns to it when it holds changes that are not in the draft.
 
 The inline editor renders through a portal outside calendar panels. It receives
 keyboard focus, grows to 42rem when space permits, and uses the available width
