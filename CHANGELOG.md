@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Changes made during the 1.0.0-rc.1 review. The package version is unchanged, so identify a build by its commit. See the [review baseline](docs/reference/review-baseline.md).
+
+### Changed
+
+- Up, Down and `deepb move` swap a block with its neighbor and leave the rest of the day in place.
+- Repeating a block again adds only the dates that do not have it yet.
+- Release packages are built with plain Cargo.
+
+### Fixed
+
+- A save, move or repeat whose reply was lost is recognized instead of being added twice.
+- An edit sends only the changed fields, so it no longer reverts changes made elsewhere.
+- Unapplied text in a block editor returns with its day, and can move to today when its day ends.
+- The cursor stays in place while a daily note saves.
+- Drafts can be reviewed or discarded after their day ends.
+- Save errors stay on their day, notifications no longer cover the save controls and Escape cancels a drag.
+- Cancelled blocks can move even if they were fixed, and they no longer appear in search.
+- Settings can be saved when stored block limits are out of range.
+- Calendar files place moved occurrences correctly and load with many long-running series.
+- A full capture inbox can recover, and context hints from separate producers no longer replace each other.
+- The Spanish terminal planner explains a stale plan.
+
 ## 1.0.0-rc.1 - 2026-12-12
 
 Candidate for local validation. Production signing, platform acceptance and ordinary-use evaluation are pending.

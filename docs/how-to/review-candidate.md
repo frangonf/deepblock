@@ -1,15 +1,15 @@
 # Review the frozen candidate
 
-Use the [current review baseline](../reference/review-baseline.md) for every comparison. Keep the PRs open. Record a separate result for any proposed fix.
+Follow these steps to test the [current baseline](../reference/review-baseline.md) with your own hands. Keep the PRs open. Record a separate result for any proposed fix.
 
 ## Get the exact source
 
 From a parent directory, create a **new** review checkout. Leave your development checkout and any unsaved changes in place.
 
 ```sh
-git clone --branch chore/merge-main-lucide https://github.com/frangonf/deepblock.git deepblock-review
+git clone --branch ci/release-plain-cargo https://github.com/frangonf/deepblock.git deepblock-review
 cd deepblock-review
-git switch --detach 7151205fd5167fa22d280f56f914644eb52dc63b
+git switch --detach d7e78964b2be278362b671ce39837c6e6e0bfad6
 git rev-parse HEAD
 git status --short
 ```
@@ -62,7 +62,8 @@ Start here if you reviewed the first baseline. Each check covers fixes made sinc
 | #137                   | Type in the middle of a saved daily note, pause until it saves and keep typing. The cursor should stay where it was.                                                                                                    |
 | #110, #111, #117, #118 | Change a setting, search for a cancelled block, move a cancelled fixed block and open a stale plan in the Spanish terminal planner.                                                                                     |
 | #112–#115              | Import a calendar with moved and long-running events. Fill the inbox, receive its items and send another. Send context hints from two sources.                                                                          |
-| #119                   | Repeat [your first plan](../tutorials/first-plan.md), a backup and a restore with the updated dependencies.                                                                                                             |
+| #119, #139             | Repeat [your first plan](../tutorials/first-plan.md), a backup and a restore with the updated dependencies. Check that no icon is missing or changed in meaning.                                                        |
+| #140                   | Only on Debian 12 or 13, or an Apple Silicon Mac: [build the packages](../releases.md#local-packaging) and start the app. Use a disposable machine to test installation.                                                |
 
 ## Review in stack order
 
@@ -75,7 +76,7 @@ Review each PR against its immediate base. Use the [combined change](../referenc
 | 3    | #58–74                     | Move flexible work past a fixed meeting. Check the preview, undo, redo and compare versions. Try keyboard, screen reader and touch in English and Spanish.                                                                                                         |
 | 4    | #78–94                     | Export text and ZIP, restore into a fresh root and compare history, feedback and Markdown after restart. Check offline saves, search, ActivityWatch failure and dense calendar timings.                                                                            |
 | 5    | #95–99                     | Recover a terminal draft, interrupt a browser save and retry safely. Preview a repeat over a clock change, skip a conflict and move a block to another date. [Restore one block](recover-a-plan.md#restore-part-of-a-saved-day) and check unrelated edits survive. |
-| 6    | #100, #110–#134, #136–#139 | Follow [the retest list](#retest-what-changed).                                                                                                                                                                                                                    |
+| 6    | #100, #110–#134, #136–#140 | Follow [the retest list](#retest-what-changed).                                                                                                                                                                                                                    |
 
 Use [focused tests](../testing.md) for failures and [the recovery rehearsal](../project-analysis/v1-readiness.md#reproduce-the-checks) for upgrades. Simulate storage failure only in isolated tests. Leave a platform marked untested when the device is unavailable.
 
@@ -83,4 +84,12 @@ Use [focused tests](../testing.md) for failures and [the recovery rehearsal](../
 
 Stop testing with real data if you see silent loss, a duplicate revision, a failed restore, a displaced fixed commitment, unexpected recording or an inability to plan offline. Preserve a sanitized reproducer. Keep private plans, notes, exports and recordings out of PR comments.
 
-For each finding record the PR, commit, OS, client, steps, expected and actual behavior, severity and retest result. At the end of the review record what remains open against the [release checklist](../project-analysis/v1-readiness.md#before-stable-distribution). Continue [ordinary-use testing](../testing.md#personal-qa-across-machines) beyond this review.
+For each finding record the PR, commit, OS, client, steps, expected and actual behavior, severity and retest result.
+
+Keep the candidate under review while a blocker is unexplained or a required release check has no evidence. At the end, write down:
+
+- the commit you reviewed and the platforms you actually used
+- what remains open against the [release checklist](../project-analysis/v1-readiness.md#before-stable-distribution)
+- the decision: keep testing, replace the candidate or go on to release validation
+
+Passing CI alone does not show that the app is ready for production. Continue [ordinary-use testing](../testing.md#personal-qa-across-machines) beyond this review.

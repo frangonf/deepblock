@@ -1,45 +1,83 @@
 # 1.0.0-rc.1 review baseline
 
-**Feature freeze in effect since December 12, 2026.** On December 23 the review target moved from #99 to #139 to include confirmed fixes and current `main`. The freeze stays in effect until the review decision. The candidate is for local testing. Production approval remains open.
+This page names the exact source under review and what has been tested. To test it yourself, follow the [review guide](../how-to/review-candidate.md).
 
-| Item                     | Frozen value                                                                                                                                                               |
+| Item                     | Value                                                                                                                                                                      |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Source commit            | [`7151205fd5167fa22d280f56f914644eb52dc63b`](https://github.com/frangonf/deepblock/tree/7151205fd5167fa22d280f56f914644eb52dc63b)                                          |
-| Top of stack             | [#139, merge current main into the review stack](https://github.com/frangonf/deepblock/pull/139)                                                                           |
-| Combined change          | [103 PRs, #25 through #139, compared with `main`](https://github.com/frangonf/deepblock/compare/372e3fd...7151205fd5167fa22d280f56f914644eb52dc63b)                        |
-| Since the first baseline | [30 PRs, #100, #110–#134 and #136–#139](https://github.com/frangonf/deepblock/compare/dc169d96c1056f52c07c8313c620e20b421a35c1...7151205fd5167fa22d280f56f914644eb52dc63b) |
-| Outside the candidate    | Proposals #12 and #13, dependency update #108 and subsequent documentation changes                                                                                         |
+| Status                   | Under review. Not approved for production. Feature freeze since December 12, 2026                                                                                          |
+| Source commit            | [`d7e78964b2be278362b671ce39837c6e6e0bfad6`](https://github.com/frangonf/deepblock/tree/d7e78964b2be278362b671ce39837c6e6e0bfad6), set on December 23, 2026                |
+| Top of stack             | [#140, build release packages with plain Cargo](https://github.com/frangonf/deepblock/pull/140)                                                                            |
+| Combined change          | [104 PRs, #10 through #140, compared with `main`](https://github.com/frangonf/deepblock/compare/372e3fd...d7e78964b2be278362b671ce39837c6e6e0bfad6)                        |
+| Since the first baseline | [31 PRs, #100, #110–#134 and #136–#140](https://github.com/frangonf/deepblock/compare/dc169d96c1056f52c07c8313c620e20b421a35c1...d7e78964b2be278362b671ce39837c6e6e0bfad6) |
+| Outside the candidate    | Proposals #12 and #13, dependency update #108 and later documentation changes                                                                                              |
 
 Several builds carry the same package version. The commit identifies the test target even if a branch moves.
 
 ## What can change
 
-- Continue review, reproducible tests and documentation. Keep all PRs open and the frozen commits intact. Defer feature work, refactors and routine dependency upgrades.
-- Put a confirmed blocker fix in a separate PR. Record its parent, reproducer, regression test and new commit. Retest the affected workflows before proposing a replacement baseline. Keep the original results tied to their original commit.
-- Use local checks and normal PR CI. Hosted release QA, merges, tags and publication are separate decisions. The freeze is a project agreement. It changes no repository permissions.
+The freeze is a project agreement. It changes no repository permissions and lasts until the review decision.
+
+| Allowed                                                                | Waits for a separate decision                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------ |
+| Review, tests and documentation                                        | New features, refactors and routine upgrades           |
+| A confirmed fix in its own PR, with a reproducer and a regression test | Merging, tagging, hosted release builds and publishing |
+
+All PRs stay open and frozen commits stay as they are. A fix that is accepted moves the baseline to a new commit. Earlier results keep their original commit.
 
 ## Changes since the first baseline
 
-These need another look even if you reviewed the first baseline. [Retest the changed workflows](../how-to/review-candidate.md#retest-what-changed).
+[Retest these](../how-to/review-candidate.md#retest-what-changed) even if you reviewed the first baseline.
 
-- **Moving blocks** (#124, #127). Up, Down, `deepb move` and its route swap two blocks. Later blocks no longer close up.
-- **Editing blocks** (#121–#123, #128). An edit sends only the fields you changed. Unapplied text returns with its day, and Save asks you to apply or cancel it first.
-- **Lost replies** (#130, #136). The planner recognises its own save when only the reply was lost, including a move or a repeat. It no longer adds blocks twice. Repeating a block again adds only the missing dates.
-- **Daily notes** (#137). The cursor stays in place while you type.
-- **Pop-up editor and midnight** (#131, #132). The pop-up stays with its day. Text left open when a day ends can move to today.
-- **Planner messages and gestures** (#117, #118, #122, #125, #133). These cover past-day drafts, notifications over the save controls, save errors, Escape during a drag, cancelled fixed blocks and stale plans in the Spanish terminal planner.
-- **Other fixes** (#110–#116). These cover saved limits, search, calendar files, the inbox and context hints.
-- **Dependencies and checks** (#119, #120, #126, #139). Current `main` is merged in, with its dependency updates. Knip and steadier accessibility tests change no app behavior.
+| Area                          | PRs                          | Change                                                                                                                                                           |
+| ----------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving blocks                 | #124, #127                   | Up, Down, `deepb move` and its route swap two blocks. Later blocks no longer close up                                                                            |
+| Editing blocks                | #121–#123, #128              | An edit sends only the fields you changed. Unapplied text returns with its day, and Save asks you to apply or cancel it first                                    |
+| Lost replies                  | #130, #136                   | The planner recognizes its own save, move or repeat when only the reply was lost. Repeating again adds only the missing dates                                    |
+| Daily notes                   | #137                         | The cursor stays in place while you type                                                                                                                         |
+| Pop-up editor and midnight    | #131, #132                   | The pop-up stays with its day. Text left open when a day ends can move to today                                                                                  |
+| Planner messages and gestures | #117, #118, #122, #125, #133 | Past-day drafts, notifications over the save controls, save errors, Escape during a drag, cancelled fixed blocks and stale plans in the Spanish terminal planner |
+| Other fixes                   | #110–#116                    | Saved limits, search, calendar files, the inbox and context hints                                                                                                |
+| Dependencies and checks       | #119, #120, #126, #139       | Current `main` with its dependency updates, Knip and steadier accessibility tests                                                                                |
+| Release packages              | #140                         | The Release workflow compiles with plain Cargo. The app is unchanged                                                                                             |
 
-## Evidence for this baseline
+#100, #129, #134 and #138 change documentation only.
 
-| Check           | Result and limits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stack           | GitHub reported successful checks on the heads of all 103 PRs. 55 PRs were drafts. No submitted reviews were recorded. The top merges into `main` at `372e3fd` without conflicts.                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Tests           | [CI for this commit](https://github.com/frangonf/deepblock/actions/runs/51386540422) passed, including Rust and the browser suite. Locally on Linux, 177 UI unit tests passed, and 123 browser tests passed with one skipped. 267 Rust tests passed with one ignored on #136, which has the same Rust code.                                                                                                                                                                                                                                                                                                |
-| Upgrade         | On Linux, `main` at `a555cfe` created a disposable dataset with five days of revised plans and a note. #137, which has the same server code, opened it with identical plans and notes, and kept an edit after restart. **Going back failed.** `main` could not start on the upgraded data and rejected its export.                                                                                                                                                                                                                                                                                         |
-| Hands-on review | Repeated on #137 in Linux Chromium with made-up plans. This commit adds only the icon library update. No open findings. It covered two-window edits, simultaneous saves, lost replies, moves and repeats, midnight, notes, keyboard use, partial restore, calendar import, backups, data replacement, a forced stop, Spanish pages and a phone-sized screen. The terminal planner got a brief look on #136, which has the same terminal code. The steps were scripted in a real browser, so a person should still try the app. Reviews on December 23 found six issues, fixed in #130–#133, #136 and #137. |
-| Not tested      | Native desktop windows, macOS, package installation, screen readers and touch hardware. No release packages exist for this commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+## Evidence
+
+Each result belongs to the commit in its row. Between `d56fae1` and the source commit, the app changed only by an icon library update. The Rust code is the same from `4087093` on.
+
+| Check             | Commit           | Result                                                                                                                                                   |
+| ----------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI                | `d7e7896`        | [All jobs passed](https://github.com/frangonf/deepblock/actions/runs/51393536793): workflow lint, Rust lint, Rust tests and desktop UI                   |
+| PR checks         | 104 PR heads     | The latest run of every job passed, or was skipped for a change to documentation only. 55 PRs are drafts. No reviews have been submitted                 |
+| Merge into `main` | `d7e7896`        | No conflicts with `372e3fd`                                                                                                                              |
+| UI tests, Linux   | `7151205` (#139) | 177 unit tests passed. 123 browser tests passed and 1 was skipped                                                                                        |
+| Rust tests, Linux | `4087093` (#136) | 267 passed, 1 ignored                                                                                                                                    |
+| Hands-on review   | `d56fae1` (#137) | No open findings. See [what it covered](#hands-on-review)                                                                                                |
+| Upgrade, Linux    | `d56fae1` (#137) | Data from `main` at `a555cfe` opened with identical plans and notes, and kept an edit after a restart. **Going back failed**, as described below         |
+| Linux packages    | `a8cbc41` (#139) | Built locally with the settings from #140: three `.deb` files and a tools archive. The packaged desktop app passed its startup test in a virtual display |
+
+**Going back.** `main` could not start on upgraded data and refused its export. Keep a backup from before the upgrade.
+
+### Hands-on review
+
+The steps were scripted in Linux Chromium with made-up plans, so a person should still try the app. They covered:
+
+- edits in two windows, simultaneous saves, lost replies, moves and repeats
+- midnight, notes, keyboard use, partial restore and calendar import
+- backups, data replacement and a forced stop
+- Spanish pages and a phone-sized screen
+
+The terminal planner got a brief look on #136. Reviews on December 23 found six issues, fixed in #130–#133, #136 and #137.
+
+### Not tested
+
+- macOS, in any form
+- Installing, upgrading or removing the packages
+- The Release workflow on GitHub since #140
+- Ordinary use of the desktop window. Only its startup was tested, and three optional native tests were skipped
+- Screen readers and touch hardware
+- Real personal data
 
 ## First baseline
 
@@ -52,8 +90,4 @@ The December 14–18 review targeted [`dc169d9`](https://github.com/frangonf/dee
 | Recovery       | Four Linux tests passed across `candidate_recovery` and `planning_baseline`. The upgrade rehearsal used the earlier [`f1fc125`](https://github.com/frangonf/deepblock/commit/f1fc125b02e8e1060d847de15a78528f4911b799) server and disposable data. Coverage included export, replacement, recovery, restart and retry after process termination. Shipped installer upgrades and physical power loss remain unverified. |
 | Responsiveness | Linux Chromium with 96 blocks and 32 revisions recorded median calendar and history times of 150 ms and 117 ms. With 128 revisions one late save reached 684 ms. See [benchmark methodology](../testing.md) before comparing runs.                                                                                                                                                                                     |
 
-## Decision after review
-
-Keep the candidate under review while a blocker remains unexplained or a required release check lacks evidence. Record the reviewed commit, unresolved issues, platforms actually exercised and the decision to continue testing, replace the candidate or proceed to release validation. A green PR alone cannot establish production readiness.
-
-See [review week](../how-to/review-candidate.md) for the procedure and [stable distribution checks](../project-analysis/v1-readiness.md#before-stable-distribution) for the Linux advisory, platform packaging, accessibility and upgrade requirements.
+[Release checks](../project-analysis/v1-readiness.md#before-stable-distribution) lists what a stable release still needs.
