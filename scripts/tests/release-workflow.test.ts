@@ -72,6 +72,7 @@ test('publishing is manual, stops at a draft and signs only a tested main build'
   assert.match(draft, /\.head_branch == "main" and \.conclusion == "success"/);
   assert.match(draft, /gh release create [^\n]*--draft /);
   assert.ok(draft.indexOf('sha256sum --check --strict') < draft.indexOf('signer sign'), 'Verify the candidate before signing it');
+  assert.ok(draft.indexOf('for file in *~*') < draft.indexOf('gh release create'), 'Upload names GitHub keeps');
 });
 
 test('the signing key reaches only the signing step', () => {
