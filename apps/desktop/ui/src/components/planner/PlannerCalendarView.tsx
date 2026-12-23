@@ -969,6 +969,7 @@ function RevisionCalendarRuntime({
   const [announcement, setAnnouncement] = useState('');
   const blockDrag = useRef<CalendarGesture | null>(null);
   const blockDragFrame = useRef(0);
+  const cancelledPress = useRef(false);
   const [blockPreview, setBlockPreview] = useState<{
     items: { block: PreviewBlock; style: CSSProperties }[];
     error?: string;
@@ -1020,6 +1021,7 @@ function RevisionCalendarRuntime({
   }, [editorState, startBoundary, endBoundary]);
 
   const startBlockDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    cancelledPress.current = false;
     if (!isEditable || editorState || !event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
     const grid = event.target.closest('.sx__time-grid-day');
     if (!grid) return;
@@ -1186,6 +1188,8 @@ function RevisionCalendarRuntime({
     const cancelWithEscape = (event: KeyboardEvent) => {
       if (blockDrag.current && event.key === 'Escape') {
         event.preventDefault();
+        // Releasing the button after Escape still produces a click.
+        cancelledPress.current = true;
         resetBlockDrag();
       }
     };
@@ -1341,6 +1345,10 @@ function RevisionCalendarRuntime({
           openEditor(id);
         }}
         onClickCapture={(event) => {
+          if (cancelledPress.current) {
+            cancelledPress.current = false;
+            return;
+          }
           if (!isEditable || editorState || !(event.target instanceof Element)) return;
           const id = event.target.closest('.sx__time-grid-event')?.getAttribute('data-event-id');
           if (id) openEditor(id);

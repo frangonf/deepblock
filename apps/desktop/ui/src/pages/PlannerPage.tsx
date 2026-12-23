@@ -801,7 +801,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           dirty={isDraftDirty}
           saving={isCommittingDraft}
           conflict={draft.conflict}
-          error={commitDraftMutation.error?.message}
+          error={commitDraftMutation.variables?.date === selectedDate ? commitDraftMutation.error?.message : undefined}
           changeCount={draft.changeCount}
           reason={draft.reason}
           onReasonChange={draft.setReason}

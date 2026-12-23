@@ -109,3 +109,44 @@ test('Up and Down swap two blocks and leave the rest of the day in place', async
   expect(saved.revisions.at(-1).blocks.map((item: Saved) => `${item.start} ${item.label}`))
     .toEqual(['09:00 Beta', '09:30 Alpha', '15:00 Call', '17:00 Echo', '20:00 Delta']);
 });
+
+test('a save error stays with the day that failed', async ({ page, request }) => {
+  await save(request, '2061-07-01', [block('Alpha', '09:00')]);
+  await save(request, '2061-07-02', [block('Beta', '09:00')]);
+  const rename = async (label: string) => {
+    await card(page, label).click();
+    await editor(page).getByLabel('Label', { exact: true }).fill(label + ' 2');
+    await page.getByText('Apply to draft').click();
+  };
+  await page.goto('/planner?date=2061-07-01');
+  await rename('Alpha');
+  await page.route('**/plan/replan**', route => route.fulfill({ status: 500, json: { detail: 'Disk full' } }));
+  await page.getByTestId('planner-commit-replan').click();
+  const error = page.locator('.planner-draft-controls').getByRole('alert');
+  await expect(error).toContainText('Disk full');
+  await page.keyboard.press('j');
+  await rename('Beta');
+  await expect(page.getByTestId('planner-commit-replan')).toBeEnabled();
+  await expect(error).toHaveCount(0);
+  await page.keyboard.press('k');
+  await expect(error).toContainText('Disk full');
+});
+
+test('Escape cancels a drag without opening the editor', async ({ page, request }) => {
+  const date = '2061-08-01';
+  await save(request, date, [block('Alpha', '09:00')]);
+  await page.goto('/planner?date=' + date);
+  await card(page, 'Alpha').scrollIntoViewIfNeeded();
+  const box = (await card(page, 'Alpha').boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 32, { steps: 3 });
+  await expect(page.getByTestId('calendar-gesture-preview')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.getByTestId('calendar-gesture-preview')).toHaveCount(0);
+  await expect(editor(page)).toHaveCount(0);
+  await expect(page.getByTestId('planner-commit-replan')).toBeDisabled();
+  await card(page, 'Alpha').click();
+  await expect(editor(page)).toBeVisible();
+});
