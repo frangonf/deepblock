@@ -18,6 +18,31 @@ use deepblock_server::{
 use reqwest::{Client, RequestBuilder};
 use serde::de::DeserializeOwned;
 
+/// A rejected request with the server's localized detail. `reqwest::Error` cannot
+/// carry that detail, so keep the status next to it for callers that need it.
+#[derive(Debug)]
+struct RejectedRequest {
+    status: u16,
+    detail: String,
+}
+
+impl std::fmt::Display for RejectedRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Error HTTP {}: {}", self.status, self.detail)
+    }
+}
+
+impl std::error::Error for RejectedRequest {}
+
+/// The HTTP status behind a failed request, in either language.
+pub(crate) fn error_status(error: &anyhow::Error) -> Option<u16> {
+    if let Some(rejected) = error.downcast_ref::<RejectedRequest>() {
+        return Some(rejected.status);
+    }
+    let status = error.downcast_ref::<reqwest::Error>()?.status()?;
+    Some(status.as_u16())
+}
+
 pub struct DeepBlockClient {
     base_url: String,
     date: Option<String>,
@@ -68,8 +93,9 @@ impl DeepBlockClient {
             let detail = payload
                 .as_ref()
                 .and_then(|v| v["detail"].as_str())
-                .unwrap_or(&body);
-            return Err(anyhow!("Error HTTP {status}: {detail}"));
+                .unwrap_or(&body)
+                .to_owned();
+            return Err(RejectedRequest { status, detail }.into());
         }
         let response = response.error_for_status()?;
         if response

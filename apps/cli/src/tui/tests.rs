@@ -235,3 +235,46 @@ fn journal_survives_abrupt_session_end_and_never_rebases_silently() {
     Journal::at(dir.path(), "abc", &mut fresh).unwrap();
     assert!(!fresh.dirty());
 }
+
+#[tokio::test]
+async fn a_stale_save_explains_how_to_reload_in_both_languages() {
+    use deepblock_server::{app, messages::in_language, state::AppState};
+    for (language, stale, rejected) in [
+        ("en", "Press r to review reload options", "Draft kept."),
+        (
+            "es",
+            "Pulsa r para recargar",
+            "Borrador conservado. Error HTTP 400",
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let router = app(AppState::for_test(dir.path()));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        in_language(language, async {
+            let date = "2099-06-03";
+            let (client, mut planner) = super::load(&url, date).await.unwrap();
+            typed(&mut planner, 'a', "09:00 30 focus Draft");
+            client.replan(date, &planner.request()).await.unwrap();
+            // The same request now builds on a plan that has moved on.
+            let error = client.replan(date, &planner.request()).await.unwrap_err();
+            let message = super::save_error(&error);
+            assert!(message.contains(stale), "{message}");
+
+            let mut invalid = planner.request();
+            invalid.base_revision = None;
+            let Some(ReplanOperation::Create { fields, .. }) = invalid.operations.first_mut()
+            else {
+                panic!("expected a created block");
+            };
+            fields.duration = Some(0);
+            let error = client.replan(date, &invalid).await.unwrap_err();
+            let message = super::save_error(&error);
+            assert!(message.starts_with(rejected), "{message}");
+            assert!(!message.contains(stale), "{message}");
+        })
+        .await;
+        server.abort();
+    }
+}

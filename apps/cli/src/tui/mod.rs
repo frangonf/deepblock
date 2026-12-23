@@ -185,24 +185,22 @@ async fn session(terminal: &mut DefaultTerminal, url: &str, date: String) -> Res
                         }
                         planner = saved;
                     }
-                    Err(e) => {
-                        let stale = e
-                            .downcast_ref::<reqwest::Error>()
-                            .and_then(|e| e.status())
-                            .is_some_and(|s| s.as_u16() == 409);
-                        planner.message = if stale {
-                            text(
-                                "Plan changed. Draft kept. Press r to review reload options.",
-                                "El plan cambió. Borrador conservado. Pulsa r para recargar.",
-                            )
-                            .to_owned()
-                        } else {
-                            format!("{} {e}", text("Draft kept.", "Borrador conservado."))
-                        };
-                    }
+                    Err(e) => planner.message = save_error(&e),
                 }
             }
         }
+    }
+}
+
+fn save_error(error: &anyhow::Error) -> String {
+    if crate::client::error_status(error) == Some(409) {
+        text(
+            "Plan changed. Draft kept. Press r to review reload options.",
+            "El plan cambió. Borrador conservado. Pulsa r para recargar.",
+        )
+        .to_owned()
+    } else {
+        format!("{} {error}", text("Draft kept.", "Borrador conservado."))
     }
 }
 
