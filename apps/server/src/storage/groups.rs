@@ -10,6 +10,9 @@ use rusqlite::{Transaction, params};
 pub(crate) enum Operation<'a> {
     Move,
     Repeat,
+    Reversal {
+        original: &'a str,
+    },
     Sessions {
         submission: &'a str,
         agent: Option<&'a str>,
@@ -19,10 +22,31 @@ pub(crate) enum Operation<'a> {
 impl PlanningStore {
     // Undo can return a day to byte-identical content. A later intentional
     // repeat or move still needs a new identity, even with the same slots.
-    pub(crate) fn last_group(&self, date: &str) -> AppResult<Option<i64>> {
+    pub(crate) fn review_history(&self, date: &str) -> AppResult<(Option<i64>, Option<i64>)> {
         Ok(self.lock()?.query_row(
-            "SELECT max(group_sequence) FROM schedule_group_days WHERE date=?1",
+            "SELECT (SELECT max(group_sequence) FROM schedule_group_days WHERE date=?1),
+                    (SELECT max(id) FROM day_snapshots WHERE date=?1)",
             [date],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?)
+    }
+
+    // Moving a block away and back can leave identical visible data.
+    // Undo later transactions involving this block first.
+    pub(crate) fn later_group_touches(
+        &self,
+        sequence: i64,
+        date: &str,
+        block_id: &str,
+    ) -> AppResult<bool> {
+        Ok(self.lock()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schedule_group_days d
+                JOIN schedule_groups g ON g.sequence=d.group_sequence
+                WHERE d.date=?1 AND g.sequence>?2 AND g.reverses IS NULL
+                AND NOT EXISTS(SELECT 1 FROM schedule_groups rev WHERE rev.reverses=g.id)
+                AND (EXISTS (SELECT 1 FROM json_each(d.added) b WHERE json_extract(b.value,'$.id')=?3)
+                  OR EXISTS (SELECT 1 FROM json_each(d.removed) b WHERE json_extract(b.value,'$.id')=?3)))",
+            params![date,sequence,block_id],
             |r| r.get(0),
         )?)
     }
@@ -34,15 +58,16 @@ pub(super) fn record(
     operation: Operation<'_>,
     changes: &[(DayPlan, usize)],
 ) -> AppResult<()> {
-    let (kind, submission, agent) = match operation {
-        Operation::Move => ("move", None, None),
-        Operation::Repeat => ("repeat", None, None),
-        Operation::Sessions { submission, agent } => ("sessions", Some(submission), agent),
+    let (kind, submission, agent, reverses) = match operation {
+        Operation::Move => ("move", None, None, None),
+        Operation::Repeat => ("repeat", None, None, None),
+        Operation::Reversal { original } => ("reversal", None, None, Some(original)),
+        Operation::Sessions { submission, agent } => ("sessions", Some(submission), agent, None),
     };
     let inserted = tx.execute(
-        "INSERT INTO schedule_groups (id,created_at,kind,submission_id,agent)
-        VALUES (?1,?2,?3,?4,?5) ON CONFLICT DO NOTHING",
-        params![id, now_timestamp(), kind, submission, agent],
+        "INSERT INTO schedule_groups (id,created_at,kind,submission_id,agent,reverses)
+        VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",
+        params![id, now_timestamp(), kind, submission, agent, reverses],
     )?;
     if inserted != 1 {
         return Err(AppError::Conflict(messages::group_committed()));

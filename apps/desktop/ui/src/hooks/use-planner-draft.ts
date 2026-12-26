@@ -1,3 +1,4 @@
+import { hasOpenEdit } from '@/components/planner/open-edit';
 import { checkpoint, findCheckpoint, forgetCheckpoint } from './draft-recovery';
 import { translate } from '@/i18n';
 import { draftNamespace, setFormDirty } from '@/lib/dataset';
@@ -34,6 +35,10 @@ function unsavedPart(draft: PlannerDraft, log: DayPlan['change_log']): Pick<Plan
     };
   }
   return draft;
+}
+
+export function hasPendingPlan(date: string): boolean {
+  return !!(findCheckpoint(date) || hasOpenEdit(date) || loadDrafts()[date]?.operations.length);
 }
 
 function loadDrafts(): Record<string, PlannerDraft> {

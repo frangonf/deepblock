@@ -21,6 +21,12 @@ const prefix = () => `deepblock.planner-draft.edit.v1:${draftNamespace()}:`;
 const storageKey = (date: string, editor: Editor) =>
   `${prefix()}${date}${editor === 'dialog' ? ':dialog' : ''}`;
 
+export function hasOpenEdit(date: string): boolean {
+  try {
+    return !!(sessionStorage.getItem(storageKey(date, 'calendar')) || sessionStorage.getItem(storageKey(date, 'dialog')));
+  } catch { return false; }
+}
+
 export function dropEdit(date: string, editor: Editor = 'calendar') {
   try { sessionStorage.removeItem(storageKey(date, editor)); }
   catch { /* Nothing was kept without session storage. */ }

@@ -387,6 +387,34 @@ export async function revisePlan(payload: { reason?: string; copy_mode?: Revisio
   });
 }
 
+export type Transaction = {
+  id: string;
+  sequence: number;
+  kind: 'move' | 'repeat' | 'sessions' | 'reversal';
+  created_at: string;
+  dates: string[];
+  agent: string | null;
+  reverses: string | null;
+  reversed_by: string | null;
+};
+
+export function getTransactions(date: string, before?: number) {
+  const params = new URLSearchParams({ date });
+  if (before !== undefined) params.set('before', String(before));
+  return apiFetch<Transaction[]>('/plan/transactions?' + params);
+}
+
+export function getTransaction(id: string) {
+  return apiFetch<Transaction>('/plan/transactions/' + encodeURIComponent(id));
+}
+
+export function reverseTransaction(id: string, fingerprint?: string) {
+  return apiFetch<{ fingerprint: string; changes: { date: string; added: Block[]; removed: Block[] }[] }>(
+    '/plan/transactions/' + encodeURIComponent(id) + '/undo',
+    { method: 'POST', body: JSON.stringify({ mode: fingerprint ? 'commit' : 'preview', fingerprint }) },
+  );
+}
+
 export type ScheduleProposal = {
   source: string;
   block: Block;

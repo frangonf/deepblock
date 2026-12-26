@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { getPlan, scheduleSessions, type getCalendar, type SessionProposal } from '@/lib/api';
 import type { spreadEstimate } from '@/lib/capacity';
 import { formatMinutes, formatTime, parseTime, todayString } from '@/lib/utils';
-import { findCheckpoint } from '@/hooks/draft-recovery';
+import { hasPendingPlan } from '@/hooks/use-planner-draft';
 import type { CalendarWindow } from './CalendarContext';
 import { createDraftId } from './planner/calendarDraft';
 import { blockTime } from './planner/DayOverview';
@@ -75,7 +75,7 @@ export function WeeklySessions({ first, last, task, estimate, linked, sessions, 
     mutationFn: async ({ checked, result }: { checked: Review; result: Preview }) => {
       if (stale || expired(checked)) throw new Error(t('weeklySessions.stale'));
       const { proposal } = checked;
-      const draft = proposal.sessions.find(item => findCheckpoint(item.date));
+      const draft = proposal.sessions.find(item => hasPendingPlan(item.date));
       if (draft) throw new Error(t('multiDay.draft', { date: dateLabel(draft.date) }));
       try {
         await scheduleSessions(proposal, result.fingerprint);

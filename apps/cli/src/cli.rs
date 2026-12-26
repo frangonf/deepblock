@@ -229,6 +229,14 @@ pub enum TransactionCommand {
         #[arg(long, default_value_t = 25)]
         limit: u16,
     },
+    /// Preview a reversal. With --apply, pass the saved preview on stdin.
+    Undo {
+        id: String,
+        #[arg(long, conflicts_with = "apply")]
+        preview: bool,
+        #[arg(long)]
+        apply: bool,
+    },
     Show {
         id: String,
     },
@@ -373,6 +381,10 @@ impl Cli {
 fn spanish_help(help: &str) -> String {
     let mut result = help.to_owned();
     for (english, spanish) in [
+        (
+            "Preview a reversal. With --apply, pass the saved preview on stdin",
+            "Previsualiza la reversión. Con --apply, proporciona la vista previa por la entrada estándar",
+        ),
         (
             "Inspect saved moves, repeats and task sessions",
             "Consulta traslados, repeticiones y sesiones de tarea guardados",

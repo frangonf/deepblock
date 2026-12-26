@@ -17,6 +17,24 @@
     "edit": "Edit selection",
     "none": "Only protected feedback differs."
   },
+  "transactions": {
+    "title": "Multi-day changes",
+    "move": "Move",
+    "repeat": "Repeat",
+    "sessions": "Task sessions",
+    "reversal": "Group reversal",
+    "remove": "Remove",
+    "restore": "Restore",
+    "confirm": "Undo all shown changes",
+    "preview": "Preview group undo",
+    "cancel": "Cancel",
+    "latest": "Latest",
+    "older": "Older",
+    "done": "Group undone",
+    "empty": "No saved groups on this date.",
+    "hint": "Check every affected date. Unrelated edits will stay in place.",
+    "past": "This group includes a past day and cannot be undone together."
+  },
   "multiDay": {
     "title": "Move or repeat a block",
     "hint": "Preview each day before saving. Existing blocks keep their times.",
