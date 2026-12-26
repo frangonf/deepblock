@@ -17,7 +17,7 @@ New here? Follow [your first plan and revision](tutorials/first-plan.md). You'll
 | Repeat, move or copy work              | [Reuse or move planned work](how-to/reuse-planned-work.md)                                                                                          |
 | Plan around meetings or a large task   | [Plan around calendar events](how-to/preview-calendar-events.md)                                                                                    |
 | Plan and look back over a week         | [Week, templates and reflection](features/week-and-reflection.md), [journal and search](features/journal.md)                                        |
-| Plan in a terminal                     | [Terminal planner](features/terminal-planner.md)                                                                                                    |
+| Plan in a terminal                     | [Terminal planner](features/terminal-planner.md), [schedule task sessions with deepb](how-to/plan-sessions-cli.md)                                  |
 | Get lost work back                     | [Recover a draft or restore a plan](how-to/recover-a-plan.md)                                                                                       |
 | Back up, export or move my data        | [Storage migration and recovery](features/storage-portability.md)                                                                                   |
 | Update the Mac app                     | [Update the Mac app](how-to/update-the-mac-app.md)                                                                                                  |

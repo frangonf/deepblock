@@ -4,6 +4,7 @@ use anyhow::{Result, anyhow};
 use deepblock_server::messages::text;
 use deepblock_server::{
     config::{DeepBlockPaths, ServerRuntime, load_settings},
+    context::ContextCatalog,
     models::{
         AddBlockRequest, ArtifactRequest, Backlog, BacklogStatus, BlockStatus, BlockType,
         ClientConfigResponse, ClientConfigUpdate, CreateBacklogTaskRequest, DayPlan,
@@ -17,6 +18,8 @@ use deepblock_server::{
 };
 use reqwest::{Client, RequestBuilder};
 use serde::de::DeserializeOwned;
+
+use crate::planning::{Calendar, CatalogEdit, SessionProposal, SessionResult};
 
 /// A rejected request with the server's localized detail. `reqwest::Error` cannot
 /// carry that detail, so keep the status next to it for callers that need it.
@@ -474,6 +477,49 @@ impl DeepBlockClient {
         .await
     }
 
+    pub(crate) async fn catalog(&self) -> Result<ContextCatalog> {
+        self.send_json(self.client.get(format!("{}/context", self.base_url)))
+            .await
+    }
+
+    pub(crate) async fn save_catalog(&self, edit: &CatalogEdit) -> Result<ContextCatalog> {
+        self.send_json(
+            self.client
+                .put(format!("{}/context", self.base_url))
+                .json(edit),
+        )
+        .await
+    }
+
+    pub(crate) async fn calendar(&self, start: &str, end: &str) -> Result<Calendar> {
+        self.send_json(
+            self.client
+                .get(format!("{}/plan/calendar", self.base_url))
+                .query(&[("start", start), ("end", end)]),
+        )
+        .await
+    }
+
+    pub(crate) async fn sessions(
+        &self,
+        proposal: &SessionProposal,
+        fingerprint: Option<&str>,
+    ) -> Result<SessionResult> {
+        if proposal.agent.is_some() {
+            self.require_capability("agent_attribution").await?;
+        }
+        let body = match fingerprint {
+            None => serde_json::json!({"mode":"preview","proposal":proposal}),
+            Some(id) => serde_json::json!({"mode":"commit","proposal":proposal,"fingerprint":id}),
+        };
+        self.send_json(
+            self.client
+                .post(format!("{}/plan/sessions", self.base_url))
+                .json(&body),
+        )
+        .await
+    }
+
     pub async fn get_backlog(&self) -> Result<Vec<Backlog>> {
         self.send_json(self.client.get(format!("{}/backlog", self.base_url)))
             .await
@@ -489,16 +535,27 @@ impl DeepBlockClient {
     }
 
     pub async fn update_backlog_task(&self, task_id: &str, status: String) -> Result<Vec<Backlog>> {
-        self.send_json(
-            self.client
-                .patch(format!("{}/backlog/{task_id}", self.base_url))
-                .json(&UpdateBacklogTaskRequest {
-                    status: parse_backlog_status(&status)?,
-                    base: None,
-                    details: None,
-                }),
+        self.patch_task(
+            task_id,
+            &UpdateBacklogTaskRequest {
+                status: parse_backlog_status(&status)?,
+                base: None,
+                details: None,
+            },
         )
         .await
+    }
+
+    pub(crate) async fn patch_task(
+        &self,
+        task_id: &str,
+        patch: &UpdateBacklogTaskRequest,
+    ) -> Result<Vec<Backlog>> {
+        let mut url = reqwest::Url::parse(&format!("{}/backlog", self.base_url))?;
+        url.path_segments_mut()
+            .map_err(|_| anyhow!(text("Invalid server URL", "URL del servidor no válida")))?
+            .push(task_id);
+        self.send_json(self.client.patch(url).json(patch)).await
     }
 
     pub async fn delete_backlog_task(&self, task_id: &str) -> Result<Vec<Backlog>> {
