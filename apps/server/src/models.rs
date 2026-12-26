@@ -159,6 +159,15 @@ impl Block {
                 .unwrap_or(self.status == BlockStatus::Confirmed)
     }
 
+    pub(crate) fn can_reschedule(&self) -> bool {
+        !self.is_fixed()
+            && !matches!(self.status, BlockStatus::Cancelled | BlockStatus::Done)
+            && self.actual_duration.is_none()
+            && self.focus_rating.is_none()
+            && self.reality.is_none()
+            && !self.metadata.keys().any(|k| k.starts_with("outcome_"))
+    }
+
     pub fn from_request(request: AddBlockRequest, existing_blocks: &[Block]) -> Self {
         let id = loop {
             let candidate = Uuid::new_v4().to_string()[..8].to_string();

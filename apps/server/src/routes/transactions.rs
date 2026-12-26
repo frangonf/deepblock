@@ -2,7 +2,7 @@ use super::schedule::{self, Mode};
 use crate::{
     error::{AppError, AppResult},
     messages,
-    models::{ChangeLogEntry, ChangeType, now_timestamp, today_string, validate_date_param},
+    models::{ChangeLogEntry, ChangeType, now_timestamp, validate_date_param},
     state::AppState,
     storage::groups::{DayChange, Operation, Receipt, Summary},
 };
@@ -82,7 +82,9 @@ pub(super) async fn undo(
             let _locks = locks;
             let (mut heads, fingerprint) =
                 schedule::reviewed_heads(&s, dates, &mode, &("reverse", &id))?;
-            let today = today_string();
+            let now = chrono::Local::now();
+            let today = now.date_naive().to_string();
+            let minute = now.format("%H:%M").to_string();
             let mut plans = Vec::new();
             let mut changes = Vec::new();
             for change in receipt.changes {
@@ -92,6 +94,9 @@ pub(super) async fn undo(
                     return Err(AppError::Conflict(messages::group_past(&date)));
                 }
                 for block in change.added.iter().chain(&change.removed) {
+                    if date == today && block.start <= minute {
+                        return Err(AppError::Conflict(messages::group_past(&date)));
+                    }
                     if s.planning_store()?.later_group_touches(
                         receipt.summary.sequence,
                         &date,

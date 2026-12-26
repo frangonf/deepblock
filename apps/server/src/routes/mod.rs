@@ -20,6 +20,7 @@ pub mod search;
 mod sessions;
 pub mod storage;
 mod transactions;
+mod week;
 pub mod ws;
 
 use axum::{
@@ -134,6 +135,7 @@ pub fn router(state: AppState) -> Router {
         .route("/plan/transactions/{id}/undo", post(transactions::undo))
         .route("/plan/transactions", get(transactions::list))
         .route("/plan/transactions/{id}", get(transactions::show))
+        .route("/plan/week", get(week::read).post(week::merge))
         .route("/plan/schedule", post(schedule::schedule))
         .route("/plan/sessions", post(sessions::schedule_sessions))
         .route(

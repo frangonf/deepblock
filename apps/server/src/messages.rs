@@ -521,8 +521,8 @@ message!(
 );
 message!(
     group_past(date),
-    "Cannot undo this group because {date} is in the past.",
-    "No se puede deshacer el grupo porque la fecha {date} ya pasó."
+    "Cannot undo this group because a block on {date} has already started.",
+    "No se puede deshacer el grupo porque ya ha comenzado un bloque del {date}."
 );
 message!(
     group_conflict(date),
@@ -707,6 +707,21 @@ message!(
     "La nota cambió en otro lugar. Revisa la versión guardada antes de sustituirla."
 );
 
+message!(
+    week_selection(),
+    "Choose a Monday and 1–256 moves within that week.",
+    "Elige un lunes y entre 1 y 256 cambios de hora dentro de esa semana."
+);
+message!(
+    week_protected(),
+    "Only future flexible blocks without reported outcomes can move.",
+    "Solo se pueden mover bloques flexibles futuros sin resultados registrados."
+);
+message!(
+    week_reason(),
+    "Applied weekly alternative",
+    "Alternativa semanal aplicada"
+);
 message!(
     schedule_dates(),
     "Choose 1–52 distinct dates from today onwards. Move to one other day or repeat after the original day.",
