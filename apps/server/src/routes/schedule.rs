@@ -223,16 +223,16 @@ pub(super) fn reviewed_heads(
 ) -> AppResult<(Heads, String)> {
     let store = state.planning_store()?;
     let mut heads = BTreeMap::new();
-    let mut groups = Vec::with_capacity(dates.len());
+    let mut history = Vec::with_capacity(dates.len());
     for day in dates {
-        groups.push(store.last_group(&day)?);
+        history.push(store.review_history(&day)?);
         heads.insert(day.clone(), store.load_active(&day)?);
     }
     let fingerprint = digest(&serde_json::to_vec(&(
         store.generation()?,
         proposal,
         &heads,
-        groups,
+        history,
     ))?);
     if let Mode::Commit {
         fingerprint: expected,

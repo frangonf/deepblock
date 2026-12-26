@@ -30,7 +30,7 @@ Follow the same steps with **Move to another day** and one destination date. Blo
 
 The dialog checks whether the change went through and says so. If the server cannot be reached, wait until it is back. Preview a repeat again, or open the destination day to look for a moved block. See [recover a plan](recover-a-plan.md).
 
-To undo a move, change both days. Undo and restore work on one day at a time. The [reference](../features/planner-grid-ux.md#move-or-repeat-a-saved-block) lists exactly what is copied.
+For a move recorded before schema 7, undo or restore each day separately. The [reference](../features/planner-grid-ux.md#move-or-repeat-a-saved-block) lists exactly what is copied.
 
 ## Check a multi-day save
 
@@ -45,3 +45,21 @@ deepb --json transactions show "$fingerprint"
 A matching receipt proves that the group committed even if its reply was lost. Subsequent edits may have changed the active plans. A missing receipt is inconclusive while a save is in flight, after a dataset replacement or for work saved before schema 7. Check the original dataset and affected days before resubmitting.
 
 Local clients can read `GET /plan/transactions` and `GET /plan/transactions/{id}`. Lists are newest first with optional `date` and `submission_id` filters. Use `limit` (1–100, default 25) and the last row's `sequence` as the exclusive `before` cursor. The CLI accepts `--limit` and `--before` too. Only the detail response includes the blocks added and removed on each affected date. Treat these details as private plan data.
+
+## Undo a multi-day change
+
+Open **Review** on an affected date and expand **Multi-day changes**. Find the move, repeat or set of task sessions. Choose **Preview group undo** and check every addition and removal. Resolve any local drafts first. Choose **Undo all shown changes** to append new revisions for all the dates together. Unrelated later edits stay in place.
+
+DeepBlock refuses the whole undo if an affected date is in the past, a changed block no longer matches, the original time is occupied or someone edits the plan after preview. If you moved the same block again, undo its moves in reverse order, even if it ended up back in the original slot. Check the latest schedule before trying again. Undoing a single day separately can prevent a group undo. A reversal is recorded as its own transaction and cannot itself be reversed as a group.
+
+In the terminal, use the transaction ID from the previous section. Preview first, then pass back the reviewed file unchanged.
+
+```sh
+review=$(mktemp)
+deepb --json transactions undo "$fingerprint" --preview > "$review"
+cat "$review"
+# After reviewing all affected dates
+deepb --json transactions undo "$fingerprint" --apply < "$review"
+```
+
+For HTTP clients, send `{"mode":"preview"}` to `POST /plan/transactions/{id}/undo`, then send `{"mode":"commit","fingerprint":"…"}` with the returned fingerprint. If the reply is lost, check the original receipt's `reversed_by` against the reversal preview's fingerprint. The review file contains private block data. Remove it once the outcome is known.

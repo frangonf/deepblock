@@ -195,4 +195,17 @@ async fn cli_can_find_a_session_commit_after_losing_the_reply() {
         ),
         json!([])
     );
+    let preview = cli(&url, &["transactions", "undo", id, "--preview"], "", true);
+    assert_eq!(preview["changes"][0]["removed"][0]["label"], "Write");
+    let undo = cli(
+        &url,
+        &["transactions", "undo", id, "--apply"],
+        &preview.to_string(),
+        true,
+    );
+    assert_eq!(undo["fingerprint"], preview["fingerprint"]);
+    assert_eq!(
+        cli(&url, &["transactions", "show", id], "", true)["reversed_by"],
+        preview["fingerprint"]
+    );
 }
