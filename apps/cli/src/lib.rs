@@ -178,6 +178,10 @@ async fn execute(cli: Cli) -> Result<()> {
             )
             .await?;
         }
+        Command::Transactions { command } => {
+            let client = DeepBlockClient::new(client_base_url().await?);
+            print_json(&client.transactions(command).await?)?;
+        }
         Command::Audit {
             date,
             agent,
