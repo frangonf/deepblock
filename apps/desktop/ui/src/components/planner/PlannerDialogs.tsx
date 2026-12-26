@@ -145,20 +145,20 @@ export function BlockDialog({
 }
 
 export function RevisionDialog({
-  open,
+  initialCopyMode,
   onOpenChange,
   onSubmit,
 }: {
-  open: boolean;
+  initialCopyMode: RevisionCopyMode;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: { reason?: string; copy_mode?: RevisionCopyMode }) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
-  const [copyMode, setCopyMode] = useState<RevisionCopyMode>('all');
+  const [copyMode, setCopyMode] = useState(initialCopyMode);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('planner.reviseTheDay')}</DialogTitle>
@@ -169,8 +169,6 @@ export function RevisionDialog({
           onSubmit={async (event) => {
             event.preventDefault();
             await onSubmit({ reason: reason || undefined, copy_mode: copyMode });
-            setReason('');
-            setCopyMode('all');
             onOpenChange(false);
           }}
         >

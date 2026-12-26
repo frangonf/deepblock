@@ -545,7 +545,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   size="sm"
                   onClick={() => setIsRevisionDialogOpen(true)}
                   disabled={
-                    !isToday || !plan || isCommittingDraft || isDraftDirty
+                    !isToday || !plan || !configQuery.data || isCommittingDraft || isDraftDirty
                   }
                 >
                   {t('planner.revise')}
@@ -939,13 +939,15 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
             : undefined
         }
       />
-      <RevisionDialog
-        open={isRevisionDialogOpen}
-        onOpenChange={setIsRevisionDialogOpen}
-        onSubmit={async (payload) => {
-          await reviseMutation.mutateAsync(payload);
-        }}
-      />
+      {isRevisionDialogOpen && configQuery.data && (
+        <RevisionDialog
+          initialCopyMode={configQuery.data.default_revision_copy_mode}
+          onOpenChange={setIsRevisionDialogOpen}
+          onSubmit={async (payload) => {
+            await reviseMutation.mutateAsync(payload);
+          }}
+        />
+      )}
       <ArtifactDialog
         block={
           activeRevision?.blocks.find(

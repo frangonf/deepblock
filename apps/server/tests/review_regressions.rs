@@ -90,6 +90,11 @@ async fn default_comparison_uses_the_first_committed_plan_and_preserves_legacy_h
         comparison["modified"][0]["details"]["completed"]["after"],
         true
     );
+    assert!(
+        comparison["modified"][0]["details"]
+            .get("metadata")
+            .is_none()
+    );
     let (_, explicit) = request(
         &app,
         "GET",
@@ -100,6 +105,62 @@ async fn default_comparison_uses_the_first_committed_plan_and_preserves_legacy_h
     assert_eq!(explicit["base_revision"], "A");
     assert_eq!(explicit["added"].as_array().expect("added").len(), 1);
     assert_eq!(state.load_plan("2026-07-26").expect("unchanged plan"), plan);
+}
+
+#[tokio::test]
+async fn comparison_explains_block_changes_without_schedule_edits() {
+    use deepblock_server::models::{AddBlockRequest, Block, DayPlan, RealityLog};
+    let dir = tempdir().expect("tempdir");
+    let state = AppState::for_test(dir.path());
+    let mut plan = DayPlan::new("2026-07-26");
+    let mut block = Block::from_request(
+        AddBlockRequest {
+            label: "Work".into(),
+            start: "09:00".into(),
+            duration: 60,
+            ..Default::default()
+        },
+        &[],
+    );
+    block.content_path = Some("outline.md".into());
+    plan.revisions[0].blocks.push(block);
+    let mut next = plan.revisions[0].clone();
+    next.id = "B".into();
+    let edited = &mut next.blocks[0];
+    edited.content_path = None;
+    edited.next_action = Some("Review".into());
+    edited.artifacts.push("draft.md".into());
+    edited.metadata.insert("topic".into(), json!("docs"));
+    edited
+        .metadata
+        .insert("outcome_completed".into(), json!(false));
+    edited.reality = Some(RealityLog {
+        focus_score: 40,
+        ..Default::default()
+    });
+    plan.revisions.push(next);
+    state.save_plan(&plan).expect("plan");
+
+    let (_, comparison) = request(&app(state), "GET", "/plan/compare?date=2026-07-26", None).await;
+    let details = &comparison["modified"][0]["details"];
+    assert_eq!(
+        details["content_path"],
+        json!({"before":"outline.md","after":null})
+    );
+    assert_eq!(
+        details["next_action"],
+        json!({"before":null,"after":"Review"})
+    );
+    assert_eq!(
+        details["artifacts"],
+        json!({"before":[],"after":["draft.md"]})
+    );
+    assert_eq!(
+        details["metadata"],
+        json!({"before":{},"after":{"topic":"docs"}})
+    );
+    assert_eq!(details["completed"], json!({"before":null,"after":false}));
+    assert_eq!(details["reality"]["after"]["focus_score"], 40);
 }
 
 #[tokio::test]

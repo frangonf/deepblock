@@ -21,7 +21,11 @@ Every strategy writes the change log. A block with an unreadable creation time c
 | `[client.revision] grace_minutes`     | `revision_grace_minutes`     | Minutes, used by `timed`                   | `5`      |
 | `[client] default_revision_copy_mode` | `default_revision_copy_mode` | `all`, `from_now`, `empty`                 | `all`    |
 
-Change them in **Settings → Planning defaults** or [through the API](../configuration.md#settings-api). There are no environment variables for them. The copy mode decides which blocks a manual revision starts with. `from_now` keeps blocks that start at the current time or later.
+Change them in **Settings → Planning defaults** or [through the API](../configuration.md#settings-api). There are no environment variables for them.
+
+The copy mode decides which blocks a manual revision starts with. The planner’s **Carry forward** menu and `deepb revise` use the saved default. Choose another mode in the menu or pass `--copy-mode` to override it once. `from_now` keeps blocks that start at the current time or later.
+
+`POST /plan/revise` uses an explicit `copy_mode` first, then the legacy `copy_future_blocks` flag (`true` means `all`, `false` means `from_now`), then the saved default. Saving a planner draft still applies its edits to the full day.
 
 ## What adds a revision
 
@@ -90,7 +94,7 @@ deepb compare --base A --compare D
 deepb compare --json
 ```
 
-`GET /plan/compare?base=A&compare=D` returns the same data. Each entry in `added`, `removed` and `modified` names a block and its details.
+`GET /plan/compare?base=A&compare=D` returns the same data. Each entry in `added`, `removed` and `modified` names a block and its details. Modified blocks include before and after values for each changed field, including next actions, artifact paths, attachments, metadata and activity records. Completion appears separately as `completed`.
 
 ```json
 {

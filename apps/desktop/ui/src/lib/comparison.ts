@@ -9,11 +9,11 @@ function fieldValue(field: string, value: unknown): string {
   if (field === "focus_rating") return `${String(value)}/5`;
   if (field === "type" || field === "status" || typeof value === "boolean") return displayValue(String(value));
   if (Array.isArray(value))
-    return value.length ? value.map(String).join(", ") : displayValue("none");
+    return value.length ? value.map((item) => fieldValue("", item)).join(", ") : displayValue("none");
   if (typeof value === "object")
     return Object.entries(value as Record<string, unknown>)
-      .map(([key, item]) => `${displayValue(key)}: ${typeof item === "boolean" ? displayValue(String(item)) : String(item)}`)
-      .join("; ");
+      .map(([key, item]) => `${displayValue(key)}: ${fieldValue("", item)}`)
+      .join("; ") || displayValue("none");
   return String(value);
 }
 
