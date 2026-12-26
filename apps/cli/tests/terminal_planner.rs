@@ -254,3 +254,43 @@ mod terminal {
         assert_eq!(tcgetattr(&slave).unwrap().local_flags, original);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn identical_replan_input_retries_once_with_an_implicit_or_explicit_base() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let url = backend(state.clone()).await;
+    for (date, explicit) in [("2099-03-16", false), ("2099-03-17", true)] {
+        let mut data = json!({"submission_id":"attempt","operations":[
+            {"op":"create","label":"Lunch","start":"12:00","duration":30}
+        ]});
+        if explicit {
+            data["base_revision"] = json!(state.load_plan(date).unwrap().active_revision());
+        }
+        let apply = || {
+            let mut child = cli(&url)
+                .args(["--json", "replan", "--apply", "--date", date])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(data.to_string().as_bytes())
+                .unwrap();
+            let output = child.wait_with_output().unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            serde_json::from_slice::<Value>(&output.stdout).unwrap()
+        };
+        let saved = apply();
+        assert_eq!(apply(), saved);
+        assert_eq!(state.load_history(date).unwrap().undo.len(), 1);
+    }
+}

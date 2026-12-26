@@ -50,7 +50,15 @@ preventing queued or recovered edits from overwriting imported data. See
 
 ## Optimistic drafts
 
-`POST /plan/replan` accepts an optional `base_revision`: the complete active revision object read by the client, including block metadata and accountability fields. Under the date lock, the server compares it with the current active revision **before** taking an undo snapshot. A stale base returns HTTP 409 without writing anything. Existing clients may omit the precondition, but draft editors should always supply it. An optional `submission_id` of 1 to 64 characters names the attempt. The batch's change log entries carry it in `details`, one per operation in order. After a lost reply, read the plan and look for the id. If it is there, the save landed. The shared planner does this before it offers to apply a draft again. Repeating the request on the old base still returns 409.
+Send the complete active revision as `base_revision` when saving a draft through `POST /plan/replan`. A stale first attempt returns HTTP 409 before taking an undo snapshot. A client can omit the precondition, but then a new submission can apply to a newer plan.
+
+### Retry a save after a lost reply
+
+1. Choose a fresh `submission_id` (1–64 bytes) for a single save on one date. Keep the same ID, ordered operations, reason and copy mode for any retries. Each operation records the ID in `change_log[].details.submission_id`. The desktop planner checks its own ID before offering draft recovery.
+2. Check the current plan. If the ID is present, your save landed. A matching time alone does not establish that. If you need to repeat the request, send the original payload to the same date and dataset. A verified retry returns HTTP 200 with `X-DeepBlock-Replayed: true` and the **current** plan, including later edits. No new revision, undo point, intent or change notification is created.
+3. Review any HTTP 409. Reusing the ID for different edits, an undone save or a log entry without a verifiable receipt is a conflict. Only use a fresh ID for a deliberate new save. After a restore or dataset change, check the restored plan before deciding what to submit.
+
+The base is a precondition for a new write. It can change on retry, for example when `deepb replan --apply` reads a new snapshot because its JSON input omitted the base. The CLI and API share the same receipt check. Without an ID, a repeat is a new request. Always include a date when retrying across midnight.
 
 Fixed time is checked by the browser and terminal planners before they stage an edit. `POST /plan/replan`, the block editing routes and `deepb replan --apply` apply the operations they receive, even when these move a fixed block. The server cannot infer a violation from a batch: unlocking, moving and relocking a block is a valid draft, and the planner sends the final lock state with each metadata change. Scripts should preview the result and compare `fixed_time` blocks before saving. Task scheduling and revision restores do check fixed times on the server.
 

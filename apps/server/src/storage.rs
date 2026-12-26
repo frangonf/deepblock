@@ -27,7 +27,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 5;
+pub const DATABASE_VERSION: u32 = 6;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -214,7 +214,10 @@ impl PlanningStore {
             if version < 4 {
                 snapshots::install(&tx, version)?;
             }
-            projections::install(&tx)?;
+            if version < 5 {
+                projections::install(&tx)?;
+            }
+            tx.execute_batch(include_str!("storage/receipts.sql"))?;
             tx.commit()?;
         }
         // Change journal mode only after validating the published database.
@@ -256,6 +259,7 @@ impl PlanningStore {
                 snapshots::replace(&transaction, day)?;
             }
             projections::install(&transaction)?;
+            transaction.execute_batch(include_str!("storage/receipts.sql"))?;
             for (key, document) in &portable.resources {
                 transaction.execute(
                     "INSERT INTO resources VALUES (?1, ?2)",
@@ -325,11 +329,39 @@ impl PlanningStore {
         Ok((plan, offset))
     }
 
-    pub(crate) fn append_head(&self, plan: DayPlan, position: usize) -> AppResult<DayPlan> {
+    pub(crate) fn replan_fingerprint(&self, date: &str, id: &str) -> AppResult<Option<String>> {
+        Ok(self
+            .lock()?
+            .query_row(
+                "SELECT fingerprint FROM replan_receipts WHERE date=?1 AND submission_id=?2",
+                params![date, id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// The day lock spans lookup and commit. The unique receipt, undo point,
+    /// intent and any new blocks must also survive (or roll back) together.
+    pub(crate) fn commit_replan(
+        &self,
+        plan: DayPlan,
+        position: Option<usize>,
+        receipt: Option<(String, String)>,
+    ) -> AppResult<DayPlan> {
         validate_date_param(&plan.date)?;
         validate_plan(&plan.date, &plan)?;
         self.transact_plan(|tx| {
-            snapshots::append_head(tx, &plan, position)?;
+            if let Some(position) = position {
+                snapshots::append_head(tx, &plan, position)?;
+            } else {
+                snapshots::edit(tx, &plan)?;
+            }
+            if let Some((id, fingerprint)) = receipt {
+                tx.execute(
+                    "INSERT INTO replan_receipts(date,submission_id,fingerprint) VALUES (?1,?2,?3)",
+                    params![plan.date, id, fingerprint],
+                )?;
+            }
             Ok(plan)
         })
     }

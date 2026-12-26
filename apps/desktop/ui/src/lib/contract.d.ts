@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Save one atomic batch. A stale base_revision returns JSON 409. After a lost reply look for your submission_id in the change log before retrying. On failure keep the draft. The last revision is active. */
+        /** @description Save one atomic batch. The first write checks base_revision. A verified retry with the same submission_id returns the current plan without another write, even on a stale base. Review conflicts before retrying. The last revision is active. */
         post: operations["replan"];
         delete?: never;
         options?: never;
@@ -269,9 +269,9 @@ export interface components {
             operations?: components["schemas"]["ReplanOperation"][];
             reason?: string | null;
             /**
-             * @description Optional id chosen by the client for this save. The change log entries
-             *     of the batch carry it as `details.submission_id`, one per operation in
-             *     order, so a client that lost the reply can tell that the save landed.
+             * @description Stable save ID (1 to 64 bytes) per dataset and date. Reuse it only
+             *     for the same ordered edits, reason and copy mode. Each operation also
+             *     records it in the change log as `details.submission_id`.
              */
             submission_id?: string | null;
         };
@@ -529,6 +529,8 @@ export interface operations {
             /** @description Success */
             200: {
                 headers: {
+                    /** @description True for a verified retry. The body always reflects the current saved plan. */
+                    "X-DeepBlock-Replayed"?: boolean;
                     [name: string]: unknown;
                 };
                 content: {
@@ -571,7 +573,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Dataset changed. Reload before saving. */
+            /** @description Dataset changed, stale first submission, conflicting ID, or prior save undone or unverifiable. */
             409: {
                 headers: {
                     [name: string]: unknown;

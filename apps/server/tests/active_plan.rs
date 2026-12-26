@@ -105,7 +105,12 @@ async fn a_client_can_find_its_own_save_after_losing_the_reply() {
     );
     assert!(plan.change_log[2].details.is_empty());
 
-    // The id never replaces the base check, and must be usable.
+    // Check an accepted retry before the original, now stale precondition.
+    let latest = request(&router, "GET", &read, None).await.1;
+    let (status, retry) = request(&router, "POST", &save, Some(payload.clone())).await;
+    assert_eq!(status, 200);
+    assert_eq!(retry, latest);
+    payload["submission_id"] = json!("a-new-save");
     assert_eq!(
         request(&router, "POST", &save, Some(payload.clone()))
             .await
