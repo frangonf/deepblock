@@ -673,21 +673,22 @@ fn read_structured(connection: &Connection) -> AppResult<StructuredData> {
     Ok((days, resources, intents))
 }
 
+pub(crate) fn managed_note_date(path: &Path) -> Option<&str> {
+    let date = path.file_name()?.to_str()?.strip_suffix(".md")?;
+    validate_date_param(date).ok()?;
+    Some(date)
+}
+
 pub(crate) fn read_notes(paths: &DeepBlockPaths) -> AppResult<BTreeMap<String, String>> {
     let mut notes = BTreeMap::new();
     if paths.notes_dir().exists() {
         for entry in fs::read_dir(paths.notes_dir())? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().is_some_and(|e| e == "md") {
+            if let Some(date) = managed_note_date(&path) {
                 if !entry.file_type()?.is_file() {
                     return Err(AppError::BadRequest(crate::messages::note_files()));
                 }
-                let date = path
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .ok_or_else(|| AppError::BadRequest(crate::messages::note_name()))?;
-                validate_date_param(date)?;
                 notes.insert(date.to_string(), fs::read_to_string(path)?);
             }
         }

@@ -30,8 +30,10 @@ fn real_cli_exports_and_imports_text_zip_and_legacy_json() {
     let expected = state.planning_store().unwrap().export(&paths).unwrap();
     drop(state);
     for extension in ["text", "zip", "json"] {
-        let source = dir.path().join(format!("export.{extension}"));
+        let filename = format!("export.{extension}");
+        let source = dir.path().join(&filename);
         let output = cli(&root)
+            .current_dir(dir.path())
             .args([
                 "storage",
                 if extension == "text" {
@@ -40,7 +42,7 @@ fn real_cli_exports_and_imports_text_zip_and_legacy_json() {
                     "export"
                 },
             ])
-            .arg(&source)
+            .arg(filename)
             .output()
             .unwrap();
         assert!(

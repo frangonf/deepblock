@@ -78,6 +78,19 @@ fn legacy_history_metadata_and_files_survive_canonical_cutover_and_restore() {
 }
 
 #[test]
+fn export_still_rejects_non_regular_daily_notes() {
+    let root = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(root.path());
+    let store = state.planning_store().unwrap();
+    std::fs::create_dir(state.note_file("2026-01-05")).unwrap();
+    let error = store.export(&state.paths).unwrap_err();
+    assert!(matches!(
+        error,
+        deepblock_server::error::AppError::BadRequest(message) if message.code == "note_files"
+    ));
+}
+
+#[test]
 fn invalid_migration_never_activates_and_retry_preserves_originals() {
     let root = tempfile::tempdir().unwrap();
     let state = AppState::for_test(root.path());

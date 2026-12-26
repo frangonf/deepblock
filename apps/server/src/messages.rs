@@ -327,7 +327,6 @@ message!(
     "Managed notes must be regular Markdown files",
     "Las notas gestionadas deben ser archivos Markdown normales"
 );
-message!(note_name(), "Invalid note name", "Nombre de nota no válido");
 message!(
     day_filename(),
     "Invalid daily filename",

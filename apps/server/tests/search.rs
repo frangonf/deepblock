@@ -5,7 +5,9 @@ use serde_json::json;
 #[tokio::test]
 async fn search_covers_saved_content_without_creating_plans() {
     let dir = tempfile::tempdir().unwrap();
-    let router = app(AppState::for_test(dir.path()));
+    let state = AppState::for_test(dir.path());
+    std::fs::write(state.paths.notes_dir().join("README.md"), "Unmanaged café").unwrap();
+    let router = app(state);
     request(&router, "POST", "/backlog", Some(json!({"label":"Café"}))).await;
     request(
         &router,

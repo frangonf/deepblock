@@ -5,17 +5,12 @@ use tempfile::NamedTempFile;
 
 use crate::error::AppResult;
 
-fn ensure_parent(path: &Path) -> AppResult<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    Ok(())
-}
-
 fn persist_atomic(path: &Path, content: &[u8]) -> AppResult<()> {
-    ensure_parent(path)?;
-
-    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    fs::create_dir_all(parent)?;
     let mut temp_file = NamedTempFile::new_in(parent)?;
     temp_file.write_all(content)?;
     temp_file.flush()?;
