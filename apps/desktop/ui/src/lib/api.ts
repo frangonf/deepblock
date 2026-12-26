@@ -339,18 +339,24 @@ export async function setMode(mode: InteractionMode): Promise<ModeResponse> {
   });
 }
 
-export type ProjectEstimate = {
-  start: string;
-  end: string;
-  eligible: number;
+export type Calibration = {
   reported: number;
   days: number;
   median_ratio: number | null;
   suggested_minutes: number | null;
 };
 
-export function getProjectEstimate(project: string, minutes: number, signal: AbortSignal) {
-  const params = new URLSearchParams({ project, minutes: String(minutes) });
+export type ProjectEstimate = Calibration & {
+  start: string;
+  end: string;
+  eligible: number;
+  finished?: Calibration;
+  with_interruptions?: Calibration;
+};
+
+export function getProjectEstimate(project: string | null | undefined, minutes: number, signal: AbortSignal) {
+  const params = new URLSearchParams({ minutes: String(minutes) });
+  if (project) params.set('project', project);
   return apiFetch<ProjectEstimate>(`/review/estimate?${params}`, { signal });
 }
 
@@ -383,6 +389,7 @@ function withDate(path: string, date?: string): string {
 }
 
 export type BlockOutcome = {
+  interruption_minutes?: number | null;
   actual_duration?: number | null;
   focus_rating?: number | null;
   completed?: boolean | null;

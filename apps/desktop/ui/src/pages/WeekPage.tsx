@@ -12,8 +12,9 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { locale } from '@/i18n';
-import { getCalendar, getBacklog, getProjectEstimate, getTaskProgress } from '@/lib/api';
-import { formatTime, parseTime, formatNumber, formatMinutes, shiftDate, todayString } from '@/lib/utils';
+import { EstimateChoices } from '@/components/EstimateChoices';
+import { getCalendar, getBacklog, getProjectEstimate, getTaskProgress, type Calibration, type ProjectEstimate } from '@/lib/api';
+import { formatTime, parseTime, formatMinutes, shiftDate, todayString } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { taskProgress } from '@/lib/task-progress';
@@ -78,16 +79,16 @@ export function WeekPage() {
     ? taskProgress(history.data.sessions, today, now.getHours() * 60 + now.getMinutes())
     : undefined;
   const [compare, setCompare] = useState(false);
-  const [preview, setPreview] = useState<number>();
+  const [preview, setPreview] = useState<{ sample: ProjectEstimate; row: Calibration }>();
   const evidence = useQuery({
     queryKey: ['plan', 'estimate', today, project, original],
-    enabled: compare && !!project && !!original,
-    queryFn: ({ signal }) => getProjectEstimate(project!, original!, signal),
+    enabled: compare && !!original,
+    queryFn: ({ signal }) => getProjectEstimate(project, original!, signal),
   });
   const sample = evidence.data;
-  const suggestion = sample?.suggested_minutes;
-  const usingPreview = compare && !evidence.error && !!suggestion && preview === suggestion;
-  const estimate = usingPreview ? preview : original;
+  // A new sample requires a fresh choice, even if it suggests the same duration.
+  const selectedEstimate = compare && !evidence.error && preview && preview.sample === sample ? preview.row : undefined;
+  const estimate = selectedEstimate?.suggested_minutes ?? original;
   function selectTask(id: string) {
     choose(id);
     setCompare(false);
@@ -162,41 +163,27 @@ export function WeekPage() {
           window={{ dates, events, from: parseTime(from), until: parseTime(until), today, minute: now.getHours() * 60 + now.getMinutes() }}
         />
       )}
-      {original && project && (
+      {original && (
         <section className="grid gap-2 rounded border border-line p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium">{t('projectTime.current', { time: formatMinutes(estimate ?? original) })}</span>
             <Button size="sm" variant="ghost" aria-expanded={compare} onClick={() => {
               setCompare(!compare);
               setPreview(undefined);
-            }}>{t(compare ? 'projectTime.dismiss' : 'projectTime.compare')}</Button>
+            }}>{t(compare ? 'projectTime.dismiss' : project ? 'projectTime.compare' : 'projectTime.unassigned')}</Button>
           </div>
           {compare && (evidence.error ? (
             <p role="alert">{t('projectTime.unavailable')}</p>
           ) : !sample ? (
             <p role="status">{t('review.loadingMultiDayReview')}</p>
           ) : (
-            <>
-              <p>{t('projectTime.source', sample)}</p>
-              {sample.median_ratio === null ? (
-                <p className="text-muted">{t('projectTime.insufficient')}</p>
-              ) : (
-                <p>{t('projectTime.basis', {
-                  ratio: formatNumber(sample.median_ratio, 2), time: formatMinutes(original),
-                })}</p>
-              )}
-              {suggestion && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button size="sm" variant="outline" aria-pressed={usingPreview}
-                    onClick={() => setPreview(usingPreview ? undefined : suggestion)}>
-                    {t(usingPreview ? 'projectTime.restore' : 'projectTime.try', {
-                      time: formatMinutes(usingPreview ? original : suggestion),
-                    })}
-                  </Button>
-                  <span className="text-muted">{t('projectTime.hint')}</span>
-                </div>
-              )}
-            </>
+            <EstimateChoices
+              sample={sample}
+              project={!!project}
+              original={original}
+              selected={selectedEstimate}
+              onSelect={row => setPreview(row ? { sample, row } : undefined)}
+            />
           ))}
         </section>
       )}

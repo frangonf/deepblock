@@ -157,11 +157,19 @@
     "dismiss": "Cerrar comparación",
     "unavailable": "El historial no está disponible. Se mantiene la estimación original.",
     "source": "{{start}} – {{end}} · Registraste el tiempo de {{reported}} de {{eligible}} bloques del proyecto en {{days}} días.",
-    "insufficient": "Se necesitan al menos tres registros en dos días distintos para sugerir una duración.",
-    "basis": "La mediana del tiempo registrado dividido por el previsto fue de {{ratio}}×. Estimaste {{time}} para esta tarea.",
+    "insufficient": "Requiere 3 registros en al menos 2 días.",
+    "basis": "Cada propuesta multiplica tu estimación de {{time}} por la mediana de los minutos registrados divididos por los previstos. La opción con interrupciones requiere ambos registros, incluso si son cero.",
     "try": "Probar {{time}}",
     "restore": "Volver a {{time}}",
-    "hint": "Solo cambian los huecos propuestos. Tu tarea y tus planes guardados se mantienen."
+    "hint": "Solo cambian los huecos propuestos. Tu tarea y tus planes guardados se mantienen.",
+    "unassigned": "Comparar trabajo sin proyecto",
+    "unassignedSource": "{{start}} – {{end}} · Registraste el tiempo de {{reported}} de {{eligible}} bloques sin proyecto en {{days}} días.",
+    "finished": "Trabajo completado",
+    "interruptions": "Trabajo completado + interrupciones",
+    "all": "Todos los registros de trabajo, incluso sin terminar",
+    "coverage": "Registros · {{reported}} · Días · {{days}}",
+    "ratio": "Mediana · {{ratio}}×",
+    "unchanged": "No hay otra estimación entre 15 y 1440 min."
   },
   "quickCapture": {
     "title": "Captura rápida",
@@ -463,7 +471,7 @@
     "notRecorded": "Sin registrar",
     "saveOutcome": "Guardar resultado",
     "recordOutcomes": "Registrar resultados",
-    "outcomeHint": "Puedes indicar los minutos reales, tu concentración y si completaste cada bloque. Guardar no cambia el horario.",
+    "outcomeHint": "Puedes indicar los minutos de trabajo y de interrupciones, tu concentración y si completaste cada bloque. Guardar no cambia el horario.",
     "loadingBlocks": "Cargando bloques…",
     "couldNotLoadBlocks": "No se pudieron cargar los bloques:",
     "emptyOutcomes": "No hay bloques previstos para revisar.",
@@ -494,7 +502,10 @@
     "rangeCoverage": "Bloques con minutos registrados: {{reported}} de {{total}}. Con concentración indicada: {{rated}}.",
     "rangeCompletion": "Bloques con finalización indicada: {{reported}} (completados: {{completed}}).",
     "coverage_one": "Hay datos de duración o concentración en {{observed}} de {{count}} bloque.",
-    "coverage_other": "Hay datos de duración o concentración en {{observed}} de {{count}} bloques."
+    "coverage_other": "Hay datos de duración o concentración en {{observed}} de {{count}} bloques.",
+    "interruptionMinutes": "Minutos de interrupciones",
+    "interruptionSummary": "Interrupciones · {{time}}",
+    "interruptionHint": "Indica las interrupciones por separado del tiempo de trabajo. Escribe 0 si no hubo o deja el campo en blanco si no lo sabes."
   },
   "dialog": {
     "closeDialog": "Cerrar diálogo"
@@ -772,6 +783,7 @@
     "start_time_drift": "diferencia de inicio",
     "overrun": "exceso de tiempo",
     "duration": "duración",
+    "interruption_minutes": "minutos de interrupciones",
     "actual_duration": "duración real",
     "focus_rating": "concentración",
     "label": "nombre",

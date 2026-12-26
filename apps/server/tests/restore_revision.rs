@@ -49,7 +49,7 @@ async fn preview_is_read_only_and_restore_preserves_ids_feedback_and_one_undo_po
         &app,
         "PATCH",
         &format!("/blocks/{id}/outcome"),
-        Some(json!({"actual_duration":22,"completed":false,"focus_rating":4})),
+        Some(json!({"actual_duration":22,"interruption_minutes":7,"completed":false,"focus_rating":4})),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
@@ -74,6 +74,7 @@ async fn preview_is_read_only_and_restore_preserves_ids_feedback_and_one_undo_po
     assert_eq!(write["id"], payload["source_revision"]["blocks"][0]["id"]);
     assert_eq!(write["start"], "09:00");
     assert_eq!(write["actual_duration"], 22);
+    assert_eq!(write["metadata"]["outcome_interruption_minutes"], 7);
     assert_eq!(write["focus_rating"], 4);
     assert_eq!(write["metadata"]["outcome_completed"], false);
     assert_eq!(saved["blocks"][1], payload["source_revision"]["blocks"][1]);

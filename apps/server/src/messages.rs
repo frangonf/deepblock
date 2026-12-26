@@ -483,6 +483,11 @@ message!(
     "La duración real debe estar entre 0 y 1440 minutos."
 );
 message!(
+    interruption_minutes(),
+    "Interruption time must be 0–1440 minutes.",
+    "El tiempo de interrupciones debe estar entre 0 y 1440 minutos."
+);
+message!(
     focus_rating(),
     "Focus rating must be 1–5.",
     "La concentración debe estar entre 1 y 5."

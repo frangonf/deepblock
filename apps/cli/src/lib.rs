@@ -98,6 +98,8 @@ async fn execute(cli: Cli) -> Result<()> {
             actual_duration,
             focus_rating,
             completed,
+            interruption_minutes,
+            clear_interruption_minutes,
             clear_actual_duration,
             clear_focus_rating,
             clear_completed,
@@ -107,6 +109,11 @@ async fn execute(cli: Cli) -> Result<()> {
                     Some(None)
                 } else {
                     actual_duration.map(Some)
+                },
+                interruption_minutes: if clear_interruption_minutes {
+                    Some(None)
+                } else {
+                    interruption_minutes.map(Some)
                 },
                 focus_rating: if clear_focus_rating {
                     Some(None)
@@ -120,6 +127,7 @@ async fn execute(cli: Cli) -> Result<()> {
                 },
             };
             if request.actual_duration.is_none()
+                && request.interruption_minutes.is_none()
                 && request.focus_rating.is_none()
                 && request.completed.is_none()
             {
