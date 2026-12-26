@@ -21,8 +21,12 @@ Use this for today or a future date. Save or discard the current draft first.
 3. Choose **Preview selection**. Check times, removals and any unselected commitments you want to keep. If a conflict appears, choose **Edit selection**. Leave protected time in place.
 4. Choose **Save as new revision**. Verify that history contains the new version and both earlier versions. If the plan changed during preview, start again with the latest saved day.
 
-For the entire earlier schedule use **Preview restore** instead of selecting individual changes. To reverse a change spanning several days, check each day separately. Undo and restoration operate on one day at a time.
+For the entire earlier schedule use **Preview restore** instead of selecting individual changes.
+
+## Reverse a change across days
+
+Open **Review → Multi-day changes** on an affected date. For a move, repeat or set of task sessions, [preview a group undo](reuse-planned-work.md#undo-a-multi-day-change) before changing any one day. Undoing a day separately can prevent a group undo. If the change predates schema 7 or you imported the plans without their transaction history, review and restore each affected day separately.
 
 ## Recover a dataset
 
-For a damaged or replaced dataset, preserve the original and [restore a backup into a new installation](../features/storage-portability.md). [Live replacement](../features/data-management-ui.md#live-replacement-and-recovery) affects every saved day and managed note. Use a disposable copy for rehearsals.
+For a damaged or replaced dataset, preserve the original and [restore a backup into a new installation](../features/storage-portability.md). [Live replacement](../features/data-management-ui.md#live-replacement-and-recovery) affects every saved day and managed note. Replacement clears the proposal inbox and local receipts, including group undo history. Use a disposable copy for rehearsals.

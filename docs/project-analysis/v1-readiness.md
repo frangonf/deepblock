@@ -1,6 +1,6 @@
 # 1.0 release candidate
 
-**Feature freeze.** Use the [pinned 1.0.0-rc.1 source and evidence](../reference/review-baseline.md) for [review week](../how-to/review-candidate.md). This page tracks production readiness. The table records the original milestones. The [roadmap](roadmap-status.md) covers the additional work in the frozen stack.
+Test [RC2 from its tag](../how-to/review-candidate.md). Keep [earlier RC1 evidence](../reference/review-baseline.md) and [development stack results](roadmap-status.md#development-stack) tied to their own commits. This page tracks production readiness. The table records the original milestones.
 
 | Sprint | Candidate behavior                                                                                                                                                                                                    | Boundaries                                                                                                                |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

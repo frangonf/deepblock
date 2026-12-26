@@ -1,6 +1,6 @@
 # Data management and recovery UI
 
-Settings provides complete ZIP export, import preview, explicit replacement,
+Settings provides portable ZIP export, import preview, explicit replacement,
 recovery download and recovery restore in the shared browser/Tauri UI. For the
 offline steps, see [storage migration and recovery](storage-portability.md).
 
@@ -14,7 +14,7 @@ New ZIPs use archive version 2. Daily plans are in
 Ordered intent pages are in `intents/00000000.json`
 and subsequent files. The header and resources stay in `planning.json`.
 Version 1 ZIPs still import. The archive version is separate from portable planning format version 1
-and planning database schema version 8. Portable archives retain submission IDs in change logs. Local retry receipts, multi-day transactions and [session proposals](session-proposals.md) stay in the source database.
+and planning database schema version 8. Portable archives retain submission IDs in change logs.
 
 Planning JSON preserves all days, revisions, change logs, feedback, arbitrary
 metadata, retained undo/redo, backlog, context identities, durable mode and
@@ -23,7 +23,9 @@ including empty daily notes and notes without a saved plan. Live note contents
 remain files; SQLite stores planning references. Export does not create a second
 live data authority. Managed notes must be regular files.
 
-Every persisted DeepBlock user resource is included or export fails explicitly.
+Portable exports and recovery bundles exclude local retry receipts, multi-day
+transactions and the [session proposal inbox](session-proposals.md). Approved
+sessions remain in the saved plans.
 External artifact/content references and links inside Markdown remain references;
 external documents, repositories, images and linked attachments are not copied.
 Runtime locks/PIDs/endpoints and unsaved browser drafts are excluded. Export
@@ -53,10 +55,14 @@ Managed daily-note locators in plans, blocks, retained undo/redo and intent
 snapshots are retargeted while snapshot identities and meanings stay unchanged;
 external references and Markdown contents are preserved.
 
-One opaque preview is staged per backend. It expires after ten minutes and is
-bound to its input and the current dataset fingerprint. Changes after preview
-require another preview. Save or explicitly discard current-session drafts and
-Settings/context edits, and finish pending saves, before confirmation.
+Each backend holds one preview for up to ten minutes. A change to the dataset
+generation or portable contents requires a new preview. Save or discard drafts
+and settings edits, then finish pending saves before confirming.
+
+**Replacement clears the inbox, local receipts and multi-day transaction history.**
+Submitting or rejecting a proposal alone does not invalidate the preview. Pause
+submissions and check the inbox before confirming. Even a proposal received
+after preview will be lost, and restoring the recovery ZIP cannot bring it back.
 
 The backend coordinates complete operations with a maintenance gate; requests
 and their blocking work retain their permits even if callers disconnect. Export
@@ -75,14 +81,14 @@ External editors must not change managed notes during replacement.
 
 ## Client and API contract
 
-| Endpoint                         | Behavior                                                           |
-| -------------------------------- | ------------------------------------------------------------------ |
-| `GET /storage/status`            | Dataset generation, recovery availability, recovery-required state |
-| `GET /storage/export`            | Stream a complete ZIP download                                     |
-| `POST /storage/import/preview`   | Upload ZIP or legacy JSON; receive validated preview               |
-| `POST /storage/import/commit`    | Confirm with `{ "preview_id": "…" }`                               |
-| `GET /storage/recovery`          | Download the last pre-import bundle                                |
-| `POST /storage/recovery/preview` | Preview restoring that bundle                                      |
+| Endpoint                         | Behavior                                                          |
+| -------------------------------- | ----------------------------------------------------------------- |
+| `GET /storage/status`            | Dataset generation, capabilities, recovery availability and state |
+| `GET /storage/export`            | Stream a portable ZIP download                                    |
+| `POST /storage/import/preview`   | Upload ZIP or legacy JSON; receive validated preview              |
+| `POST /storage/import/commit`    | Confirm with `{ "preview_id": "…" }`                              |
+| `GET /storage/recovery`          | Download the last pre-import bundle                               |
+| `POST /storage/recovery/preview` | Preview restoring that bundle                                     |
 
 Normal planning mutations require `X-DeepBlock-Dataset-Generation`, obtained
 from storage status and retained for the editing session. Missing generations

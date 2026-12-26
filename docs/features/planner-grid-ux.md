@@ -124,29 +124,31 @@ The planner keeps a recovery copy of a staged draft in local storage for this br
 
 **Alternatives** appears beside the view controls after an edit. **Keep a copy** names the current draft. **Use as draft** reopens a copy with its edits, reason and undo steps. Switching needs a copy of the current draft first. Copies stay in this tab for this day and dataset, outside the database and exports. After the saved plan changes, older copies can only be compared.
 
+In Week, [compare two weekly alternatives](../how-to/reuse-planned-work.md#compare-two-versions-of-a-week) to mix moves from A and B across saved days. Review the selected times and apply them as one group.
+
 ## Templates and duplicates
 
 A template or duplicate copies time, label, type and next action under new identifiers. Outcomes, task links and activity stay behind. A template needs an empty, editable day and is applied as one undoable edit.
 
 ## Move or repeat a saved block
 
-| Rule             | Behavior                                                                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Range            | Move to one date, or 1–52 daily or weekly occurrences in local calendar dates and wall times                                                              |
-| Time             | An exact start, or the first free slot up to a latest start. Existing blocks stay in place                                                                |
-| Copied by repeat | Label, duration, type, next action, project, goal and time protection                                                                                     |
-| Left behind      | Attachments, outcomes and task links. A move keeps identity and references                                                                                |
-| Cannot move      | Fixed or cancelled blocks, and blocks with outcomes                                                                                                       |
-| Repeated again   | A date that has the copy shows **Already added** and is skipped                                                                                           |
-| Save             | Every date is saved together or not at all. A conflict needs a new preview                                                                                |
-| Lost reply       | The dialog looks for the change and says when it went through. If the server is unreachable, preview the repeat again or check the destination for a move |
+| Rule             | Behavior                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Range            | Move to one date, or 1–52 daily or weekly occurrences in local calendar dates and wall times                                                   |
+| Time             | An exact start, or the first free slot up to a latest start. Existing blocks stay in place                                                     |
+| Copied by repeat | Label, duration, type, next action, project, goal and time protection                                                                          |
+| Left behind      | Attachments, outcomes and task links. A move keeps identity and references                                                                     |
+| Cannot move      | Fixed, cancelled or completed blocks and blocks with recorded outcomes or activity evidence                                                    |
+| Repeated again   | A date that has the copy shows **Already added** and is skipped                                                                                |
+| Save             | Every date is saved together or not at all. A conflict needs a new preview                                                                     |
+| Lost reply       | The dialog checks for matching blocks. [Check the receipt](../how-to/reuse-planned-work.md#check-a-multi-day-save) to verify a particular save |
 
-Occurrences are independent afterwards. Undo and restore act on one day at a time. The [storage page](../storage-and-request-safety.md#schedules-across-several-days) describes `POST /plan/schedule`.
+You can edit occurrences independently. Daily undo and restore affect one day. To reverse a saved group across dates, use [group undo](../how-to/reuse-planned-work.md#undo-a-multi-day-change) in Review before changing individual days. The [storage page](../storage-and-request-safety.md#schedules-across-several-days) describes `POST /plan/schedule`.
 
 ## Tasks, outcomes and notes
 
 - A task scheduled from [Backlog](task-board.md) becomes a draft block that links back to it. Completing the task is a separate choice.
-- **Record outcome** in Review saves optional minutes (0–1440), focus (1–5) and completion for today or a past day. It adds no revision and leaves the schedule unchanged. A done status alone counts as neither time nor focus evidence.
+- **Record outcome** in Review saves optional work and interruption minutes (0–1440 each), focus (1–5) and completion for today or a past day. Recording an outcome leaves the schedule and revision count unchanged. [Personal estimates](week-and-reflection.md#compare-a-task-with-project-history) can include reported interruptions separately. A done status alone counts as neither time nor focus evidence.
 - Notes save after a 750 ms pause and when you leave the day or page. The cursor stays in place. Failed text stays in the tab with **Retry save**, and the browser warns before closing. Notes never add a revision.
 
 ## Display

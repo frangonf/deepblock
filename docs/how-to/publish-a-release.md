@@ -2,10 +2,10 @@
 
 Publishing makes a version available to everyone and offers it to Mac apps that [check for updates](update-the-mac-app.md). For a private test build, a [release candidate](../releases.md) is enough.
 
-1. **Choose the version.** It must be higher than the last published one, or apps will not offer it. Write the notes in a file and preview the change. Add `--apply` to make it.
+1. **Choose the version.** Choose a version higher than both the current source version and the last published version. The example uses a hypothetical next candidate. Write the introduction in a file and preview the change. The task carries entries from **Unreleased** into the new section. Add `--apply` to make it.
 
    ```bash
-   mise run release:prepare -- --version 1.0.0-rc.2 --notes notes.md
+   mise run release:prepare -- --version 1.0.0-rc.3 --notes notes.md
    ```
 
 2. **Merge it.** Check the new section in `CHANGELOG.md`. Its text becomes the release notes and is shown in the app.
