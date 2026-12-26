@@ -4,7 +4,6 @@ use axum::{
     Json,
     extract::{Query, State},
 };
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
@@ -12,6 +11,7 @@ use crate::{
     models::{
         Block, BlockDiff, BlockDiffChangeType, CompareQuery, PlanComparisonResponse, today_string,
     },
+    routes::blocks::{block_update_details, build_change_pair},
     state::AppState,
 };
 
@@ -23,15 +23,28 @@ fn block_summary_details(block: &Block) -> BTreeMap<String, Value> {
     ])
 }
 
-fn insert_change<T: Serialize + PartialEq>(
-    details: &mut BTreeMap<String, Value>,
-    key: &str,
-    before: &T,
-    after: &T,
-) {
-    if before != after {
-        details.insert(key.to_string(), json!({ "before": before, "after": after }));
+fn comparison_details(before: &Block, after: &Block) -> BTreeMap<String, Value> {
+    let mut details = block_update_details(before, after);
+    if let Some(value) = build_change_pair(&before.created_at, &after.created_at) {
+        details.insert("created_at".to_string(), value);
     }
+    if let Some(value) = build_change_pair(&before.reality, &after.reality) {
+        details.insert("reality".to_string(), value);
+    }
+    // Completion has its own public field in comparisons. Keep the change log intact.
+    if let Some(mut metadata) = details.remove("metadata") {
+        let take_completion =
+            |value: &mut Value| value.as_object_mut()?.remove("outcome_completed");
+        let old = take_completion(&mut metadata["before"]);
+        let new = take_completion(&mut metadata["after"]);
+        if let Some(value) = build_change_pair(&old, &new) {
+            details.insert("completed".to_string(), value);
+        }
+        if metadata["before"] != metadata["after"] {
+            details.insert("metadata".to_string(), metadata);
+        }
+    }
+    details
 }
 
 pub async fn compare_plan(
@@ -96,44 +109,12 @@ pub async fn compare_plan(
                 change_type: BlockDiffChangeType::Removed,
                 details: block_summary_details(block),
             }),
-            (Some(before), Some(after)) if before != after => {
-                let mut details = BTreeMap::new();
-                insert_change(&mut details, "label", &before.label, &after.label);
-                insert_change(&mut details, "start", &before.start, &after.start);
-                insert_change(&mut details, "duration", &before.duration, &after.duration);
-                insert_change(
-                    &mut details,
-                    "actual_duration",
-                    &before.actual_duration,
-                    &after.actual_duration,
-                );
-                insert_change(
-                    &mut details,
-                    "completed",
-                    &before
-                        .metadata
-                        .get("outcome_completed")
-                        .and_then(Value::as_bool),
-                    &after
-                        .metadata
-                        .get("outcome_completed")
-                        .and_then(Value::as_bool),
-                );
-                insert_change(&mut details, "type", &before.block_type, &after.block_type);
-                insert_change(&mut details, "status", &before.status, &after.status);
-                insert_change(
-                    &mut details,
-                    "focus_rating",
-                    &before.focus_rating,
-                    &after.focus_rating,
-                );
-                modified.push(BlockDiff {
-                    block_id: after.id.clone(),
-                    label: after.label.clone(),
-                    change_type: BlockDiffChangeType::Modified,
-                    details,
-                });
-            }
+            (Some(before), Some(after)) if before != after => modified.push(BlockDiff {
+                block_id: after.id.clone(),
+                label: after.label.clone(),
+                change_type: BlockDiffChangeType::Modified,
+                details: comparison_details(before, after),
+            }),
             _ => {}
         }
     }
