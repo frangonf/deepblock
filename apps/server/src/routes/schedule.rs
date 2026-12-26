@@ -102,15 +102,7 @@ impl Proposal {
         {
             return Err(AppError::Conflict(messages::schedule_changed()));
         }
-        if b.status == BlockStatus::Cancelled
-            || (self.kind == Kind::Move
-                && (b.is_fixed()
-                    || b.status == BlockStatus::Done
-                    || b.actual_duration.is_some()
-                    || b.focus_rating.is_some()
-                    || b.reality.is_some()
-                    || b.metadata.contains_key("outcome_completed")))
-        {
+        if b.status == BlockStatus::Cancelled || (self.kind == Kind::Move && !b.can_reschedule()) {
             return Err(AppError::Conflict(messages::schedule_fixed()));
         }
         validate_block_request(&self.start, b.duration)?;

@@ -16,7 +16,7 @@ export function affectedByDay(key: readonly unknown[], date: string) {
     if (scope === 'task-progress') return true;
     if (scope === 'estimate') return typeof start === 'string' && date < start;
     if (scope === 'review' || scope === 'transactions') return start === date;
-    if (scope === 'range-review' || scope === 'calendar') {
+    if (scope === 'range-review' || scope === 'week' || scope === 'calendar') {
       return typeof start === 'string' && typeof end === 'string' && start <= date && date <= end;
     }
     return scope === date;

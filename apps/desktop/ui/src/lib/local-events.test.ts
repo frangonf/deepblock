@@ -10,6 +10,8 @@ test('changes include dependent dates and inclusive ranges without touching draf
   expect(matches('plan', 'calendar', '2051-01-01', date)).toBe(true);
   expect(matches('plan', 'calendar', '2051-01-04', '2051-01-05')).toBe(false);
   expect(matches('plan', 'task-progress', 'paper')).toBe(true);
+  expect(matches('plan', 'week', '2051-01-01', date)).toBe(true);
+  expect(matches('plan', 'week', '2051-01-04', '2051-01-10')).toBe(false);
   expect(matches('plan', 'review', date)).toBe(true);
   expect(affectedByDay(['plan', 'transactions', date, 17], date)).toBe(true);
   expect(matches('plan', 'transactions', '2051-01-02')).toBe(false);
