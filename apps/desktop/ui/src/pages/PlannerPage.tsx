@@ -841,6 +841,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
       {inspect && plan && historyQuery.isSuccess && (
         <RevisionInspector key={selectedDate} date={selectedDate} editable={canEdit && !isCommittingDraft}
           onRestored={invalidatePlan} revisions={plan.revisions} draft={draft.dirty ? draft.blocks : undefined}
+          rebasePreview={canEdit ? draft.rebasePreview : null}
           reason={draft.reason} timeFormat={configQuery.data?.time_format ?? '24h'} close={()=>setInspect(false)} />
       )}
       {canEdit && activeRevision && (
@@ -849,6 +850,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
           dirty={isDraftDirty}
           saving={isCommittingDraft}
           conflict={draft.conflict}
+          rebasePreview={draft.rebasePreview}
           error={commitDraftMutation.variables?.date === selectedDate ? commitDraftMutation.error?.message : undefined}
           changeCount={draft.changeCount}
           reason={draft.reason}

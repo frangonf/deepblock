@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
+import type { components } from '../src/lib/contract';
 import { test, expect } from './fixtures';
 
 test('a new window recovers a closed draft, saves once and clears recovery', async ({ context, page, request }) => {
@@ -77,4 +78,72 @@ test('a lost acknowledgement is recognised after the window closes', async ({ co
   await expect(next.getByRole('button', { name: /^Interrupted 09:15/ })).toBeVisible();
   expect(await next.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('deepblock.recovery.')))).toEqual([]);
   expect((await (await request.get(base + date)).json()).revisions).toHaveLength(2);
+});
+
+test('a matching move by another client keeps the draft reason without proposing to remove lunch', async ({ context, page, request }) => {
+  test.setTimeout(90_000);
+  const date = '2064-08-23';
+  const base = 'http://127.0.0.1:8010/plan/';
+  const url = '/planner?date=' + date;
+  const reason = 'Protect writing time';
+  const read = async (): Promise<components['schemas']['DayPlan']> => (await request.get(base + date)).json();
+  const save = async (data: components['schemas']['ReplanRequest']) => {
+    expect((await request.post(base + 'replan?date=' + date, { data })).ok()).toBe(true);
+  };
+  await save({ submission_id: 'seed', operations: [{ op: 'create', label: 'Write', start: '09:00', duration: 30 }] });
+  await page.goto(url);
+  await page.getByRole('button', { name: /^Write 09:00/ }).press('Alt+ArrowDown');
+  await page.getByLabel('Draft actions', { exact: true }).click();
+  await page.getByLabel('Reason (optional)').fill(reason);
+
+  // Closing a tab can release a paused request. Freeze before aborting so the tab cannot reconcile it.
+  let intercept!: (route: Route) => void;
+  const blocked = new Promise<Route>(resolve => { intercept = resolve; });
+  await page.route('**/plan/replan?**', intercept, { times: 1 });
+  await page.getByTestId('planner-commit-replan').click();
+  const route = await blocked;
+  const attempt: components['schemas']['ReplanRequest'] = route.request().postDataJSON();
+  const renderer = await context.newCDPSession(page);
+  await renderer.send('Page.setWebLifecycleState', { state: 'frozen' });
+  await route.abort();
+  await page.close();
+  expect((await read()).revisions).toHaveLength(1);
+  expect(attempt.submission_id).toBeTruthy();
+  expect(attempt.reason).toBe(reason);
+
+  await save({ ...attempt, submission_id: 'peer-move', reason: 'Finish a call' });
+  await save({ submission_id: 'peer-lunch', operations: [{ op: 'create', label: 'Lunch', start: '12:00', duration: 30 }] });
+  const before = await read();
+  const ids = before.change_log.map(entry => entry.details.submission_id);
+  expect(ids).toEqual(['seed', 'peer-move', 'peer-lunch']);
+  expect(ids).not.toContain(attempt.submission_id);
+
+  const next = await context.newPage();
+  await next.goto(url);
+  await expect(next.getByRole('button', { name: /^Write 09:15/ })).toBeVisible();
+  await expect(next.getByRole('button', { name: /^Lunch 12:00/ })).toBeVisible();
+  await next.getByRole('button', { name: 'Recover draft' }).click();
+  const conflict = next.getByTestId('planner-draft-conflict');
+  await expect(conflict).toContainText('These edits are already in the saved plan.');
+  await expect(conflict).toContainText('Copy your reason');
+  await expect(conflict.getByRole('button', { name: 'Apply edits to latest plan' })).toHaveCount(0);
+  await expect(next.getByTestId('planner-commit-replan')).toBeDisabled();
+  await expect(next.getByText('Your last save did go through.')).toHaveCount(0);
+  await next.getByRole('button', { name: 'Review draft' }).click();
+  const review = next.getByRole('dialog', { name: 'Review changes' });
+  await expect(review).toContainText('Draft reason · ' + reason);
+  await expect(review).toContainText('No changes.');
+  await expect(review.getByText('Removed', { exact: true })).toHaveCount(0);
+  await review.getByRole('button', { name: 'View schedule' }).click();
+  await expect(review.getByText('Lunch', { exact: true })).toBeVisible();
+  expect(await read()).toEqual(before);
+
+  await next.reload();
+  await expect(conflict).toContainText('These edits are already in the saved plan.');
+  await next.getByLabel('Draft actions', { exact: true }).click();
+  await expect(next.getByLabel('Reason (optional)')).toHaveValue(reason);
+  await next.getByTestId('planner-discard-draft').click();
+  await expect(next.getByText('All changes saved')).toBeVisible();
+  await expect(next.getByRole('button', { name: /^Lunch 12:00/ })).toBeVisible();
+  expect(await read()).toEqual(before);
 });
