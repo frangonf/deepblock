@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BlockStatus } from '@/lib/api';
 import { applyDraftCreate, applyDraftUpdate, collisions, createDraftBlock, isFixed } from './calendarDraft';
+import { startTimeForDrop } from './shared';
 
 function block(
   id: string,
@@ -11,6 +12,29 @@ function block(
 ) {
   return { ...createDraftBlock({ label: id, start, duration, status, fixed_time, type: 'focus' }), id };
 }
+
+describe('list drop positions', () => {
+  const day = [block('A', '09:00', 60), block('B', '10:00', 60), block('C', '11:00', 60)];
+
+  it('inserts before the indicated row when moving down or up', () => {
+    const start = startTimeForDrop(day, 'A', 2);
+    expect(start).toBe('11:00');
+    expect(applyDraftUpdate(day, 'A', { start }).map(b => b.id)).toEqual(['B', 'A', 'C']);
+    expect(startTimeForDrop(day, 'C', 0)).toBe('09:00');
+  });
+
+  it('leaves the block in place on either side of its own row', () => {
+    expect(startTimeForDrop(day, 'B', 1)).toBe('10:00');
+    expect(startTimeForDrop(day, 'B', 2)).toBe('10:00');
+  });
+
+  it('allows an appended block to end at midnight but never wraps into the morning', () => {
+    const append = (start: string) => startTimeForDrop([day[0], block('last', start, 60)], 'A', 2);
+    expect(append('22:00')).toBe('23:00');
+    expect(append('22:01')).toBeNull();
+    expect(append('23:00')).toBeNull();
+  });
+});
 
 describe('fixed commitments', () => {
   it.each([
