@@ -82,7 +82,7 @@ mise run preview:web
 mise run test:desktop
 ```
 
-Browser development uses same-origin `/api` HTTP/WebSocket proxying. The helper configures exact development origins and Vite hosts; it leaves Rust bound to loopback. `DEEPBLOCK_DEV_LOCAL=1` forces local browser development, and Tauri's task always uses loopback. See [Linux/LAN development](linux-development.md) for private-interface, DNS, VPN, port, and security guidance. `preview:web` defaults to localhost:4173 and requires a separately running backend.
+The browser defaults to same-origin `/api` HTTP/WebSocket proxying. Tauri obtains its backend address from desktop metadata. Neither client probes other ports when its backend is unavailable. The helper configures exact development origins and Vite hosts; it leaves Rust bound to loopback. `DEEPBLOCK_DEV_LOCAL=1` forces local browser development, and Tauri's task always uses loopback. See [Linux/LAN development](linux-development.md) for private-interface, DNS, VPN, port, and security guidance. `preview:web` defaults to localhost:4173 and requires a separately running backend.
 
 ## Confidence that web and Tauri stay aligned
 
