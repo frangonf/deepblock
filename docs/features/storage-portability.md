@@ -41,6 +41,10 @@ the manifest during restoration. External artifacts/content remain references;
 their contents are not included. Runtime PID/endpoint/lock records and browser
 session drafts are excluded. Existing destinations are refused.
 
+DeepBlock manages only regular files named `YYYY-MM-DD.md` for valid calendar
+dates in the notes directory. Search, migration, export and replacement ignore
+other Markdown files such as `README.md`.
+
 Import/restore validate everything and stage a fresh installation containing
 `data/deepblock`, `config/deepblock` and `state/deepblock`. Managed note references
 are retargeted; external references retain their meaning. Start it explicitly:
