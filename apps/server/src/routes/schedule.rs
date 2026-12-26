@@ -1,4 +1,4 @@
-//! A finite series and a move use the same preview and atomic date-set commit.
+//! Moves, repeats and task sessions share ordered locks, preview checks and an atomic commit.
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::{Json, extract::State};
@@ -25,7 +25,7 @@ enum Kind {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Proposal {
+pub(super) struct Proposal {
     kind: Kind,
     source: String,
     block: Block,
@@ -37,16 +37,16 @@ struct Proposal {
 
 #[derive(Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
-enum Mode {
+pub(super) enum Mode {
     Preview,
     Commit { fingerprint: String },
 }
 
 #[derive(Deserialize)]
-pub(super) struct Request {
+pub(super) struct Request<P> {
     #[serde(flatten)]
-    mode: Mode,
-    proposal: Proposal,
+    pub(super) mode: Mode,
+    pub(super) proposal: P,
 }
 
 #[derive(Serialize)]
@@ -57,7 +57,7 @@ pub(super) struct Preview {
     repeated: BTreeMap<String, String>,
 }
 
-fn digest(bytes: &[u8]) -> String {
+pub(super) fn digest(bytes: &[u8]) -> String {
     use std::fmt::Write;
     let mut hex = String::with_capacity(64);
     for byte in Sha256::digest(bytes) {
@@ -151,37 +151,43 @@ impl Proposal {
         }
         Ok(block)
     }
-
-    fn slot(&self, block: &Block, day: &DayPlan) -> AppResult<Option<String>> {
-        let head = day
-            .active_revision()
-            .ok_or_else(|| AppError::BadRequest(messages::missing_revision()))?;
-        if head.blocks.iter().any(|b| b.id == block.id) {
-            return Ok(None);
-        }
-        let mut start = parse_hhmm(&self.start)?;
-        let latest = parse_hhmm(self.latest.as_ref().unwrap_or(&self.start))?;
-        let mut busy = head
-            .blocks
-            .iter()
-            .filter(|b| b.status != BlockStatus::Cancelled)
-            .collect::<Vec<_>>();
-        busy.sort_by_key(|b| &b.start);
-        for other in busy {
-            let time = parse_hhmm(&other.start)?;
-            if time >= start.saturating_add(block.duration) {
-                break;
-            }
-            start = start.max(time.saturating_add(other.duration));
-            if start > latest {
-                return Ok(None);
-            }
-        }
-        Ok(Some(format!("{:02}:{:02}", start / 60, start % 60)))
-    }
 }
 
-fn revise(
+// An exact proposal has no later fallback. Never displace an existing block.
+pub(super) fn available_start(
+    block: &Block,
+    day: &DayPlan,
+    earliest: &str,
+    latest: Option<&str>,
+) -> AppResult<Option<String>> {
+    let head = day
+        .active_revision()
+        .ok_or_else(|| AppError::BadRequest(messages::missing_revision()))?;
+    if head.blocks.iter().any(|b| b.id == block.id) {
+        return Ok(None);
+    }
+    let mut start = parse_hhmm(earliest)?;
+    let latest = parse_hhmm(latest.unwrap_or(earliest))?;
+    let mut busy = head
+        .blocks
+        .iter()
+        .filter(|b| b.status != BlockStatus::Cancelled)
+        .collect::<Vec<_>>();
+    busy.sort_by_key(|b| &b.start);
+    for other in busy {
+        let time = parse_hhmm(&other.start)?;
+        if time >= start.saturating_add(block.duration) {
+            break;
+        }
+        start = start.max(time.saturating_add(other.duration));
+        if start > latest {
+            return Ok(None);
+        }
+    }
+    Ok(Some(format!("{:02}:{:02}", start / 60, start % 60)))
+}
+
+pub(super) fn revise(
     (mut day, offset): (DayPlan, usize),
     reason: String,
     edit: impl FnOnce(&mut Vec<Block>),
@@ -194,17 +200,57 @@ fn revise(
     Ok((day, position))
 }
 
+// Always lock in date order, including for two simultaneous opposite moves.
+pub(super) async fn lock_dates(
+    state: &AppState,
+    dates: &BTreeSet<String>,
+) -> Vec<tokio::sync::OwnedMutexGuard<()>> {
+    let mut guards = Vec::new();
+    for day in dates {
+        guards.push(state.lock_for_date(day).lock_owned().await);
+    }
+    guards
+}
+
+type Heads = BTreeMap<String, (DayPlan, usize)>;
+
+pub(super) fn reviewed_heads(
+    state: &AppState,
+    dates: BTreeSet<String>,
+    mode: &Mode,
+    proposal: &impl Serialize,
+) -> AppResult<(Heads, String)> {
+    let store = state.planning_store()?;
+    let mut heads = BTreeMap::new();
+    for day in dates {
+        heads.insert(day.clone(), store.load_active(&day)?);
+    }
+    let fingerprint = digest(&serde_json::to_vec(&(proposal, &heads))?);
+    if let Mode::Commit {
+        fingerprint: expected,
+    } = mode
+        && expected != &fingerprint
+    {
+        return Err(AppError::Conflict(messages::schedule_changed()));
+    }
+    Ok((heads, fingerprint))
+}
+
+pub(super) fn commit(state: &AppState, changes: &[(DayPlan, usize)]) -> AppResult<()> {
+    state.planning_store()?.append_heads(changes)?;
+    for (day, _) in changes {
+        state.events.send_day("plan_revised", &day.date);
+    }
+    Ok(())
+}
+
 pub(super) async fn schedule(
     State(state): State<AppState>,
-    Json(request): Json<Request>,
+    Json(request): Json<Request<Proposal>>,
 ) -> AppResult<Json<Preview>> {
     let Request { mode, proposal } = request;
     let dates = proposal.dates()?;
-    // Always lock in date order, including for two simultaneous opposite moves.
-    let mut guards = Vec::new();
-    for day in &dates {
-        guards.push(state.lock_for_date(day).lock_owned().await);
-    }
+    let guards = lock_dates(&state, &dates).await;
     let incoming = match proposal.kind {
         Kind::Move => messages::schedule_from(&proposal.source),
         Kind::Repeat => messages::schedule_repeat(&proposal.source),
@@ -214,19 +260,7 @@ pub(super) async fn schedule(
     let result = state
         .io(move |state| {
             let _guards = guards;
-            let store = state.planning_store()?;
-            let mut heads = BTreeMap::new();
-            for day in dates {
-                heads.insert(day.clone(), store.load_active(&day)?);
-            }
-            let fingerprint = digest(&serde_json::to_vec(&(&proposal, &heads))?);
-            if let Mode::Commit {
-                fingerprint: expected,
-            } = &mode
-                && expected != &fingerprint
-            {
-                return Err(AppError::Conflict(messages::schedule_changed()));
-            }
+            let (mut heads, fingerprint) = reviewed_heads(&state, dates, &mode, &proposal)?;
             let source = heads
                 .remove(&proposal.source)
                 .ok_or_else(|| AppError::BadRequest(messages::schedule_dates()))?;
@@ -241,7 +275,8 @@ pub(super) async fn schedule(
             }
             for (date, day) in heads {
                 let mut block = proposal.occurrence(&date)?;
-                let slot = proposal.slot(&block, &day.0)?;
+                let slot =
+                    available_start(&block, &day.0, &proposal.start, proposal.latest.as_deref())?;
                 if proposal.kind == Kind::Repeat
                     && let Some(copy) = day
                         .0
@@ -263,10 +298,7 @@ pub(super) async fn schedule(
                 if blocked || changes.is_empty() {
                     return Err(AppError::Conflict(messages::schedule_conflict()));
                 }
-                store.append_heads(&changes)?;
-                for (day, _) in changes {
-                    state.events.send_day("plan_revised", &day.date);
-                }
+                commit(&state, &changes)?;
             }
             Ok(Preview {
                 fingerprint,

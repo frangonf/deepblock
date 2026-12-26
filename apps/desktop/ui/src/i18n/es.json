@@ -935,8 +935,20 @@
     "next": "Mes siguiente",
     "previous": "Mes anterior",
     "spread": "Previsualizar sesiones en varios días",
-    "breakdown": "Estimación {{estimate}} · ya programado en esta vista {{linked}} · pendiente tras las propuestas {{remaining}}",
-    "separate": "Abre cada propuesta por separado. Solo cuentan los bloques guardados. Cada propuesta respeta la duración mínima."
+    "breakdown": "Estimación {{estimate}} · ya programado en esta vista {{linked}}",
+    "separate": "Selecciona varias sesiones para guardarlas juntas o abre una en el planificador. Las sesiones cortas se ajustan a la duración mínima."
+  },
+  "weeklySessions": {
+    "open": "Abrir en el planificador",
+    "openOn": "Abrir en el planificador para el {{date}}",
+    "total": "Selección de {{selected}} · pendiente {{remaining}}",
+    "review": "Revisar sesiones seleccionadas",
+    "hint": "Guarda juntas las sesiones seleccionadas. Si algún horario ya no está disponible, no se añadirá ninguna. Los bloques existentes se mantendrán en su sitio.",
+    "back": "Editar selección",
+    "save": "Guardar todas las sesiones",
+    "covered": "Los bloques guardados en esta vista ya cubren la estimación.",
+    "stale": "El horario o la tarea ha cambiado. Revisa los horarios disponibles.",
+    "check": "Comprueba los días seleccionados antes de volver a intentarlo."
   },
   "journal": {
     "title": "Diario y búsqueda",
