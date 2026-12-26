@@ -243,7 +243,7 @@ async fn upgrading_schema_five_preserves_data_and_refuses_unverifiable_replays()
     };
     rusqlite::Connection::open(file)
         .unwrap()
-        .execute_batch("DROP TABLE replan_receipts; PRAGMA user_version=5;")
+        .execute_batch("DROP TABLE schedule_group_days; DROP TABLE schedule_groups; DROP TABLE replan_receipts; PRAGMA user_version=5;")
         .unwrap();
     let state = AppState::for_test(dir.path());
     let router = app(state.clone());
