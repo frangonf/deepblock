@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Inbox } from 'lucide-react';
 
+import { ProposalComparison } from '@/components/ProposalComparison';
+import type { ProposalChoice } from '@/lib/proposal-comparison';
 import { ProposalDialog, sessionLabel } from '@/components/ProposalDialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,13 +15,14 @@ import { locale } from '@/i18n';
 import { getProposals, type PlanProposal } from '@/lib/api';
 import { formatMinutes } from '@/lib/utils';
 
-type Choice = { item: PlanProposal; reject: boolean; trigger: HTMLButtonElement };
+type Choice = { item: PlanProposal; reject: boolean; trigger: HTMLButtonElement; comparison?: ProposalChoice };
 
 export function ProposalsPage() {
   const { t } = useTranslation();
   const clock = useLocalClock();
   const timeFormat = useConfig().data?.time_format ?? '24h';
   const [choice, setChoice] = useState<Choice>();
+  const [pair, setPair] = useState<{ firstId: string; secondId: string }>();
   const heading = useRef<HTMLParagraphElement>(null);
   const list = useQuery({
     queryKey: ['proposals', 'list'], queryFn: ({ signal }) => getProposals(signal),
@@ -37,6 +40,8 @@ export function ProposalsPage() {
   function card(item: PlanProposal) {
     const { task, agent, sessions } = item.proposal;
     const status = statusOf(item);
+    const rival = status === 'pending' && pending.find(other =>
+      other.id !== item.id && other.proposal.task.id === task.id);
     const total = sessions.reduce((sum, session) => sum + session.duration, 0);
     return (
       <Card key={item.id} className="p-4 sm:p-5">
@@ -67,6 +72,9 @@ export function ProposalsPage() {
             <strong className="text-sm font-medium">{t('proposals.total', { count: sessions.length, time: formatMinutes(total) })}</strong>
             {status === 'pending' && (
               <div className="flex flex-wrap gap-2">
+                {rival && <Button variant="outline" onClick={() => setPair({ firstId: item.id, secondId: rival.id })}>
+                  {t('negotiation.compare')}
+                </Button>}
                 <Button variant="ghost" onClick={e => setChoice({ item, reject: true, trigger: e.currentTarget })}>
                   {t('proposals.reject')}
                 </Button>
@@ -91,7 +99,13 @@ export function ProposalsPage() {
           <Button variant="outline" disabled={list.isFetching} onClick={() => void list.refetch()}>{t('app.retry')}</Button>
         </p>
       ) : list.data && (
-        pending.length ? <>
+        pair ? (
+          <ProposalComparison
+            {...pair} items={pending} now={clock} format={timeFormat}
+            back={() => { setPair(undefined); heading.current?.focus(); }}
+            choose={(item, trigger, comparison) => setChoice({ item, trigger, comparison, reject: false })}
+          />
+        ) : pending.length ? <>
           <p role="status" className="font-medium">{t('proposals.pendingCount', { count: pending.length })}</p>
           {pending.map(card)}
         </> : (
@@ -102,7 +116,7 @@ export function ProposalsPage() {
           </Card>
         )
       )}
-      {!list.error && history.length > 0 && (
+      {!pair && !list.error && history.length > 0 && (
         <details>
           <summary className="cursor-pointer py-3 font-medium">{t('proposals.history')} ({history.length})</summary>
           <div className="grid gap-3">{history.map(card)}</div>
@@ -110,9 +124,13 @@ export function ProposalsPage() {
       )}
       {choice && (
         <ProposalDialog
-          item={choice.item} reject={choice.reject}
-          pending={!list.error && pending.some(item => item.id === choice.item.id)}
-          close={() => setChoice(undefined)}
+          item={choice.item} reject={choice.reject} comparison={choice.comparison}
+          pending={!list.error && pending.some(item => item.id === choice.item.id) &&
+            (!choice.comparison || pending.some(item => item.id === choice.comparison?.rivalId))}
+          close={decided => {
+            if (decided) setPair(undefined);
+            setChoice(undefined);
+          }}
           restoreFocus={() => (choice.trigger.isConnected ? choice.trigger : heading.current)?.focus()}
         />
       )}
