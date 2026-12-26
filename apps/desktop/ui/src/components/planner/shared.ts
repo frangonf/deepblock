@@ -25,26 +25,15 @@ export function dropZoneTone(active: boolean) {
 }
 
 export function startTimeForDrop(blocks: Block[], draggedBlockId: string, dropIndex: number) {
-  const draggedBlock = blocks.find((block) => block.id === draggedBlockId);
-  if (!draggedBlock) return null;
+  const index = blocks.findIndex(block => block.id === draggedBlockId);
+  if (index < 0) return null;
+  const dragged = blocks[index];
+  // The drop zones refer to the displayed rows, including the dragged row.
+  if (dropIndex === index || dropIndex === index + 1) return dragged.start;
+  if (dropIndex < blocks.length) return blocks[dropIndex].start;
 
-  const remainingBlocks = blocks.filter((block) => block.id !== draggedBlockId);
-  const safeIndex = Math.max(0, Math.min(dropIndex, remainingBlocks.length));
-
-  if (remainingBlocks.length === 0) {
-    return draggedBlock.start;
-  }
-
-  if (safeIndex === 0) {
-    return remainingBlocks[0]?.start ?? draggedBlock.start;
-  }
-
-  if (safeIndex >= remainingBlocks.length) {
-    const previous = remainingBlocks.at(-1);
-    if (!previous) return draggedBlock.start;
-    return formatTime(parseTime(previous.start) + previous.duration);
-  }
-
-  return remainingBlocks[safeIndex]?.start ?? draggedBlock.start;
+  const last = blocks[blocks.length - 1];
+  const start = parseTime(last.start) + last.duration;
+  return start + dragged.duration <= 1440 ? formatTime(start) : null;
 }
 
