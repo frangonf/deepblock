@@ -15,9 +15,16 @@ function completion(block: Block): boolean | null {
   return typeof block.metadata.outcome_completed === 'boolean' ? block.metadata.outcome_completed : block.status === 'done' ? true : null;
 }
 
+function interruptionMinutes(block: Block): number | null {
+  const value = block.metadata.outcome_interruption_minutes;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1440 ? value : null;
+}
+
 function outcomeFacts(block: Block): string {
+  const interruptions = interruptionMinutes(block);
   const facts = [
     block.actual_duration == null ? null : translate('review.actual', { duration: formatMinutes(block.actual_duration) }),
+    interruptions === null ? null : translate('review.interruptionSummary', { time: formatMinutes(interruptions) }),
     block.focus_rating == null ? null : translate('review.focusRatingSummary', { rating: block.focus_rating }),
     completion(block) == null ? null : completion(block) ? translate('review.completedLabel') : translate('review.notCompleted'),
   ];
@@ -28,6 +35,7 @@ function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onC
   const { t } = useTranslation();
   const client = useQueryClient();
   const [minutes, setMinutes] = useState(String(block.actual_duration ?? ''));
+  const [interruptions, setInterruptions] = useState(String(interruptionMinutes(block) ?? ''));
   const [rating, setRating] = useState(String(block.focus_rating ?? ''));
   const [completed, setCompleted] = useState(String(completion(block) ?? ''));
   const save = useMutation({
@@ -48,17 +56,25 @@ function OutcomeForm({ block, date, onClose }: { block: Block; date: string; onC
         event.preventDefault();
         const payload: BlockOutcome = {};
         const actual = minutes === '' ? null : Number(minutes);
+        const extra = interruptions === '' ? null : Number(interruptions);
         const focus = rating === '' ? null : Number(rating);
         const done = completed === '' ? null : completed === 'true';
         // The form holds an opening snapshot. Omit unedited fields so a
         // concurrent client's feedback survives; explicit blanks still clear.
         if (actual !== (block.actual_duration ?? null)) payload.actual_duration = actual;
+        if (extra !== interruptionMinutes(block)) payload.interruption_minutes = extra;
         if (focus !== (block.focus_rating ?? null)) payload.focus_rating = focus;
         if (done !== completion(block)) payload.completed = done;
         save.mutate(payload);
       }}>
         <label className="grid gap-1 text-sm text-muted"><span>{t('review.actualMinutes')}</span>
           <Input type="number" min={0} max={1440} step={1} value={minutes} disabled={save.isPending} onChange={(event) => setMinutes(event.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm text-muted"><span>{t('review.interruptionMinutes')}</span>
+          <Input type="number" aria-label={t('review.interruptionMinutes')} aria-describedby="outcome-interruptions-help"
+            min={0} max={1440} step={1} value={interruptions} disabled={save.isPending}
+            onChange={(event) => setInterruptions(event.target.value)} />
+          <small id="outcome-interruptions-help">{t('review.interruptionHint')}</small>
         </label>
         <label className="grid gap-1 text-sm text-muted"><span>{t('planner.focusRating')}</span>
           <Input aria-label={t('planner.focusRating')} aria-describedby="outcome-focus-help" type="number" min={1} max={5} step={1} value={rating} disabled={save.isPending} onChange={(event) => setRating(event.target.value)} />

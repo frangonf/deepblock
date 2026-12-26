@@ -53,12 +53,16 @@ pub enum Command {
         date: Option<String>,
         #[arg(long, conflicts_with = "clear_actual_duration")]
         actual_duration: Option<u16>,
+        #[arg(long, conflicts_with = "clear_interruption_minutes")]
+        interruption_minutes: Option<u16>,
         #[arg(long, conflicts_with = "clear_focus_rating")]
         focus_rating: Option<u8>,
         #[arg(long, conflicts_with = "clear_completed", action = clap::ArgAction::Set)]
         completed: Option<bool>,
         #[arg(long)]
         clear_actual_duration: bool,
+        #[arg(long)]
+        clear_interruption_minutes: bool,
         #[arg(long)]
         clear_focus_rating: bool,
         #[arg(long)]
