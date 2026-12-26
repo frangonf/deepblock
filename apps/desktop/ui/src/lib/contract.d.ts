@@ -260,6 +260,11 @@ export interface components {
         };
         ReplanRequest: {
             /**
+             * @description Optional client-supplied label recorded in each operation's details.
+             *     This is unverified attribution. It grants no permissions.
+             */
+            agent?: string | null;
+            /**
              * @description Optional optimistic precondition: a full snapshot, not just a revision
              *     letter (the active revision can be edited without changing its id).
              */
@@ -270,7 +275,7 @@ export interface components {
             reason?: string | null;
             /**
              * @description Stable save ID (1 to 64 bytes) per dataset and date. Reuse it only
-             *     for the same ordered edits, reason and copy mode. Each operation also
+             *     for the same ordered edits, reason, copy mode and agent. Each operation also
              *     records it in the change log as `details.submission_id`.
              */
             submission_id?: string | null;
@@ -287,6 +292,8 @@ export interface components {
         /** @enum {string} */
         RevisionStrategy: "manual" | "timed" | "every_change" | "never";
         StorageStatus: {
+            /** @description Detect optional server behaviors by name. Ignore unknown capabilities. */
+            capabilities: string[];
             generation: string;
             recovery_available: boolean;
             unavailable: boolean;
@@ -735,6 +742,10 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "capabilities": [
+                     *         "replan_receipts",
+                     *         "agent_attribution"
+                     *       ],
                      *       "generation": "example",
                      *       "recovery_available": false,
                      *       "unavailable": false

@@ -6,13 +6,17 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     blocks::validate_block_request,
+    plans::validate_agent,
     schedule::{self, Mode, Request},
 };
 use crate::{
     config::BlockConfig,
     error::{AppError, AppResult},
     messages,
-    models::{AddBlockRequest, Backlog, BacklogStatus, Block, today_string},
+    models::{
+        AddBlockRequest, Backlog, BacklogStatus, Block, ChangeLogEntry, ChangeType, now_timestamp,
+        today_string,
+    },
     range_review::validate_range,
     state::AppState,
     storage::validate_associations,
@@ -22,6 +26,8 @@ use crate::{
 #[serde(deny_unknown_fields)]
 pub(super) struct Proposal {
     submission_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    agent: Option<String>,
     first: String,
     last: String,
     task: Backlog,
@@ -44,6 +50,7 @@ pub(super) struct Preview {
 
 impl Proposal {
     fn dates(&self) -> AppResult<BTreeSet<String>> {
+        validate_agent(self.agent.as_deref())?;
         if self.submission_id.trim().is_empty() || self.submission_id.len() > 64 {
             return Err(AppError::BadRequest(messages::submission_id()));
         }
@@ -161,10 +168,25 @@ pub(super) async fn schedule_sessions(
                 if schedule::available_start(&block, &day.0, &block.start, None)?.is_none() {
                     return Err(AppError::Conflict(messages::schedule_conflict()));
                 }
+                // Session review IDs live outside the replan receipt namespace.
+                let entry = proposal.agent.as_ref().map(|agent| ChangeLogEntry {
+                    timestamp: now_timestamp(),
+                    change_type: ChangeType::Add,
+                    block_id: block.id.clone(),
+                    block_label: block.label.clone(),
+                    details: BTreeMap::from([
+                        ("agent".into(), agent.clone().into()),
+                        (
+                            "session_submission_id".into(),
+                            proposal.submission_id.clone().into(),
+                        ),
+                    ]),
+                });
                 block_ids.insert(session.date, block.id.clone());
-                changes.push(schedule::revise(day, reason.clone(), |blocks| {
-                    blocks.push(block)
-                })?);
+                let (mut plan, position) =
+                    schedule::revise(day, reason.clone(), |blocks| blocks.push(block))?;
+                plan.change_log.extend(entry);
+                changes.push((plan, position));
             }
             if matches!(mode, Mode::Commit { .. }) {
                 schedule::commit(&state, &changes)?;
