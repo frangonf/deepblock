@@ -650,6 +650,11 @@ message!(
     "Revisa los datos y las dependencias de la tarea por si hay valores inválidos o ciclos"
 );
 message!(
+    task_progress_changed(),
+    "Linked sessions or reported time changed. Check the remaining effort again.",
+    "Las sesiones vinculadas o el tiempo registrado cambiaron. Revisa el trabajo pendiente."
+);
+message!(
     task_changed(),
     "Task changed. Reopen its details before saving",
     "La tarea cambió. Vuelve a abrir sus detalles antes de guardar"

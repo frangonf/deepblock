@@ -957,6 +957,15 @@
     "planned": "Planificadas para este día",
     "all": "Todos los proyectos"
   },
+  "recoverEffort": {
+    "title": "Recuperar trabajo sin programar",
+    "soon": "Acabar antes",
+    "spread": "Equilibrar sesiones",
+    "tooShort": "El trabajo pendiente dura menos que tu mínimo de {{time}}. No se ha añadido tiempo extra.",
+    "missing": "No hay hueco para {{time}}. Prueba otra semana o amplía la franja horaria.",
+    "breakdown": "Trabajo pendiente confirmado {{estimate}} · ya programado {{linked}}",
+    "hint": "Elige nuevas sesiones. Se mantienen los compromisos anteriores y el tiempo registrado."
+  },
   "taskProgress": {
     "title": "Progreso de la tarea en todas las fechas",
     "estimate": "Estimación",
@@ -995,7 +1004,7 @@
     "next": "Mes siguiente",
     "previous": "Mes anterior",
     "spread": "Previsualizar sesiones en varios días",
-    "breakdown": "Estimación {{estimate}} · ya programado en esta vista {{linked}}",
+    "breakdown": "Estimación {{estimate}} · programado en todas las fechas {{linked}}",
     "separate": "Selecciona varias sesiones para guardarlas juntas o abre una en el planificador. Las sesiones cortas se ajustan a la duración mínima."
   },
   "weeklySessions": {
@@ -1006,7 +1015,7 @@
     "hint": "Guarda juntas las sesiones seleccionadas. Si algún horario ya no está disponible, no se añadirá ninguna. Los bloques existentes se mantendrán en su sitio.",
     "back": "Editar selección",
     "save": "Guardar todas las sesiones",
-    "covered": "Los bloques guardados en esta vista ya cubren la estimación.",
+    "covered": "Las próximas sesiones ya cubren la estimación.",
     "stale": "El horario o la tarea ha cambiado. Revisa los horarios disponibles.",
     "check": "Comprueba los días seleccionados antes de volver a intentarlo."
   },

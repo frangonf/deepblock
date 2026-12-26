@@ -957,6 +957,15 @@
     "planned": "Planned for this day",
     "all": "All projects"
   },
+  "recoverEffort": {
+    "title": "Recover unscheduled work",
+    "soon": "Finish sooner",
+    "spread": "Balance sessions",
+    "tooShort": "The remaining work is shorter than your {{time}} minimum. No extra time has been added.",
+    "missing": "{{time}} does not fit. Try another week or widen your hours.",
+    "breakdown": "Confirmed remaining effort {{estimate}} · already scheduled {{linked}}",
+    "hint": "Choose new sessions. Previous commitments and reported time stay unchanged."
+  },
   "taskProgress": {
     "title": "Task progress across all dates",
     "estimate": "Estimate",
@@ -995,7 +1004,7 @@
     "next": "Next month",
     "previous": "Previous month",
     "spread": "Preview sessions across days",
-    "breakdown": "Estimate {{estimate}} · already scheduled in this view {{linked}}",
+    "breakdown": "Estimate {{estimate}} · upcoming across all dates {{linked}}",
     "separate": "Select sessions to save together, or open one in the planner. Short sessions round up to the minimum length."
   },
   "weeklySessions": {
@@ -1006,7 +1015,7 @@
     "hint": "Save all selected sessions together. If any slot is unavailable, none will be added. Existing blocks stay in place.",
     "back": "Edit selection",
     "save": "Save all sessions",
-    "covered": "Saved blocks in this view already cover the estimate.",
+    "covered": "Upcoming sessions already cover the estimate.",
     "stale": "The schedule or task changed. Review the latest available times.",
     "check": "Check the selected days before trying again."
   },

@@ -13,6 +13,7 @@ export function missedChange(previous: number | undefined, current: number | und
 export function affectedByDay(key: readonly unknown[], date: string) {
   const [kind, scope, start, end] = key;
   if (kind === 'plan') {
+    if (scope === 'task-progress') return true;
     if (scope === 'estimate') return typeof start === 'string' && date < start;
     if (scope === 'review' || scope === 'transactions') return start === date;
     if (scope === 'range-review' || scope === 'calendar') {
