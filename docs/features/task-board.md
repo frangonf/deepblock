@@ -44,3 +44,11 @@ Once a session starts or has a report, check **Remaining effort in minutes**. Th
 - **Quick capture** adds a task without leaving the day. See [shared UI](../shared-ui-runtime.md#quick-capture). In a terminal use `deepb backlog add "Label"`.
 
 To spread a large estimate over several days, [preview sessions](../how-to/preview-calendar-events.md#spread-a-large-task-over-several-days). Ideas for a fuller board are in a separate [proposal](../project-analysis/proposals/task-board.md).
+
+## Check capacity before committing to a deadline
+
+Open **Will my commitments fit?** in Week or Month. The forecast looks at open tasks due by the end of this period, including overdue and blocked tasks. It counts only remaining gaps inside the hours and dates shown. Set minutes to keep free each day or exclude weekends. Loaded calendar events reduce capacity. Gaps shorter than the minimum session are excluded.
+
+The calculation starts with each estimate minus voluntary actual minutes. Replace **Minutes left** with what you believe remains, including scheduled work. Missing estimates are flagged and excluded until you supply a number. The forecast deducts future linked sessions up to the deadline and flags later bookings. An unreported session never counts as completed. **Plan task** selects the task in the planner with its original estimate. Forecast inputs are temporary and do not write plans, estimates or task status.
+
+For each deadline, compare cumulative unscheduled minutes with cumulative usable time through that date. A free Friday cannot fix a Tuesday shortfall. This is a capacity bound. Check dependencies, overlapping meetings and whether individual sessions fit before committing. A forecast for a future period counts no extra gaps before the first date shown.
