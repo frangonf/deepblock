@@ -369,6 +369,10 @@ export type LinkedSession = {
   completed: boolean | null;
 };
 
+export function getDeadlineProgress(through: string, signal: AbortSignal) {
+  return apiFetch<Record<string, LinkedSession[]>>('/plan/deadline-progress?' + new URLSearchParams({ through }), { signal });
+}
+
 export function getTaskProgress(task: string, signal: AbortSignal) {
   const params = new URLSearchParams({ task_id: task });
   return apiFetch<{ sessions: LinkedSession[]; fingerprint: string }>('/plan/task-progress?' + params, { signal });
