@@ -1,6 +1,6 @@
 # MCP adapter reference
 
-An experimental adapter lets a local MCP client read your plan and preview changes. It runs from source over standard input and output. No tool saves anything.
+The local adapter lets an MCP client read selected planning data and propose changes. With two additional grants it can delay selected flexible blocks on one day. It runs from source over standard input and output. All tools are disabled by default.
 
 ```sh
 DEEPBLOCK_TOOLS=plan,capacity,propose_revision DEEPBLOCK_SERVER_PORT=8000 mise exec -- node scripts/deepblock-mcp.ts
@@ -11,15 +11,37 @@ DEEPBLOCK_TOOLS=plan,capacity,propose_revision DEEPBLOCK_SERVER_PORT=8000 mise e
 | `DEEPBLOCK_TOOLS`       | Comma-separated tools to allow. Empty by default, so none is granted |
 | `DEEPBLOCK_SERVER_PORT` | Port of the backend on `127.0.0.1`. Defaults to `8000`               |
 
-| Tool               | Arguments              | Returns                                                                        |
-| ------------------ | ---------------------- | ------------------------------------------------------------------------------ |
-| `plan`             | `date`                 | Labels, times, IDs and status in the saved plan                                |
-| `projects`         | none                   | The project catalog                                                            |
-| `capacity`         | `date`                 | Gaps in the saved plan between 09:00 and 17:00                                 |
-| `review`           | `start`, `end`         | Voluntary totals and revision reasons                                          |
-| `search`           | `query`                | Matches in saved notes, tasks and plans                                        |
-| `propose_revision` | `date`, `ids`, `delay` | New times for the selected blocks, moved 1–1439 minutes later. Others stay put |
-| `decompose`        | `label`, `steps`       | A checklist built from the steps the client supplied                           |
+| Tool               | Arguments              | Returns                                                                       |
+| ------------------ | ---------------------- | ----------------------------------------------------------------------------- |
+| `plan`             | `date`                 | Labels, times, IDs, fixed times and status in the saved plan                  |
+| `projects`         | none                   | The project catalog                                                           |
+| `capacity`         | `date`                 | Gaps in the saved plan between 09:00 and 17:00                                |
+| `review`           | `start`, `end`         | Voluntary totals and revision reasons                                         |
+| `search`           | `query`                | Matches in saved notes, tasks and plans                                       |
+| `propose_revision` | `date`, `ids`, `delay` | A read-only preview of selected flexible blocks moving 1–1439 minutes later   |
+| `decompose`        | `label`, `steps`       | A checklist built from the steps the client supplied                          |
+| `prepare_revision` | `date`, `ids`, `delay` | A delay preview, submission ID and local token for the exact proposed changes |
+| `apply_revision`   | `token`                | A save receipt with the submission ID, replay flag, agent and active revision |
+
+## Use the DeepBlock skill
+
+The [DeepBlock skill](../../skills/deepblock/SKILL.md) describes the CLI and the optional MCP workflow. Copy the complete `skills/deepblock` directory into your agent's skill directory, for example `~/.agents/skills/deepblock` for Codex or `~/.claude/skills/deepblock` for Claude Code. Check for an existing skill of that name first. The skill does not install a client or enable tools.
+
+Use the [Rust CLI](terminal-planner.md#review-a-batch-and-keep-its-receipt) for daily edits with receipts or [schedule a task across days](../how-to/plan-sessions-cli.md). For an initial read-only exercise, ask the agent to list the free intervals for tomorrow and propose two sessions without saving anything.
+
+## Grant permission to save delays
+
+Use a backend with `replan_receipts` and `agent_attribution` in its `/storage/status` capabilities. Earlier servers such as RC2 can still serve read tools. Add both grants only for a trusted client. The client can then perform both steps itself. Configure the client to require confirmation on `apply_revision` if you want to approve each save.
+
+```sh
+DEEPBLOCK_TOOLS=plan,prepare_revision,apply_revision mise exec -- node scripts/deepblock-mcp.ts
+```
+
+1. Call `plan` for today or a future date and choose flexible blocks. Confirmed blocks are fixed unless explicitly marked flexible.
+2. Call `prepare_revision` with that date, the selected block IDs and a delay in minutes. Review the returned times. A block can move farther than the requested delay to avoid another commitment. Other blocks stay put. The adapter checks only the saved schedule, so review external calendar commitments separately.
+3. Call `apply_revision` with just the returned token. It sends the original revision and exact start changes together. The server attributes the edit to `deepblock-mcp`. The label is self-reported. A conflicting edit requires a fresh review.
+
+Each successful preparation replaces the previous token. Tokens stay in this adapter process and disappear when it exits. If a response is lost, retry `apply_revision` with the same token before preparing another change. A replay returns the current active revision, which may include later edits. After losing a token, check the submission ID in the plan change log with `deepb --json list --date YYYY-MM-DD` before making a new proposal.
 
 The adapter speaks the [2025-06-18 stdio protocol](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports). A client must initialize before calling a tool. If the dataset is replaced, restart the adapter.
 
