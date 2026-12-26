@@ -160,6 +160,7 @@ pub(super) async fn undo(
                     &plans,
                     &fingerprint,
                     Operation::Reversal { original: &id },
+                    |_| Ok(()),
                 )?;
             }
             Ok(Json(Reversal {

@@ -13,7 +13,8 @@ import { blockTime } from './planner/DayOverview';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 
-type Props = Pick<SessionProposal, 'first' | 'last' | 'task'> & {
+type Props = Pick<SessionProposal, 'first' | 'last' | 'task' | 'progress_fingerprint'> & {
+  recovery?: boolean;
   estimate: number;
   linked: number;
   sessions: ReturnType<typeof spreadEstimate>['sessions'];
@@ -49,7 +50,7 @@ function expired({ today, proposal }: Review) {
     item.date === today && parseTime(item.start) <= now.getHours() * 60 + now.getMinutes());
 }
 
-export function WeeklySessions({ first, last, task, estimate, linked, sessions, dayFormat, timeFormat, calendar, overlay }: Props) {
+export function WeeklySessions({ first, last, task, progress_fingerprint, recovery, estimate, linked, sessions, dayFormat, timeFormat, calendar, overlay }: Props) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -61,7 +62,7 @@ export function WeeklySessions({ first, last, task, estimate, linked, sessions, 
   const total = chosen.reduce((sum, item) => sum + item.duration, 0);
   const remaining = Math.max(0, estimate - linked - total);
   const stale = review && (review.overlay !== overlay || review.calendar !== calendar ||
-    review.proposal.task !== task || expired(review));
+    review.proposal.task !== task || review.proposal.progress_fingerprint !== progress_fingerprint || expired(review));
 
   const refresh = () => Promise.all(['plan', 'compare', 'backlog'].map(key =>
     client.invalidateQueries({ queryKey: [key] })));
@@ -98,23 +99,23 @@ export function WeeklySessions({ first, last, task, estimate, linked, sessions, 
   const timeRange = (start: number, duration: number) =>
     blockTime(start, timeFormat) + ' – ' + blockTime(start + duration, timeFormat);
   function openReview() {
-    const proposal = { task, first, last, sessions: chosen, submission_id: createDraftId() };
+    const proposal = { task, first, last, progress_fingerprint, sessions: chosen, submission_id: createDraftId() };
     commit.reset();
     setReview({ proposal, today: todayString(), calendar, overlay, total, remaining });
     preview.mutate(proposal);
   }
 
   return (
-    <details className="rounded border border-line p-3 text-sm">
-      <summary ref={summary} className="cursor-pointer font-medium">{t('capacity.spread')}</summary>
+    <details open={recovery || undefined} className="rounded border border-line p-3 text-sm">
+      <summary ref={summary} className="cursor-pointer font-medium">{t(recovery ? 'recoverEffort.title' : 'capacity.spread')}</summary>
       <p className="my-2 text-muted">
-        {t('capacity.breakdown', { estimate: formatMinutes(estimate), linked: formatMinutes(linked) })}
+        {t(recovery ? 'recoverEffort.breakdown' : 'capacity.breakdown', { estimate: formatMinutes(estimate), linked: formatMinutes(linked) })}
       </p>
       {sessions.length === 0 ? (
         <p>{t(remaining ? 'capacity.full' : 'weeklySessions.covered')}</p>
       ) : (
         <>
-          <p>{t('capacity.separate')}</p>
+          <p>{t(recovery ? 'recoverEffort.hint' : 'capacity.separate')}</p>
           <ol className="mt-2 grid gap-2">
             {sessions.map(({ date, start, duration }) => (
               <li key={date} className="flex flex-wrap items-center justify-between gap-x-4 rounded border border-line px-3">

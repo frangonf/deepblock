@@ -355,3 +355,43 @@ async fn failure_during_second_append_rolls_back_first_revision_undo_and_intent(
     assert_eq!(store.export(&state.paths).unwrap(), before);
     assert!(store.calendar(A, C).unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn recovery_detects_a_new_linked_session_outside_the_window_before_preview_and_commit() {
+    let (_dir, state, router, mut proposal) = setup();
+    let progress = || request(&router, "GET", "/plan/task-progress?task_id=writing", None);
+    proposal["progress_fingerprint"] = progress().await.1["fingerprint"].clone();
+    let checked = preview(&router, &proposal, 200).await;
+    let (status, _) = request(
+        &router,
+        "POST",
+        "/plan/replan?date=2099-05-01",
+        Some(
+            json!({"operations":[{"op":"create","label":"Later","start":"09:00","duration":30,
+            "metadata":{"backlog_task_id":"writing"}}]}),
+        ),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let before = state
+        .planning_store()
+        .unwrap()
+        .export(&state.paths)
+        .unwrap();
+    assert_eq!(commit(&router, &proposal, &checked).await, 409);
+    assert_eq!(
+        preview(&router, &proposal, 409).await["detail_code"],
+        "task_progress_changed"
+    );
+    assert_eq!(
+        state
+            .planning_store()
+            .unwrap()
+            .export(&state.paths)
+            .unwrap(),
+        before
+    );
+    proposal["progress_fingerprint"] = progress().await.1["fingerprint"].clone();
+    let checked = preview(&router, &proposal, 200).await;
+    assert_eq!(commit(&router, &proposal, &checked).await, 200);
+}

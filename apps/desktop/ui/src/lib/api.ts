@@ -446,6 +446,7 @@ export function scheduleBlock(proposal: ScheduleProposal, fingerprint?: string) 
 }
 
 export type SessionProposal = {
+  progress_fingerprint?: string;
   submission_id: string;
   task: BacklogItem;
   first: string;

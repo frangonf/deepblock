@@ -56,3 +56,46 @@ export function spreadEstimate(days: { date: string; gaps: Slot[] }[], remaining
   }
   return { sessions, remaining: Math.max(0, remaining) };
 }
+
+// Preserve every saved commitment. Use at most one gap per day, avoid rounding
+// up a shortfall, and keep today's elapsed time out of the supplied windows.
+export function recoverEffort(
+  days: { date: string; gaps: Slot[] }[],
+  remaining: number,
+  strategy: 'soon' | 'spread',
+  config?: Limits,
+) {
+  const minimum = sessionDuration(1, config);
+  const maxDays = Math.floor(remaining / minimum);
+  const candidates: { date: string; gaps: Slot[]; capacity: number }[] = [];
+  if (maxDays > 0) {
+    // At most 31 dates. Keep the highest capacities within the earliest
+    // feasible prefix, with one minimum-sized session reserved per date.
+    const preferred = Math.min(maxDays, strategy === 'spread' ? 3 : 1);
+    for (const day of days) {
+      const capacity = Math.min(sessionDuration(480, config), Math.max(0, ...day.gaps.map(gap => gap.duration)));
+      if (capacity < minimum) continue;
+      candidates.push({ ...day, capacity });
+      candidates.sort((a, b) => b.capacity - a.capacity);
+      if (candidates.length > maxDays) candidates.pop();
+      if (candidates.length >= preferred && candidates.reduce((sum, item) => sum + item.capacity, 0) >= remaining) break;
+    }
+  }
+
+  // Splitting evenly must leave enough work for each later session, and
+  // enough capacity to fit the rest when later gaps are shorter.
+  const sessions: (Slot & { date: string })[] = [];
+  candidates.sort((a, b) => a.date.localeCompare(b.date));
+  for (const [index, day] of candidates.entries()) {
+    const after = candidates.slice(index + 1);
+    const later = after.reduce((sum, item) => sum + item.capacity, 0);
+    const target = strategy === 'soon' ? remaining : Math.max(remaining - later, Math.ceil(remaining / (1 + after.length)));
+    const duration = Math.min(day.capacity, remaining - minimum * after.length, target);
+    const gap = day.gaps.find(slot => slot.duration >= duration);
+    if (gap) {
+      sessions.push({ date: day.date, start: gap.start, duration });
+      remaining -= duration;
+    }
+  }
+  return sessions;
+}

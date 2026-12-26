@@ -22,7 +22,7 @@ struct LinkedSession {
 #[derive(Serialize)]
 pub struct TaskProgress {
     sessions: Vec<LinkedSession>,
-    fingerprint: String,
+    pub(crate) fingerprint: String,
 }
 
 impl PlanningStore {
@@ -30,6 +30,21 @@ impl PlanningStore {
         let db = self.lock()?;
         read(&db, id)
     }
+}
+
+// A newly linked session can be on any date, including an unseen date not
+// protected by the reviewed day's mutexes. Check inside the write transaction.
+pub(crate) fn check_task_progress(
+    db: &Connection,
+    id: &str,
+    expected: Option<&str>,
+) -> AppResult<()> {
+    if let Some(expected) = expected
+        && read(db, id)?.fingerprint != expected
+    {
+        return Err(AppError::Conflict(messages::task_progress_changed()));
+    }
+    Ok(())
 }
 
 fn read(db: &Connection, id: &str) -> AppResult<TaskProgress> {

@@ -28,6 +28,8 @@ pub(super) struct Proposal {
     submission_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     agent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    progress_fingerprint: Option<String>,
     first: String,
     last: String,
     task: Backlog,
@@ -141,11 +143,27 @@ pub(super) async fn schedule_sessions(
             let metadata = proposal.task_metadata(&state)?;
             let (mut heads, fingerprint) =
                 schedule::reviewed_heads(&state, dates, &mode, &(&proposal, config))?;
+            if matches!(mode, Mode::Preview)
+                && let Some(expected) = &proposal.progress_fingerprint
+                && &state
+                    .planning_store()?
+                    .task_progress(&proposal.task.id)?
+                    .fingerprint
+                    != expected
+            {
+                return Err(AppError::Conflict(messages::task_progress_changed()));
+            }
             let today = today_string();
             let mut block_ids = BTreeMap::new();
             let mut changes = Vec::new();
             for session in proposal.sessions {
                 session.validate(&today, config)?;
+                if proposal.progress_fingerprint.is_some()
+                    && session.date == today
+                    && session.start <= chrono::Local::now().format("%H:%M").to_string()
+                {
+                    return Err(AppError::Conflict(messages::schedule_changed()));
+                }
                 let day = heads
                     .remove(&session.date)
                     .ok_or_else(|| AppError::BadRequest(messages::session_dates()))?;
@@ -196,6 +214,13 @@ pub(super) async fn schedule_sessions(
                     crate::storage::groups::Operation::Sessions {
                         submission: &proposal.submission_id,
                         agent: proposal.agent.as_deref(),
+                    },
+                    |tx| {
+                        crate::storage::check_task_progress(
+                            tx,
+                            &proposal.task.id,
+                            proposal.progress_fingerprint.as_deref(),
+                        )
                     },
                 )?;
             }
