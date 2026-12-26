@@ -1,6 +1,6 @@
 # Review a schedule proposal
 
-A [session proposal](../features/session-proposals.md) suggests times for an estimated task. It stays in the local inbox for up to seven days. It does not reserve time.
+A [session proposal](../features/session-proposals.md) suggests times for an estimated task. It reserves no time. A pending proposal expires seven days after submission.
 
 1. Choose **Proposals** next to **Week**, or open **Commands** and search for **Proposals**. The number beside the link shows how many proposals await a decision.
 2. Check the task and dates. The sender supplies the agent label. It does not verify who sent the proposal. Select a date to inspect that day in Planner, then return to Proposals.
@@ -19,7 +19,7 @@ When two pending proposals refer to the same task ID, choose **Compare proposals
 3. **Try adjusted times** suggests the nearest free start on each original date, taking the earlier slot in a tie. Every session keeps its length. If any session cannot fit on its date, **Edit proposal** lets you change dates or omit sessions instead.
 4. Check the resulting counteroffer and choose **Approve and save**. Only this proposal changes. Competing proposals stay pending. Reject alternatives you no longer want.
 
-Comparison and edits stay local to this view. The agent can check the final decision by proposal ID. Closing the editor before approval leaves both proposals unchanged.
+Comparison and edits stay local to this view. An agent with CLI access can check the decision with `deepb --json proposals show "$proposal_id"`. The [MCP submission grant](../features/mcp-server.md#send-sessions-for-review) has no lookup tool. Closing the editor before approval leaves both proposals unchanged.
 
 ## When the plan changes
 
@@ -27,4 +27,4 @@ Comparison and edits stay local to this view. The agent can check the final deci
 - If the task or a day in the proposed period changes, check the latest saved plan. A conflicting time or stale approval cannot overwrite someone else's edit. A changed task may need a new proposal.
 - After an interrupted response, DeepBlock checks the saved decision. If the result is still uncertain, open **Recent decisions and expired proposals** and check the affected days before requesting new sessions. An approval records the schedule at approval time. A later edit can move or remove those blocks.
 
-The history shows up to 50 recent closed proposals. Expired and rejected proposals cannot be approved.
+The history shows up to 50 recent closed proposals. Expired and rejected proposals cannot be approved. Closed records remain available by ID until dataset replacement. Exports and recovery ZIPs exclude the inbox.

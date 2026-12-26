@@ -34,7 +34,7 @@ The calculation uses saved blocks and ignores cancelled blocks. Check elapsed ti
 
 ## Review and save the selected sessions
 
-Choose up to one slot per day, starting today or later. Include the whole range you reviewed and a fresh `submission_id`. The task needs an estimate, cannot be waiting or done, and must have completed prerequisites. The optional `agent` label records who proposed the work in the change log. It is self-reported.
+Choose up to one slot per day, starting today or later. Each session must meet the configured duration limits and last at least 15 minutes. Include the whole range you reviewed and a fresh `submission_id`. The task needs an estimate, cannot be waiting or done, and must have completed prerequisites. The optional `agent` label records who proposed the work in the change log. It is self-reported.
 
 ```sh
 review=$(deepb --json backlog list |
@@ -57,7 +57,16 @@ printf '%s\n' "$review" | deepb --json sessions --apply
 
 The server commits all selected dates together. A different dataset, stale task, changed plan anywhere in the range or conflicting time prevents the save. Read the updated plans and review again.
 
-If the response is lost, [look up the transaction](reuse-planned-work.md#check-a-multi-day-save) with the preview fingerprint. To verify the current schedule, check each date with `deepb --json list --date YYYY-MM-DD`. Match the latest revision's block ID and `metadata.backlog_task_id` against the preview's `block_ids` and `proposal.task.id`. For labelled sessions, `deepb --json audit --date YYYY-MM-DD --agent team.cli` also shows the change. Verify the result before proposing more sessions.
+If the response is lost, [look up the transaction](reuse-planned-work.md#check-a-multi-day-save) on the same dataset before submitting anything else.
+
+```sh
+fingerprint=$(printf '%s\n' "$review" | jq -er '.fingerprint')
+deepb --json transactions show "$fingerprint"
+```
+
+A matching receipt proves that the sessions were saved together. Check `reversed_by` for a later group undo. If the receipt is missing, the save may still be in flight.
+
+To verify the current schedule, check each date with `deepb --json list --date YYYY-MM-DD`. Match the latest revision's block ID and `metadata.backlog_task_id` against the preview's `block_ids` and `proposal.task.id`. For labelled sessions, `deepb --json audit --date YYYY-MM-DD --agent team.cli` also shows the change. Verify the result before proposing more sessions.
 
 ## Add a project and goal
 

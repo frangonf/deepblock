@@ -42,8 +42,14 @@ The copy mode decides which blocks a manual revision starts with. The planner’
 | Save a draft         | `POST /plan/replan`                     | One, or it fills an untouched A                     |
 | Restore a revision   | `POST /plan/restore-revision`           | One                                                 |
 | Move or repeat       | `POST /plan/schedule`                   | One on each changed day, or it fills an untouched A |
+| Apply weekly moves   | `POST /plan/week`                       | One on each changed day, or it fills an untouched A |
+| Save task sessions   | `POST /plan/sessions`                   | One on each changed day, or it fills an untouched A |
+| Approve a proposal   | `POST /plan/proposals/{id}/approve`     | One on each changed day, or it fills an untouched A |
+| Undo a group         | `POST /plan/transactions/{id}/undo`     | One on each changed day, or it fills an untouched A |
 
 Block and replan routes accept `?date=YYYY-MM-DD` and default to today. Outcomes reject future dates and cancelled blocks.
+
+For grouped changes, only a commit or approval changes the schedule. Previews and inbox submissions add no revisions. Each group has a [transaction receipt](../how-to/reuse-planned-work.md#check-a-multi-day-save). A group undo records a new change across the affected days.
 
 ## Automatic reasons
 
@@ -94,7 +100,7 @@ deepb compare --base A --compare D
 deepb compare --json
 ```
 
-`GET /plan/compare?base=A&compare=D` returns the same data. Each entry in `added`, `removed` and `modified` names a block and its details. Modified blocks include before and after values for each changed field, including next actions, artifact paths, attachments, metadata and activity records. Completion appears separately as `completed`.
+`GET /plan/compare?base=A&compare=D` returns the same data. Each entry in `added`, `removed` and `modified` names a block and its details. Modified blocks include before and after values for each changed field, including next actions, artifact paths, attachments, metadata and activity records. Completion and interruption reports appear separately from metadata as `completed` and `interruption_minutes`.
 
 ```json
 {

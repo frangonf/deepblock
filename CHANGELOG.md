@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- In Week, try two schedules in the current tab. Pick moves from either version and save the selection together. Review can undo eligible multi-day changes as a group.
+- Record interruption minutes separately from work. Compare task estimates with voluntary reports from the previous 28 days.
+- Plan task sessions across dates, check remaining effort after an interruption and see the first deadline where work exceeds available time.
+- Submit schedule proposals from the CLI or an authorized MCP client. Compare competing proposals, adjust times and approve selected sessions in the app.
+- Compare a refreshed calendar with the previous import. Review saved blocks alongside local observations, calendar events and linked note lines.
+- Preview CLI saves, retry a daily submission with its original ID and look up multi-day transactions. Optional agent labels identify the caller as reported by the client.
+
+### Changed
+
+- Opening an older planning database upgrades it to schema 8. Back up before upgrading and keep RC2 on a separate dataset. Portable exports and recovery copies exclude local retry receipts, multi-day transactions and the proposal inbox.
+
+### Fixed
+
+- Recovered drafts show the effect of applying the edits to the latest saved day, including after another client saves the same visible schedule.
+- List drops honor the chosen position and reject moves past midnight. Revision previews respect copy defaults and explain which fields changed.
+- Relative export paths work and unrelated Markdown files stay outside managed notes.
+
 ## [1.0.0-rc.2] - 2026-12-23
 
 A test version. It keeps the plans and notes you already have.

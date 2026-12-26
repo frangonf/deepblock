@@ -19,8 +19,9 @@ and writer; no evidence worker receives this connection.
 
 ## Schema and transactions
 
-`apps/server/src/planning-schema.sql` and `history.sql`, `revisions.sql`,
-`projections.sql` and `receipts.sql` in `apps/server/src/storage/` define the schema. Each day row contains the plan header and change log.
+Schema 8 uses `apps/server/src/planning-schema.sql` and six files in
+`apps/server/src/storage/` — `history.sql`, `revisions.sql`, `projections.sql`,
+`receipts.sql`, `groups.sql` and `proposals.sql`. Each day row contains the plan header and change log.
 Separate indexed rows hold the undo and redo stacks. Named resources hold backlog,
 global mode and the validated context catalog. Intent rows append immutable intent
 snapshots, indexed by date/time/insertion order. Changing a plan and appending its
@@ -108,13 +109,13 @@ are rejected. Retarget managed note paths, including retained history; leave
 external artifact/content references unchanged. Logical round-trip equality is
 defined modulo destination-specific managed note paths.
 
-Backup uses SQLite's [online backup API](https://www.sqlite.org/backup.html), plus
-the manifest for managed notes/configuration and integrity-checked restoration.
-This first implementation takes the existing ownership lock, so source notes and
-configuration cannot change halfway through the package. Restore stages a complete
-new data/config/state root; never overwrite a live installation. Database and
-filesystem changes do not share a transaction: failed restore staging is discarded,
-and final activation occurs only after all files validate and are written.
+Offline backup uses SQLite's [online backup API](https://www.sqlite.org/backup.html)
+under the ownership lock and writes a portable manifest. Restore runs
+`PRAGMA integrity_check` on the read-only snapshot and compares its days,
+resources and intents with the manifest. It builds a fresh installation from
+the manifest, leaving local receipts, transaction history and inbox entries
+behind. Failed staging is discarded. Activation occurs only after all files
+validate and are written.
 
 The version 2 archive codec writes the same named text entries to a folder
 or ZIP. It separates readable day plans, undo and redo pages, ordered intent
@@ -184,4 +185,13 @@ Every committed move, repeat or set of task sessions writes one local receipt in
 
 The receipt keeps the date, revision letters and changed blocks for each affected day. Unchanged blocks and skipped dates are omitted. An interrupted or failed write cannot leave a receipt without its changes. The history is independent of the bounded undo stack and lasts until dataset replacement. Portable exports preserve the schedules and logged labels but exclude these local recovery records.
 
-Opening an older database upgrades it in place. Keep a backup before upgrading and test against a separate data directory. RC2 cannot open the upgraded database.
+## Session proposals in schema 8
+
+`session_proposals` stores the [proposal inbox](session-proposals.md), including
+task snapshots, requested times and decisions. Approval commits the decision,
+selected sessions and group receipt together. Dataset replacement clears the
+inbox. Portable exports and recovery bundles omit it.
+
+Opening an older database upgrades it in place. Use the old version to
+[back up before upgrading](storage-portability.md) and test against a separate
+data directory. RC2 cannot open the upgraded database.

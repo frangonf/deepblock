@@ -21,13 +21,18 @@ API contracts:
 - Earlier snapshots embed names and ownership and remain immutable. Notes,
   feedback and tracker annotations do not publish new intent versions.
 
-Voluntary CLI feedback uses the outcome API directly:
+Use the [outcome API](../storage-and-request-safety.md#outcome-annotations) through the CLI. Replace the sample date and block ID with a saved block on or before today.
 
 ```sh
-deepb outcome BLOCK --date 2026-10-07 --actual-duration 0 --completed false
+deepb outcome BLOCK --date 2026-10-07 --actual-duration 45 --interruption-minutes 0 --completed false
 deepb outcome BLOCK --date 2026-10-07 --focus-rating 4
-deepb outcome BLOCK --date 2026-10-07 --clear-actual-duration --clear-completed
+deepb outcome BLOCK --date 2026-10-07 --clear-interruption-minutes --clear-completed
 ```
+
+The first command reports 45 minutes of work and no interruptions. The last
+clears the interruption and completion reports while preserving work minutes
+and focus. See [personal estimates](week-and-reflection.md#compare-a-task-with-project-history)
+for how missing reports affect comparisons.
 
 Omit `--date` for today. Set/clear flags for the same field conflict. Empty
 updates, future dates and cancelled blocks are rejected. Feedback does not

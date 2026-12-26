@@ -24,17 +24,17 @@ To extend a series, repeat the same block again with more dates. A date that has
 
 ## Move a block to another day
 
-Follow the same steps with **Move to another day** and one destination date. Blocks with fixed time or a recorded outcome, and cancelled blocks, cannot move.
+Follow the same steps with **Move to another day** and one destination date. Choose a flexible block with no recorded outcome or activity evidence. Completed and cancelled blocks cannot move.
 
 ## If the save seems to fail
 
-The dialog checks whether the change went through and says so. If the server cannot be reached, wait until it is back. Preview a repeat again, or open the destination day to look for a moved block. See [recover a plan](recover-a-plan.md).
+The dialog checks the destination for a moved block or previews the repeat again to look for matching copies. If the server is unreachable, wait until it returns. Before saving again, [check the transaction](#check-a-multi-day-save) and the affected days. Matching times alone cannot identify a save. See [recover a plan](recover-a-plan.md).
 
-For a move recorded before schema 7, undo or restore each day separately. The [reference](../features/planner-grid-ux.md#move-or-repeat-a-saved-block) lists exactly what is copied.
+For a move recorded before schema 7, review each affected day separately. You can restore an earlier revision for today or a future date. The [reference](../features/planner-grid-ux.md#move-or-repeat-a-saved-block) lists exactly what is copied.
 
 ## Compare two versions of a week
 
-In **Week**, set your hours and open **Compare weekly alternatives**. Start with a saved week. A and B initially show the same times. Move flexible blocks to other days or start times in either column. Times with a report, a fixed commitment or a start in the past stay protected.
+In **Week**, set your hours and open **Compare weekly alternatives**. Start with a saved week. A and B initially show the same times. Move flexible blocks to other days or start times in either column. Both the original and the new start must be in the future. Fixed or completed blocks and blocks with outcomes or activity evidence stay protected.
 
 Editing selects that option for the block. Use the last column to pick A, B or the saved time for each block, or pick one option for the entire week. You can swap two occupied slots by moving both blocks. A conflict in an unused option does not block a valid selection.
 
@@ -46,7 +46,9 @@ The options belong to the current dataset, tab and week. They survive a reload w
 
 ## Check a multi-day save
 
-Use the preview's `fingerprint` as the transaction ID. If you have the session submission ID instead, use the list filter to find its transaction. The commands return JSON.
+Open **Review → Multi-day changes** on an affected date to see the transaction ID and dates. Weekly moves appear under **Move** and approved proposals under **Task sessions**.
+
+If you saved through the API, use the preview's `fingerprint` as the transaction ID. If you have the session submission ID instead, use the list filter to find its transaction. The commands return JSON.
 
 ```sh
 deepb --json transactions list --date 2099-01-21
@@ -54,7 +56,7 @@ deepb --json transactions list --submission-id "$submission_id"
 deepb --json transactions show "$fingerprint"
 ```
 
-A matching receipt proves that the group committed even if its reply was lost. Subsequent edits may have changed the active plans. A missing receipt is inconclusive while a save is in flight, after a dataset replacement or for work saved before schema 7. Check the original dataset and affected days before resubmitting.
+A matching receipt proves that the group committed even if its reply was lost. Subsequent edits may have changed the active plans. A missing receipt is inconclusive while a save is in flight or for work saved before schema 7. Replacing the dataset clears receipts, even when restoring a recovery ZIP. Check the affected days and start a fresh review after replacement.
 
 Local clients can read `GET /plan/transactions` and `GET /plan/transactions/{id}`. Lists are newest first with optional `date` and `submission_id` filters. Use `limit` (1–100, default 25) and the last row's `sequence` as the exclusive `before` cursor. The CLI accepts `--limit` and `--before` too. Only the detail response includes the blocks added and removed on each affected date. Treat these details as private plan data.
 
