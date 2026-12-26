@@ -38,6 +38,7 @@ export function Commands({ date }: { date: string }) {
     [t('app.dailyNotes'), '/notes?date=' + date],
     [t('commands.tomorrow'), '/planner?date=' + shiftDate(todayString(), 1)],
     [t('week.title'), '/week?date=' + date],
+    [t('proposals.title'), '/proposals?date=' + date],
     [t('commands.reflect'), '/notes?date=' + date + '&reflect=1'],
     [t('app.compareRevisions'), '/compare?date=' + date],
   ].filter(([label]) => label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
