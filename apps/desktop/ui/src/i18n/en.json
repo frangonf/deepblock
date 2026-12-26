@@ -829,6 +829,28 @@
     "lesson": "What did I learn?",
     "move": "Plan {{label}} on {{date}}"
   },
+  "calendarRefresh": {
+    "partial": "This file is a scheduling message. Load a full calendar export to check availability. Suggestions are paused.",
+    "file": "Compare updated file",
+    "updatedFile": "Updated calendar file",
+    "fileHint": "Compare another export of the same calendar. To switch calendars, choose Replace calendar.",
+    "feed": "Refresh and compare",
+    "replace": "Replace calendar",
+    "title": "Calendar changes",
+    "count_one": "{{count}} change in this period",
+    "count_other": "{{count}} changes in this period",
+    "same": "No changes found in this period.",
+    "different": "The calendar ID changed. The new calendar is shown without a comparison.",
+    "incomplete": "Some events had missing or duplicate IDs and could not be compared.",
+    "moved": "Moved",
+    "updated": "Updated",
+    "cancelled": "Cancelled by the calendar",
+    "missing": "No longer listed in this period",
+    "missingHint": "An unlisted event may have moved outside these dates or been omitted from the export. Check the calendar before changing your plan.",
+    "added": "New in this period",
+    "review": "Review day",
+    "unchanged": "Copied blocks and notes stay as you left them. Review the original day to adjust a block yourself. Leaving this page clears the comparison."
+  },
   "calendar": {
     "title": "Calendar context",
     "hint": "Open a local .ics file (up to 2 MB). Events stay in this view. Only a block you choose to copy, apply and save becomes part of a plan.",
