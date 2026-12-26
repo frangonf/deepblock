@@ -510,6 +510,16 @@ message!(
 message!(undo(), "Nothing to undo", "No hay nada que deshacer");
 message!(redo(), "Nothing to redo", "No hay nada que rehacer");
 message!(
+    group_missing(),
+    "No such transaction in this dataset.",
+    "No se encontró la transacción en estos datos."
+);
+message!(
+    group_range(),
+    "Use a positive cursor and a limit of 1–100.",
+    "Usa un cursor positivo y un límite de 1 a 100."
+);
+message!(
     group_committed(),
     "This transaction or session ID has already been saved. Check its history before retrying.",
     "Esta transacción o ID de sesiones ya se guardó. Consulta el historial antes de reintentar."

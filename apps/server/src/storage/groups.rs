@@ -80,3 +80,101 @@ fn difference(left: &[Block], right: &[Block]) -> AppResult<String> {
         .collect();
     Ok(serde_json::to_string(&delta)?)
 }
+
+#[derive(serde::Serialize)]
+pub(crate) struct Summary {
+    pub id: String,
+    pub sequence: i64,
+    pub kind: String,
+    pub created_at: String,
+    pub agent: Option<String>,
+    pub submission_id: Option<String>,
+    pub reverses: Option<String>,
+    pub reversed_by: Option<String>,
+    pub dates: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct Receipt {
+    #[serde(flatten)]
+    pub summary: Summary,
+    pub changes: Vec<DayChange>,
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct DayChange {
+    pub date: String,
+    pub before_id: String,
+    pub after_id: String,
+    pub added: Vec<Block>,
+    pub removed: Vec<Block>,
+}
+
+const SUMMARY: &str =
+    "SELECT g.id,g.sequence,g.kind,g.created_at,g.agent,g.submission_id,g.reverses,r.id,
+    (SELECT group_concat(date,',') FROM schedule_group_days WHERE group_sequence=g.sequence)
+    FROM schedule_groups g LEFT JOIN schedule_groups r ON r.reverses=g.id";
+
+fn summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<Summary> {
+    let mut dates: Vec<_> = row
+        .get::<_, String>(8)?
+        .split(',')
+        .map(str::to_owned)
+        .collect();
+    dates.sort();
+    Ok(Summary {
+        id: row.get(0)?,
+        sequence: row.get(1)?,
+        kind: row.get(2)?,
+        created_at: row.get(3)?,
+        agent: row.get(4)?,
+        submission_id: row.get(5)?,
+        reverses: row.get(6)?,
+        reversed_by: row.get(7)?,
+        dates,
+    })
+}
+
+impl PlanningStore {
+    pub(crate) fn groups(
+        &self,
+        date: Option<&str>,
+        submission: Option<&str>,
+        before: i64,
+        limit: u16,
+    ) -> AppResult<Vec<Summary>> {
+        let db = self.lock()?;
+        let mut query=db.prepare(&format!("{SUMMARY}
+          WHERE g.sequence<?1 AND (?2 IS NULL OR g.submission_id=?2)
+          AND (?3 IS NULL OR EXISTS (SELECT 1 FROM schedule_group_days WHERE group_sequence=g.sequence AND date=?3))
+          ORDER BY g.sequence DESC LIMIT ?4"))?;
+        Ok(query
+            .query_map(params![before, submission, date, limit], summary)?
+            .collect::<Result<_, _>>()?)
+    }
+
+    pub(crate) fn receipt(&self, id: &str) -> AppResult<Receipt> {
+        use rusqlite::OptionalExtension;
+        let db = self.lock()?;
+        let summary = db
+            .query_row(&format!("{SUMMARY} WHERE g.id=?1"), [id], summary)
+            .optional()?
+            .ok_or_else(|| AppError::NotFound(messages::group_missing()))?;
+        let mut query = db.prepare(
+            "SELECT date,before_id,after_id,added,removed FROM schedule_group_days
+                              WHERE group_sequence=?1 ORDER BY date",
+        )?;
+        let mut rows = query.query([summary.sequence])?;
+        let mut changes = Vec::new();
+        while let Some(row) = rows.next()? {
+            changes.push(DayChange {
+                date: row.get(0)?,
+                before_id: row.get(1)?,
+                after_id: row.get(2)?,
+                added: serde_json::from_str(&row.get::<_, String>(3)?)?,
+                removed: serde_json::from_str(&row.get::<_, String>(4)?)?,
+            });
+        }
+        Ok(Receipt { summary, changes })
+    }
+}

@@ -32,6 +32,11 @@ pub enum Command {
         #[arg(long)]
         receipt: bool,
     },
+    /// Inspect saved moves, repeats and task sessions.
+    Transactions {
+        #[command(subcommand)]
+        command: TransactionCommand,
+    },
     /// Read saved block changes and optional agent labels for a date.
     Audit {
         #[arg(long)]
@@ -213,6 +218,23 @@ pub enum Command {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum TransactionCommand {
+    List {
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        submission_id: Option<String>,
+        #[arg(long)]
+        before: Option<i64>,
+        #[arg(long, default_value_t = 25)]
+        limit: u16,
+    },
+    Show {
+        id: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum StorageCommand {
     /// Write a portable folder of plain JSON, Markdown and TOML.
     ExportText {
@@ -351,6 +373,10 @@ impl Cli {
 fn spanish_help(help: &str) -> String {
     let mut result = help.to_owned();
     for (english, spanish) in [
+        (
+            "Inspect saved moves, repeats and task sessions",
+            "Consulta traslados, repeticiones y sesiones de tarea guardados",
+        ),
         (
             "Prepare a replay-safe JSON batch. With --apply, read its preview from stdin",
             "Prepara un lote JSON con recibo. Con --apply, lee la vista previa de la entrada estándar",
