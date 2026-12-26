@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getPlan, getPlanReview, replanBatch, getDesktopDistributionStatus, downloadBundle, nativeImportPreview, previewImport } from './api';
 
-const native = vi.hoisted(() => ({ enabled: false }));
+const native = vi.hoisted(() => {
+  vi.stubEnv('VITE_API_BASE', 'http://localhost:3000/');
+  return { enabled: false };
+});
 // Mock the environment and window
 vi.mock('@/lib/runtime', () => ({
   isTauriRuntime: () => native.enabled,
   invokeTauriCommand: vi.fn(async () => { throw new Error('Not a Tauri runtime'); }),
-  resolveBrowserApiBaseUrl: async () => 'http://localhost:3000',
 }));
 
 vi.mock('@/lib/dataset', () => ({ensureDataset: async () => 'test-generation', assertDataset: () => {}, retireDataset: () => {}, checkDataset: async () => {}}));
@@ -21,6 +23,12 @@ describe('api', () => {
       json: async () => ({}),
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  it('stops desktop requests when the native endpoint is unavailable', async () => {
+    native.enabled = true;
+    await expect(getPlan()).rejects.toThrow('Not a Tauri runtime');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('uses backend ActivityWatch availability in browser mode', async () => {

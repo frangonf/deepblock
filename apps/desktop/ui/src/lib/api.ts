@@ -1,7 +1,7 @@
 import type { components } from './contract';
 import { translate, requestError, language, fetchLocal } from '@/i18n';
 import { assertDataset, ensureDataset, retireDataset, checkDataset } from '@/lib/dataset';
-import { invokeTauriCommand, isTauriRuntime, resolveBrowserApiBaseUrl } from '@/lib/runtime';
+import { invokeTauriCommand, isTauriRuntime } from '@/lib/runtime';
 
 export type BlockType = components['schemas']['BlockType'];
 export type BlockStatus = components['schemas']['BlockStatus'];
@@ -190,20 +190,10 @@ export type ClientConfig = components['schemas']['ClientConfigResponse'];
 
 const explicitApiBaseUrl = import.meta.env.VITE_API_BASE as string | undefined;
 const fallbackWsUrl = import.meta.env.VITE_WS_URL as string | undefined;
-const fallbackRuntimeVersion = isTauriRuntime() ? 'dev' : 'web';
-
-const desktopMetadataPromise: Promise<DesktopMetadata> = isTauriRuntime()
-  ? invokeTauriCommand<DesktopMetadata>('desktop_metadata').catch(async () => ({
-      api_base_url: await resolveBrowserApiBaseUrl(explicitApiBaseUrl),
-      version: fallbackRuntimeVersion,
-    }))
-  : resolveBrowserApiBaseUrl(explicitApiBaseUrl).then((apiBaseUrl) => ({
-      api_base_url: apiBaseUrl,
-      version: fallbackRuntimeVersion,
-    }));
+let desktopMetadataPromise: Promise<DesktopMetadata> | undefined;
 
 async function apiBaseUrl(): Promise<string> {
-  const metadata = await desktopMetadataPromise;
+  const metadata = await getDesktopMetadata();
   return metadata.api_base_url.replace(/\/$/, '');
 }
 
@@ -241,6 +231,11 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function getDesktopMetadata(): Promise<DesktopMetadata> {
+  // A reachable server on a different port can own a different dataset.
+  if (!isTauriRuntime()) {
+    return { api_base_url: (explicitApiBaseUrl || '/api').replace(/\/$/, ''), version: 'web' };
+  }
+  desktopMetadataPromise ??= invokeTauriCommand<DesktopMetadata>('desktop_metadata');
   return desktopMetadataPromise;
 }
 

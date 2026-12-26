@@ -29,7 +29,7 @@ DEEPBLOCK_DEV_HOSTNAMES=devbox.lan mise run dev
 DEEPBLOCK_DEV_PORT=5174 DEEPBLOCK_SERVER_PORT=8001 mise run dev
 ```
 
-A hostname must resolve to the selected interface; this command does not configure DNS. The helper configures exact origins for the selected IP and named hosts, and clears inherited `VITE_API_BASE`/`VITE_WS_URL`. Avoid overrides in local Vite `.env` files when using this workflow.
+A hostname must resolve to the selected interface; this command does not configure DNS. The development helper configures exact origins for the selected IP and named hosts. It pins HTTP and WebSocket traffic to the same-origin `/api` proxy, overriding `VITE_API_BASE` and `VITE_WS_URL` in the shell and Vite environment files. If the proxy is unavailable, the browser reports a connection failure without trying other local servers.
 
 Separate `mise run dev:server` and `mise run dev:web` terminals share this configuration. Give both the same overrides. `dev:web` does not start Rust. Occupied ports and existing storage ownership fail instead of being bypassed. Ctrl-C terminates the supervised children; running the helper under another supervisor requires forwarding SIGTERM/SIGINT and allowing cleanup.
 
