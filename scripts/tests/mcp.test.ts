@@ -175,3 +175,67 @@ test('uncertain saves keep the same retry identity and never leak backend errors
   assert.equal((await call('apply_revision', { token })).replayed, true);
   assert.equal(new Set(state.writes).size, 1);
 });
+
+test('submission grant sends a proposal without exposing task details or granting approval', async t => {
+  const calls: string[] = [];
+  const task = { id: 'one', label: 'Write', status: 'todo', details: { estimate: 45, steps: ['private'] } };
+  const submission = {
+    task_id: 'one', submission_id: 'unique', first: date, last: date, sessions: [{ date, start: '11:00', duration: 45 }],
+  };
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    calls.push(path);
+    if (path === '/storage/status') return Response.json({ generation: 'dataset', capabilities: ['session_proposals'] });
+    assert.equal(new Headers(init.headers).get(generation), 'dataset');
+    if (path === '/backlog') return Response.json([task], { headers });
+    assert.equal(path, '/plan/proposals');
+    assert.equal(init.method, 'POST');
+    assert.deepEqual(JSON.parse(String(init.body)), {
+      task, agent: 'deepblock-mcp', first: date, last: date, submission_id: 'unique', sessions: submission.sessions,
+    });
+    return Response.json({ id: 'pending-id', status: 'pending', proposal: { task, submission_id: submission.submission_id } }, { headers });
+  });
+  const reader = await client(['tasks']);
+  assert.deepEqual(await reader.call('tasks', {}), [{ id: 'one', label: 'Write', status: 'todo', estimate: 45 }]);
+  await reader.call('submit_sessions', submission, /denied/);
+  const writer = await client(['submit_sessions']);
+  assert.deepEqual(writer.names, ['submit_sessions']);
+  await writer.call('tasks', {}, /denied/);
+  await writer.call('apply_revision', { token: 'wrong' }, /denied/);
+  await writer.call('submit_sessions', { ...submission, mode: 'commit' }, /denied/);
+  assert.deepEqual(await writer.call('submit_sessions', submission), { id: 'pending-id', status: 'pending', submission_id: 'unique' });
+  assert.deepEqual(calls, ['/storage/status', '/backlog', '/storage/status', '/backlog', '/plan/proposals']);
+});
+
+test('proposal submission distinguishes rejection from a lost reply and preserves retry identity', async t => {
+  const writes: string[] = [];
+  let outcome = 'lost';
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path === '/storage/status') return Response.json({ generation: 'dataset', capabilities: ['session_proposals'] });
+    if (path === '/backlog') return Response.json([{ id: 'one', label: 'private' }], { headers });
+    assert.equal(path, '/plan/proposals');
+    writes.push(String(init.body));
+    if (outcome === 'lost') throw new Error('private');
+    if (outcome === 'error') return new Response('private', { status: 500 });
+    if (outcome === 'conflict') return new Response('private', { status: 409 });
+    if (outcome === 'invalid') return new Response('private', { status: 400 });
+    const proposal = { submission_id: outcome === 'mismatch' ? 'other' : 'same' };
+    return Response.json({ id: 'saved', status: 'approved', proposal }, { headers });
+  });
+  const { call } = await client(['submit_sessions']);
+  const input = {
+    task_id: 'one', submission_id: 'same', first: date, last: date, sessions: [{ date, start: '11:00', duration: 45 }],
+  };
+  for (outcome of ['lost', 'error', 'mismatch']) {
+    await call('submit_sessions', input, /^Submission result unknown\. Retry submit_sessions with the same submission_id and arguments\.$/);
+  }
+  outcome = 'saved';
+  assert.deepEqual(await call('submit_sessions', input), { id: 'saved', status: 'approved', submission_id: 'same' });
+  assert.equal(writes.length, 4);
+  assert.equal(new Set(writes).size, 1);
+  outcome = 'conflict';
+  await call('submit_sessions', input, /^Submission conflict\. Check the inbox/);
+  outcome = 'invalid';
+  await call('submit_sessions', input, /^Submission rejected\./);
+});

@@ -237,3 +237,27 @@ fn spanish_help_explains_json_planning_commands() {
         assert!(help.contains(phrase), "{help}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn proposals_deliver_to_an_inbox_without_editing_a_plan() {
+    let c = Cli::start().await;
+    let task = c.get(&["backlog", "add", "Read"]);
+    let tasks = c.json(
+        &["backlog", "details"],
+        &json!({"base":task[0],"details":{"estimate":90}}),
+    );
+    let before = c.get(&["list", "--date", A]);
+    let proposal = json!({"first":A,"last":B,"task":tasks[0],"agent":"cli-test",
+        "submission_id":"agent-1","sessions":[{"date":A,"start":"14:00","duration":45}]});
+    let sent = c.json(&["proposals", "submit"], &proposal);
+    assert_eq!(sent["status"], "pending");
+    assert_eq!(sent["proposal"], proposal);
+    assert_eq!(c.json(&["proposals", "submit"], &proposal), sent);
+    assert_eq!(c.get(&["proposals", "list"]), json!([sent]));
+    assert_eq!(
+        c.get(&["proposals", "show", sent["id"].as_str().unwrap()]),
+        sent
+    );
+    assert_eq!(c.get(&["list", "--date", A]), before);
+    c.reject(&["proposals", "submit", "--apply"], &proposal);
+}

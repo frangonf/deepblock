@@ -169,6 +169,11 @@ pub enum Command {
         #[arg(long, default_value = "17:00")]
         until: String,
     },
+    /// Send proposed sessions for review or check the inbox.
+    Proposals {
+        #[command(subcommand)]
+        command: ProposalCommand,
+    },
     /// Preview task sessions from JSON on stdin. Use --apply with the preview to save.
     Sessions {
         #[arg(long)]
@@ -288,6 +293,16 @@ pub enum NoteCommand {
 }
 
 #[derive(Debug, Subcommand)]
+pub enum ProposalCommand {
+    /// Submit a labelled sessions proposal from stdin without changing any plans.
+    Submit,
+    /// List pending and recent decisions.
+    List,
+    /// Read one proposal by ID.
+    Show { id: String },
+}
+
+#[derive(Debug, Subcommand)]
 pub enum BacklogCommand {
     /// Save a task details patch from {base,details} on stdin.
     Details,
@@ -389,6 +404,19 @@ fn spanish_help(help: &str) -> String {
             "Inspect saved moves, repeats and task sessions",
             "Consulta traslados, repeticiones y sesiones de tarea guardados",
         ),
+        (
+            "Send proposed sessions for review or check the inbox",
+            "Envía propuestas de sesiones para revisión o consulta la bandeja",
+        ),
+        (
+            "Submit a labelled sessions proposal from stdin without changing any plans",
+            "Envía una propuesta de sesiones con agente desde la entrada estándar sin modificar los planes",
+        ),
+        (
+            "List pending and recent decisions",
+            "Consulta las propuestas pendientes y las decisiones recientes",
+        ),
+        ("Read one proposal by ID", "Consulta una propuesta por ID"),
         (
             "Prepare a replay-safe JSON batch. With --apply, read its preview from stdin",
             "Prepara un lote JSON con recibo. Con --apply, lee la vista previa de la entrada estándar",

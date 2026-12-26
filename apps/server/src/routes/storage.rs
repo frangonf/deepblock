@@ -20,7 +20,8 @@ use std::{
 };
 use tempfile::NamedTempFile;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-pub(super) const CAPABILITIES: &[&str] = &["replan_receipts", "agent_attribution"];
+pub(super) const CAPABILITIES: &[&str] =
+    &["replan_receipts", "agent_attribution", "session_proposals"];
 pub const GENERATION_HEADER: &str = "x-deepblock-dataset-generation";
 pub struct PreparedImport {
     token: String,
