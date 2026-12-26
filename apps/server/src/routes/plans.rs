@@ -113,12 +113,8 @@ pub async fn replan_batch(
     State(state): State<AppState>,
     Query(date_query): Query<PlanQuery>,
     Json(request): Json<ReplanRequest>,
-) -> AppResult<Json<DayPlan>> {
+) -> AppResult<impl axum::response::IntoResponse> {
     let date = resolve_plan_date(date_query.date)?;
-    let date_lock = state.lock_for_date(&date);
-    let _date_guard = date_lock.lock().await;
-
-    let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
     if request
         .submission_id
         .as_ref()
@@ -126,18 +122,60 @@ pub async fn replan_batch(
     {
         return Err(AppError::BadRequest(crate::messages::submission_id()));
     }
-    apply_replan(&mut plan, request, offset, false)?;
-    let plan = if date_query.active {
-        let position = offset + plan.revisions.len() - 1;
-        plan.revisions.drain(..plan.revisions.len() - 1);
-        state
-            .io(move |s| s.planning_store()?.append_head(plan, position))
-            .await?
-    } else {
-        state.commit_edit_async(plan).await?
-    };
-    state.events.send_day("plan_replanned", &plan.date);
-    Ok(Json(plan))
+
+    let guard = state.lock_for_date(&date).lock_owned().await;
+    let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
+    state
+        .io(move |state| {
+            // A disconnected client must not release the date while SQLite is committing.
+            let _guard = guard;
+            let store = state.planning_store()?;
+            let receipt = if let Some(id) = &request.submission_id {
+                let fingerprint = edit_fingerprint(&request)?;
+                let logged = plan.change_log.iter().any(|entry| {
+                    entry.details.get("submission_id").and_then(Value::as_str) == Some(id.as_str())
+                });
+                match store.replan_fingerprint(&plan.date, id)? {
+                    Some(saved) if saved == fingerprint => {
+                        if !logged && !request.operations.is_empty() {
+                            return Err(AppError::Conflict(crate::messages::submission_undone()));
+                        }
+                        // Return the current view, including work saved after the lost reply.
+                        return Ok(([("x-deepblock-replayed", "true")], Json(plan)));
+                    }
+                    Some(_) => {
+                        return Err(AppError::Conflict(crate::messages::submission_reused()));
+                    }
+                    // A portable import or older version can have a log but no verifiable receipt.
+                    None if logged => {
+                        return Err(AppError::Conflict(crate::messages::submission_unverified()));
+                    }
+                    None => Some((id.clone(), fingerprint)),
+                }
+            } else {
+                None
+            };
+            apply_replan(&mut plan, request, offset, false)?;
+            let position = date_query.active.then(|| {
+                let position = offset + plan.revisions.len() - 1;
+                plan.revisions.drain(..plan.revisions.len() - 1);
+                position
+            });
+            let plan = store.commit_replan(plan, position, receipt)?;
+            state.events.send_day("plan_replanned", &plan.date);
+            Ok(([("x-deepblock-replayed", "false")], Json(plan)))
+        })
+        .await
+}
+
+// The base is a precondition on the first write. A CLI retry can read a newer
+// base automatically. Only the ordered edits, copy policy and reason identify
+// the requested change. Preserve explicit nulls and normalize nested key order.
+fn edit_fingerprint(request: &ReplanRequest) -> AppResult<String> {
+    let mut value =
+        serde_json::to_value((&request.operations, &request.copy_mode, &request.reason))?;
+    value.sort_all_objects();
+    Ok(crate::bundle::digest(&serde_json::to_vec(&value)?))
 }
 
 /// Run the commit algorithm on an isolated copy. Draft references stay

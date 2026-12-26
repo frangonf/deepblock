@@ -515,6 +515,21 @@ message!(
     "El identificador del guardado debe tener entre 1 y 64 caracteres"
 );
 message!(
+    submission_reused(),
+    "This save ID was already used for different edits. Review the saved plan.",
+    "Este identificador de guardado ya se usó para otros cambios. Revisa el plan guardado."
+);
+message!(
+    submission_undone(),
+    "This save was accepted but is no longer in the current history. Review the plan before making a new edit.",
+    "Se aceptó el guardado, pero ya no está en el historial actual. Revisa el plan antes de modificarlo."
+);
+message!(
+    submission_unverified(),
+    "The plan contains this save ID without a matching receipt. Check the saved edits before retrying.",
+    "El plan contiene este identificador sin un comprobante. Revisa los cambios guardados antes de reintentar."
+);
+message!(
     draft_conflict(),
     "The plan changed since this draft started. Your draft has not been saved; review the current plan before retrying.",
     "El plan ha cambiado desde que empezaste el borrador. El borrador no se ha guardado. Revisa el plan actual antes de volver a intentarlo."
