@@ -555,6 +555,26 @@ impl DeepBlockClient {
         .await
     }
 
+    pub(crate) async fn submit_proposal(
+        &self,
+        proposal: &SessionProposal,
+    ) -> Result<serde_json::Value> {
+        self.send_json(
+            self.client
+                .post(format!("{}/plan/proposals", self.base_url))
+                .json(proposal),
+        )
+        .await
+    }
+
+    pub(crate) async fn proposals(&self, id: Option<uuid::Uuid>) -> Result<serde_json::Value> {
+        let path = match id {
+            Some(id) => format!("{}/plan/proposals/{id}", self.base_url),
+            None => format!("{}/plan/proposals", self.base_url),
+        };
+        self.send_json(self.client.get(path)).await
+    }
+
     pub(crate) async fn sessions(
         &self,
         proposal: &SessionProposal,

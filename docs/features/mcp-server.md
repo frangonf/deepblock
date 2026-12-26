@@ -11,23 +11,35 @@ DEEPBLOCK_TOOLS=plan,capacity,propose_revision DEEPBLOCK_SERVER_PORT=8000 mise e
 | `DEEPBLOCK_TOOLS`       | Comma-separated tools to allow. Empty by default, so none is granted |
 | `DEEPBLOCK_SERVER_PORT` | Port of the backend on `127.0.0.1`. Defaults to `8000`               |
 
-| Tool               | Arguments              | Returns                                                                       |
-| ------------------ | ---------------------- | ----------------------------------------------------------------------------- |
-| `plan`             | `date`                 | Labels, times, IDs, fixed times and status in the saved plan                  |
-| `projects`         | none                   | The project catalog                                                           |
-| `capacity`         | `date`                 | Gaps in the saved plan between 09:00 and 17:00                                |
-| `review`           | `start`, `end`         | Voluntary totals and revision reasons                                         |
-| `search`           | `query`                | Matches in saved notes, tasks and plans                                       |
-| `propose_revision` | `date`, `ids`, `delay` | A read-only preview of selected flexible blocks moving 1–1439 minutes later   |
-| `decompose`        | `label`, `steps`       | A checklist built from the steps the client supplied                          |
-| `prepare_revision` | `date`, `ids`, `delay` | A delay preview, submission ID and local token for the exact proposed changes |
-| `apply_revision`   | `token`                | A save receipt with the submission ID, replay flag, agent and active revision |
+| Tool               | Arguments                                               | Returns                                                                       |
+| ------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `plan`             | `date`                                                  | Labels, times, IDs, fixed times and status in the saved plan                  |
+| `tasks`            | none                                                    | Task IDs, labels, status and estimates                                        |
+| `submit_sessions`  | `task_id`, `submission_id`, `first`, `last`, `sessions` | A pending inbox proposal without any schedule changes                         |
+| `projects`         | none                                                    | The project catalog                                                           |
+| `capacity`         | `date`                                                  | Gaps in the saved plan between 09:00 and 17:00                                |
+| `review`           | `start`, `end`                                          | Voluntary totals and revision reasons                                         |
+| `search`           | `query`                                                 | Matches in saved notes, tasks and plans                                       |
+| `propose_revision` | `date`, `ids`, `delay`                                  | A read-only preview of selected flexible blocks moving 1–1439 minutes later   |
+| `decompose`        | `label`, `steps`                                        | A checklist built from the steps the client supplied                          |
+| `prepare_revision` | `date`, `ids`, `delay`                                  | A delay preview, submission ID and local token for the exact proposed changes |
+| `apply_revision`   | `token`                                                 | A save receipt with the submission ID, replay flag, agent and active revision |
 
 ## Use the DeepBlock skill
 
 The [DeepBlock skill](../../skills/deepblock/SKILL.md) describes the CLI and the optional MCP workflow. Copy the complete `skills/deepblock` directory into your agent's skill directory, for example `~/.agents/skills/deepblock` for Codex or `~/.claude/skills/deepblock` for Claude Code. Check for an existing skill of that name first. The skill does not install a client or enable tools.
 
 Use the [Rust CLI](terminal-planner.md#review-a-batch-and-keep-its-receipt) for daily edits with receipts or [schedule a task across days](../how-to/plan-sessions-cli.md). For an initial read-only exercise, ask the agent to list the free intervals for tomorrow and propose two sessions without saving anything.
+
+## Send sessions for review
+
+Use the `submit_sessions` grant with a backend advertising `session_proposals`. It can create an [inbox proposal](session-proposals.md) and returns only its ID, submission ID and status. It gives the model no approval tool. To let the model choose a task and identify gaps, also grant `tasks` and `capacity`.
+
+```sh
+DEEPBLOCK_TOOLS=tasks,capacity,submit_sessions mise exec -- node scripts/deepblock-mcp.ts
+```
+
+Provide a fresh `submission_id`, `task_id`, `first`, `last` and an array of `sessions` with `date`, `start` and `duration` in minutes. The adapter loads the backlog locally and passes the selected task snapshot to the inbox with the label `deepblock-mcp`. Retry a lost response with the same arguments. If the task changed, check the inbox before submitting another suggestion.
 
 ## Grant permission to save delays
 

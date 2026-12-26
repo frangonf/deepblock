@@ -11,6 +11,7 @@ pub mod modules;
 pub mod notes;
 pub mod outcomes;
 pub mod plans;
+mod proposals;
 pub mod range_review;
 mod restore;
 pub mod review;
@@ -135,6 +136,15 @@ pub fn router(state: AppState) -> Router {
         .route("/plan/transactions/{id}", get(transactions::show))
         .route("/plan/schedule", post(schedule::schedule))
         .route("/plan/sessions", post(sessions::schedule_sessions))
+        .route(
+            "/plan/proposals",
+            get(proposals::list).post(proposals::submit),
+        )
+        .route("/plan/proposals/count", get(proposals::count))
+        .route("/plan/proposals/{id}", get(proposals::get))
+        .route("/plan/proposals/{id}/review", post(proposals::review))
+        .route("/plan/proposals/{id}/approve", post(proposals::approve))
+        .route("/plan/proposals/{id}/reject", post(proposals::reject))
         .route("/plan/restore-revision", post(restore::restore_revision))
         .route("/plan/undo", post(plans::undo_plan))
         .route("/plan/redo", post(plans::redo_plan))

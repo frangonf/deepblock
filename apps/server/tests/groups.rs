@@ -156,7 +156,7 @@ fn upgrade_from_six_preserves_the_dataset() {
     Connection::open(path)
         .unwrap()
         .execute_batch(
-            "DROP TABLE schedule_group_days; DROP TABLE schedule_groups; PRAGMA user_version=6;",
+            "DROP TABLE session_proposals; DROP TABLE schedule_group_days; DROP TABLE schedule_groups; PRAGMA user_version=6;",
         )
         .unwrap();
     let reopened = AppState::for_test(dir.path());

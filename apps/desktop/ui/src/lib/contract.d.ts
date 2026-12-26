@@ -744,7 +744,8 @@ export interface operations {
                      * @example {
                      *       "capabilities": [
                      *         "replan_receipts",
-                     *         "agent_attribution"
+                     *         "agent_attribution",
+                     *         "session_proposals"
                      *       ],
                      *       "generation": "example",
                      *       "recovery_available": false,

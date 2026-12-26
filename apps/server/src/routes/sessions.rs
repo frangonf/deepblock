@@ -22,25 +22,25 @@ use crate::{
     storage::validate_associations,
 };
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Proposal {
-    submission_id: String,
+    pub(super) submission_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    agent: Option<String>,
+    pub(super) agent: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     progress_fingerprint: Option<String>,
     first: String,
     last: String,
     task: Backlog,
-    sessions: Vec<Session>,
+    pub(super) sessions: Vec<Session>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Session {
-    date: String,
-    start: String,
+pub(super) struct Session {
+    pub(super) date: String,
+    pub(super) start: String,
     duration: u16,
 }
 
@@ -130,6 +130,15 @@ pub(super) async fn schedule_sessions(
     State(state): State<AppState>,
     Json(Request { mode, proposal }): Json<Request<Proposal>>,
 ) -> AppResult<Json<Preview>> {
+    run(state, mode, proposal, None).await.map(Json)
+}
+
+pub(super) async fn run(
+    state: AppState,
+    mode: Mode,
+    proposal: Proposal,
+    inbox_id: Option<String>,
+) -> AppResult<Preview> {
     let dates = proposal.dates()?;
     let days = schedule::lock_dates(&state, &dates).await;
     let backlog = state.backlog_lock.clone().lock_owned().await;
@@ -156,7 +165,7 @@ pub(super) async fn schedule_sessions(
             let today = today_string();
             let mut block_ids = BTreeMap::new();
             let mut changes = Vec::new();
-            for session in proposal.sessions {
+            for session in &proposal.sessions {
                 session.validate(&today, config)?;
                 if proposal.progress_fingerprint.is_some()
                     && session.date == today
@@ -170,7 +179,7 @@ pub(super) async fn schedule_sessions(
                 let mut block = Block::from_request(
                     AddBlockRequest {
                         label: proposal.task.label.clone(),
-                        start: session.start,
+                        start: session.start.clone(),
                         duration: session.duration,
                         block_type: config.default_block_type,
                         metadata: metadata.clone(),
@@ -200,17 +209,21 @@ pub(super) async fn schedule_sessions(
                         ),
                     ]),
                 });
-                block_ids.insert(session.date, block.id.clone());
+                block_ids.insert(session.date.clone(), block.id.clone());
                 let (mut plan, position) =
                     schedule::revise(day, reason.clone(), |blocks| blocks.push(block))?;
                 plan.change_log.extend(entry);
                 changes.push((plan, position));
             }
+            let preview = Preview {
+                fingerprint,
+                block_ids,
+            };
             if matches!(mode, Mode::Commit { .. }) {
                 schedule::commit(
                     &state,
                     &changes,
-                    &fingerprint,
+                    &preview.fingerprint,
                     crate::storage::groups::Operation::Sessions {
                         submission: &proposal.submission_id,
                         agent: proposal.agent.as_deref(),
@@ -220,14 +233,23 @@ pub(super) async fn schedule_sessions(
                             tx,
                             &proposal.task.id,
                             proposal.progress_fingerprint.as_deref(),
-                        )
+                        )?;
+                        if let Some(id) = &inbox_id {
+                            super::proposals::decide(tx, id, &proposal, &preview)?;
+                        } else {
+                            crate::storage::proposals::check_direct_submission(
+                                tx,
+                                &proposal.submission_id,
+                            )?;
+                        }
+                        Ok(())
                     },
                 )?;
+                if inbox_id.is_some() {
+                    state.events.send_refresh("proposals_changed");
+                }
             }
-            Ok(Json(Preview {
-                fingerprint,
-                block_ids,
-            }))
+            Ok(preview)
         })
         .await
 }
