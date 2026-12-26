@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { hasPendingPlan } from '@/hooks/use-planner-draft';
 import { useConfig } from '@/hooks/use-config';
 import { decideProposal, getCalendar, getProposal, reviewProposal, type PlanProposal, type SessionReview } from '@/lib/api';
+import { outsideLimits, overlappingBlock, type ProposalChoice } from '@/lib/proposal-comparison';
 import { formatMinutes, formatPlanDate, parseTime, todayString } from '@/lib/utils';
 import { blockTime } from './planner/DayOverview';
 import { Button } from './ui/button';
@@ -19,7 +20,8 @@ type Props = {
   item: PlanProposal;
   reject: boolean;
   pending: boolean;
-  close: () => void;
+  comparison?: ProposalChoice;
+  close: (decided?: boolean) => void;
   restoreFocus: () => void;
 };
 
@@ -39,13 +41,15 @@ function matches(item: PlanProposal, expected: Checked | null) {
     expected.sessions.every(({ date }) => !!expected.block_ids[date] && item.block_ids[date] === expected.block_ids[date]);
 }
 
-export function ProposalDialog({ item, reject, pending, close, restoreFocus }: Props) {
+export function ProposalDialog({ item, reject, pending, comparison, close, restoreFocus }: Props) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const config = useConfig().data;
   const format = config?.time_format ?? '24h';
   const { first, last, sessions: original, task, agent } = item.proposal;
-  const [rows, setRows] = useState(() => original.map(session => ({ session, include: true })));
+  const limits = comparison?.limits;
+  const closed = t(comparison ? 'negotiation.closed' : 'proposals.closed');
+  const [rows, setRows] = useState(() => (comparison?.adjusted ?? original).map(session => ({ session, include: true })));
   const selected = rows.filter(row => row.include).map(row => row.session);
   const total = selected.reduce((sum, session) => sum + session.duration, 0);
   const edited = selected.length !== original.length || selected.some((s, i) => !sameSession(s, original[i]));
@@ -64,7 +68,10 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
   function validate(sessions: Session[]) {
     const now = new Date();
     const today = todayString();
-    if (!pending || Date.parse(item.expires_at) <= now.getTime()) throw new Error(t('proposals.closed'));
+    if (!pending || Date.parse(item.expires_at) <= now.getTime()) throw new Error(closed);
+    if (limits && sessions.some(session => outsideLimits(session, limits))) {
+      throw new Error(t('negotiation.revise'));
+    }
     for (const { date, start } of sessions) {
       if (date < today || (date === today && parseTime(start) <= now.getHours() * 60 + now.getMinutes())) {
         throw new Error(t('proposals.elapsed', { date: formatPlanDate(date) }));
@@ -111,7 +118,7 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
     onSuccess: async message => {
       toast.success(t(message));
       await client.invalidateQueries({ queryKey: ['proposals'] });
-      close();
+      close(true);
     },
     onError: () => client.invalidateQueries({ queryKey: ['proposals'] }),
     onSettled: () => {
@@ -136,6 +143,12 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
         <h3 className="break-words font-medium">{task.label}</h3>
         <p className="mb-4 break-words text-sm text-muted"><bdi>{agent}</bdi> · {formatPlanDate(first)} – {formatPlanDate(last)}</p>
 
+        {limits && pending && (
+          <p className="mb-3 text-sm font-medium">
+            {t('negotiation.limits', { start: blockTime(limits.start, format), end: blockTime(limits.end, format) })}
+            {limits.deadline && ' · ' + t('negotiation.by', { date: formatPlanDate(limits.deadline) })}
+          </p>
+        )}
         {!reject && pending && calendar.data && !!estimate && (
           <div className="mb-3 text-sm text-muted">
             <p>{t('proposals.breakdown', { estimate: formatMinutes(estimate), linked: formatMinutes(linked) })}</p>
@@ -172,9 +185,7 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
             }}>
               <fieldset disabled={busy} className="grid min-w-0 gap-3 text-sm">
                 {rows.map(({ session, include }, i) => {
-                  const from = parseTime(session.start);
-                  const overlap = include && calendar.data?.[session.date]?.find(b =>
-                    parseTime(b.start) < from + session.duration && parseTime(b.start) + b.duration > from);
+                  const overlap = include && calendar.data && overlappingBlock(session, calendar.data);
                   return (
                     <div className="rounded border border-line p-3" key={original[i].date}
                       role="group" aria-label={sessionLabel(original[i], format)}>
@@ -200,6 +211,8 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
                           </label>
                         </div>
                       )}
+                      {limits && include && outsideLimits(session, limits) &&
+                        <p className="mt-2 text-danger">{t('negotiation.revise')}</p>}
                       {overlap && <p className="mt-2 break-words text-danger" role="status">
                         {t('proposals.overlap', { label: overlap.label, start: blockTime(parseTime(overlap.start), format) })}
                       </p>}
@@ -211,7 +224,7 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
           )
         )}
         <div className="sticky -bottom-6 mt-2 grid gap-2 bg-surface py-3">
-          {!pending && !busy ? <p role="alert">{t('proposals.closed')}</p> : (
+          {!pending && !busy ? <p role="alert">{closed}</p> : (
             <>
               {!reject && <p className="text-sm font-medium tabular-nums">
                 {t('proposals.total', { count: selected.length, time: formatMinutes(total) })}
@@ -223,7 +236,7 @@ export function ProposalDialog({ item, reject, pending, close, restoreFocus }: P
               <div className="flex flex-wrap justify-end gap-2">
                 {reject ? (
                   <>
-                    <Button disabled={busy} variant="outline" onClick={close}>{t('proposals.cancel')}</Button>
+                    <Button disabled={busy} variant="outline" onClick={() => close()}>{t('proposals.cancel')}</Button>
                     <Button disabled={busy || !!decision.error} variant="danger" onClick={() => decision.mutate(null)}>
                       {t('proposals.confirmReject')}
                     </Button>
