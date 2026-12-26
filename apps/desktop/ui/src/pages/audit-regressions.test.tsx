@@ -12,7 +12,7 @@ import { RealityPage } from './RealityPage';
 import { ReviewPage } from './ReviewPage';
 import { BlockDialog } from '@/components/planner/PlannerDialogs';
 vi.mock('@/components/planner/PlannerCalendarView', () => ({ PlannerCalendarView: () => <div /> }));
-vi.mock('@/lib/api', async (original) => ({ ...await original<typeof api>(), getPlan: vi.fn(), getConfig: vi.fn(), comparePlan: vi.fn(), getNote: vi.fn(), getBacklog: vi.fn(), getPlanReview: vi.fn(), replanBatch: vi.fn(), getActivityWatchSummary: vi.fn() }));
+vi.mock('@/lib/api', async (original) => ({ ...await original<typeof api>(), getPlan: vi.fn(), getConfig: vi.fn(), comparePlan: vi.fn(), getNote: vi.fn(), getBacklog: vi.fn(), getPlanReview: vi.fn(), replanBatch: vi.fn(), revisePlan: vi.fn(), getActivityWatchSummary: vi.fn() }));
 function page(element: React.ReactNode, route = '/?date=2099-01-02') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}>{element}</MemoryRouter></QueryClientProvider>);
@@ -28,6 +28,23 @@ it('defaults to the first nonempty saved plan, leaving legacy bootstrap revision
   await waitFor(() => expect(api.comparePlan).toHaveBeenCalledWith('B', 'C', '2099-01-02'));
   fireEvent.change(screen.getByRole('combobox', { name: 'Base revision' }), { target: { value: 'A' } });
   await waitFor(() => expect(api.comparePlan).toHaveBeenCalledWith('A', 'C', '2099-01-02'));
+});
+it('starts each manual revision with the configured copy mode and allows a one-off override', async () => {
+  vi.mocked(api.getConfig).mockResolvedValue({ default_revision_copy_mode: 'empty' } as api.ClientConfig);
+  vi.mocked(api.revisePlan).mockResolvedValue(plan);
+  page(<PlannerPage />, '/');
+  fireEvent.click(screen.getByLabelText('Plan actions'));
+  const revise = screen.getByRole('button', { name: 'Revise' });
+  await waitFor(() => expect(revise).toBeEnabled());
+  fireEvent.click(revise);
+  const select = screen.getByRole('combobox', { name: 'Carry forward' });
+  expect(select).toHaveValue('empty');
+  fireEvent.change(select, { target: { value: 'from_now' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create revision' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(vi.mocked(api.revisePlan).mock.calls[0][0]).toMatchObject({ copy_mode: 'from_now' });
+  fireEvent.click(revise);
+  expect(screen.getByRole('combobox', { name: 'Carry forward' })).toHaveValue('empty');
 });
 it('keeps a rejected block edit open and reports the scheduling error', async () => {
   const close = vi.fn();

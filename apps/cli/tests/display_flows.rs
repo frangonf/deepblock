@@ -188,6 +188,21 @@ async fn real_cli_prints_and_roundtrips_core_flows() {
     let en = plan_json(&endpoint).await;
     let es = run_cli_in(&endpoint, &["--json", "list"], "es").await;
     assert_eq!(en, serde_json::from_str::<Value>(&es).unwrap());
+
+    // A one-off override must leave the saved copy mode in effect for the next revision.
+    state
+        .settings
+        .write()
+        .await
+        .client
+        .default_revision_copy_mode = deepblock_server::models::RevisionCopyMode::Empty;
+    run_cli(&endpoint, &["revise", "--copy-mode", "all"]).await;
+    assert_eq!(
+        active_blocks(&plan_json(&endpoint).await),
+        active_blocks(&en)
+    );
+    run_cli(&endpoint, &["revise"]).await;
+    assert!(active_blocks(&plan_json(&endpoint).await).is_empty());
     server.abort();
 }
 

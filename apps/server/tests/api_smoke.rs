@@ -293,6 +293,46 @@ async fn compare_plan_uses_selected_date_and_rejects_invalid_dates() {
 }
 
 #[tokio::test]
+async fn manual_revision_respects_copy_defaults_and_explicit_overrides() {
+    let dir = tempdir().expect("tempdir");
+    let app = app(AppState::for_test(dir.path()));
+    let (status, _) = request(
+        &app,
+        "PATCH",
+        "/config",
+        Some(json!({"default_revision_copy_mode":"empty"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    // The final minute belongs to "from_now" regardless of the test clock.
+    let (_, plan) = request(
+        &app,
+        "POST",
+        "/blocks",
+        Some(json!({"label":"Wrap up","start":"23:59","duration":1})),
+    )
+    .await;
+    let original = &plan["revisions"][0]["blocks"];
+    assert_eq!(original[0]["label"], "Wrap up");
+    for (index, payload) in [
+        json!({"copy_future_blocks":true}),
+        json!({"copy_future_blocks":false}),
+        json!({"copy_mode":"all"}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (status, plan) = request(&app, "POST", "/plan/revise", Some(payload)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(&plan["revisions"][index + 1]["blocks"], original);
+    }
+    let (status, plan) = request(&app, "POST", "/plan/revise", Some(json!({}))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(plan["revisions"][4]["blocks"], json!([]));
+    assert_eq!(&plan["revisions"][0]["blocks"], original);
+}
+
+#[tokio::test]
 async fn compare_plan_returns_field_level_details() {
     let temp_dir = tempdir().expect("tempdir should be created");
     let app = app(AppState::for_test(temp_dir.path()));
