@@ -5,8 +5,8 @@ First check the date and the latest saved revision. If a save appeared to fail, 
 ## Recover an unsaved draft
 
 1. Return to the same date and dataset in the same browser profile or desktop app. Choose **Recover draft** and inspect the proposed edits. Recovery alone leaves the saved plan unchanged.
-2. Compare the draft with the latest saved plan. The planner recognises its own save when only the reply was lost. If the intended changes are already there, discard the duplicate draft after checking for other edits. If another client saved different work, review the conflict before applying retained changes to the latest plan.
-3. Choose **Save revised plan** once. Check **All changes saved** and reopen the day.
+2. If the planner confirms that your save went through, there is nothing to retry. When another client saved the same edits, choose **Review draft**. The calendar shows your older draft, which can omit newer blocks. **View schedule** in the review shows the latest plan with your edits. Copy any reason you want to keep before choosing **Draft actions → Discard changes**. This clears the local copy and leaves the saved plan alone.
+3. If edits still need applying, select the unsaved change count to review their effect on the latest plan. Choose **Apply edits to latest plan**, check the result, then choose **Save revised plan** once. Check **All changes saved** and reopen the day.
 
 If storage failed, keep the original window open and copy any edits you need. **Settings → Data** offers **Export unsaved drafts** for manual recovery. Clearing site data removes local recovery copies. These copies contain plain text and stay outside portable plan exports.
 

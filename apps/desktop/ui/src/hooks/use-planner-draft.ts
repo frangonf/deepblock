@@ -13,6 +13,10 @@ const completedEvent = 'deepblock:planner-draft-completed';
 export type PlannerDraft = { recoveryKey?: string; date: string; baseRevision: Revision; blocks: Block[]; operations: DraftOperation[]; undoPoints?: number[]; reason?: string;
   // Attempts to save this draft, and how many of its operations each one sent.
   submissions?: { id: string; count: number }[] };
+export type RebasePreview =
+  | { kind: 'matching' | 'changes'; blocks: Block[] }
+  | { kind: 'blocked'; message: string };
+
 const noLog: DayPlan['change_log'] = [];
 
 // What the saved plan still lacks. A save can land even though its reply was
@@ -118,6 +122,18 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   const comparing = dirty || Boolean(original);
   const revisionJson = useMemo(() => comparing ? JSON.stringify(revision) : null, [comparing, revision]);
   const conflict = useMemo(() => dirty && JSON.stringify(base) !== revisionJson, [dirty, base, revisionJson]);
+  // Review and Apply must use the same remaining edits, including any remapped
+  // block IDs from a partially acknowledged draft. A match is not a receipt.
+  const rebasePreview = useMemo<RebasePreview | null>(() => {
+    if (!conflict || !revision || !unsaved?.operations.length) return null;
+    try {
+      const blocks = replayOperations(revision.blocks, unsaved.operations);
+      const matching = JSON.stringify(blocks) === JSON.stringify(revision.blocks);
+      return { kind: matching ? 'matching' : 'changes', blocks };
+    } catch (error) {
+      return { kind: 'blocked', message: error instanceof Error ? error.message : translate('planner.rebaseFailed') };
+    }
+  }, [conflict, revision, unsaved]);
   const draftBlocks = current?.blocks;
   const blocks = useMemo(() => draftBlocks ?? cloneBlocks(revision?.blocks ?? []), [draftBlocks, revision]);
   const changeCount = useMemo(() => {
@@ -219,17 +235,19 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
   }, [change]);
 
   const rebase = useCallback(() => {
-    if (!revision || !current || !unsaved || committing) return;
-    const blocks = replayOperations(revision.blocks, unsaved.operations);
+    if (!revision || !current || !unsaved || committing || !rebasePreview) return;
+    if (rebasePreview.kind === 'blocked') throw new Error(rebasePreview.message);
+    // A matching edit can still have a unique draft reason. Only discard it explicitly.
+    if (rebasePreview.kind === 'matching') return;
     clearRedo(date);
-    updateDrafts((previous) => {
-      const next = { ...previous };
-      // The latest plan can already say what the draft wanted.
-      if (JSON.stringify(blocks) === JSON.stringify(revision.blocks)) delete next[date];
-      else next[date] = { ...current, ...unsaved, submissions: undefined, baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) }, blocks };
-      return next;
-    });
-  }, [committing, current, date, revision, unsaved, updateDrafts, clearRedo]);
+    updateDrafts(previous => ({
+      ...previous,
+      [date]: {
+        ...current, ...unsaved, submissions: undefined, blocks: rebasePreview.blocks,
+        baseRevision: { ...revision, blocks: cloneBlocks(revision.blocks) },
+      },
+    }));
+  }, [committing, current, date, revision, unsaved, rebasePreview, updateDrafts, clearRedo]);
 
   // Record the attempt before sending it, so it survives a lost reply or a closed tab.
   const submit = useCallback(() => {
@@ -314,5 +332,5 @@ export function usePlannerDraft(date: string, revision: Revision | null, committ
     delete value.submissions;
     return value;
   }, [current]);
-  return { draftDates: Object.keys(drafts), recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, create, update, updateMany, remove, rebase, submit, landed, undo, canRedo, redo, addTemplate, discard, complete };
+  return { draftDates: Object.keys(drafts), recovery, recoveryError, recover, dismissRecovery, current: working, openAlternative, blocks, changeCount, reason: current?.reason ?? '', setReason, operations: current?.operations ?? [], baseRevision: current?.baseRevision ?? null, dirty, conflict, rebasePreview, create, update, updateMany, remove, rebase, submit, landed, undo, canRedo, redo, addTemplate, discard, complete };
 }
