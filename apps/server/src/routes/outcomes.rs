@@ -11,7 +11,7 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use serde_json::json;
+use serde_json::Value;
 
 /// Annotate the active head's outcome without changing scheduling intent or
 /// applying the automatic plan-revision policy, including for historical days.
@@ -31,6 +31,13 @@ pub async fn patch_outcome(
         .is_some_and(|minutes| minutes > 1440)
     {
         return Err(AppError::BadRequest(crate::messages::actual_duration()));
+    }
+    if request
+        .interruption_minutes
+        .flatten()
+        .is_some_and(|minutes| minutes > 1440)
+    {
+        return Err(AppError::BadRequest(crate::messages::interruption_minutes()));
     }
     if request
         .focus_rating
@@ -59,16 +66,24 @@ pub async fn patch_outcome(
     if let Some(value) = request.focus_rating {
         after.focus_rating = value;
     }
-    if let Some(value) = request.completed {
-        match value {
-            Some(completed) => {
-                after
-                    .metadata
-                    .insert("outcome_completed".into(), json!(completed));
+    for (key, field) in [
+        (
+            "outcome_completed",
+            request.completed.map(|v| v.map(Value::from)),
+        ),
+        (
+            "outcome_interruption_minutes",
+            request.interruption_minutes.map(|v| v.map(Value::from)),
+        ),
+    ] {
+        match field {
+            Some(Some(value)) => {
+                after.metadata.insert(key.into(), value);
             }
-            None => {
-                after.metadata.remove("outcome_completed");
+            Some(None) => {
+                after.metadata.remove(key);
             }
+            None => {}
         }
     }
     if before == after {

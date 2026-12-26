@@ -38,6 +38,8 @@ Only one terminal can own the recovery file for a given day. When a lock or writ
 
 The existing `list`, `add`, `edit`, `delete`, `move`, `reposition`, `artifact`, `compare` and `review` commands accept `--date YYYY-MM-DD`. Scheduling edits are for today and future dates. Use `outcome --date` to add voluntary feedback to an earlier day. The standalone `revise`, saved-history `undo` and `redo`, and ActivityWatch `check` commands still operate on today.
 
+Use `deepb outcome BLOCK_ID --date YYYY-MM-DD --actual-duration 45 --interruption-minutes 15 --completed true` to report 45 minutes of work and 15 minutes of interruptions. Omit unknown fields. Use `--interruption-minutes 0` for no interruptions or `--clear-interruption-minutes` to remove a report.
+
 `deepb replan` reads one [ReplanRequest](../openapi.json) from standard input. It previews by default. Add `--apply` to commit. A local block ID can refer to a newly created block later in the same request. The server assigns persistent IDs and timestamps on save.
 
 ```bash

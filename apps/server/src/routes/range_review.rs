@@ -42,7 +42,7 @@ pub async fn calendar(
 
 #[derive(Deserialize)]
 pub struct EstimateQuery {
-    project: String,
+    project: Option<String>,
     minutes: u16,
 }
 pub async fn estimate(
@@ -52,7 +52,7 @@ pub async fn estimate(
     state
         .io(move |s| {
             s.planning_store()?
-                .project_estimate(&query.project, query.minutes)
+                .project_estimate(query.project.as_deref(), query.minutes)
         })
         .await
         .map(Json)

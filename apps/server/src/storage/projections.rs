@@ -108,10 +108,10 @@ impl PlanningStore {
 impl PlanningStore {
     pub fn project_estimate(
         &self,
-        project: &str,
+        project: Option<&str>,
         minutes: u16,
     ) -> AppResult<crate::estimates::Estimate> {
-        if project.trim().is_empty() || !(1..=1440).contains(&minutes) {
+        if project.is_some_and(|id| id.trim().is_empty()) || !(1..=1440).contains(&minutes) {
             return Err(crate::error::AppError::BadRequest(
                 crate::messages::task_details(),
             ));

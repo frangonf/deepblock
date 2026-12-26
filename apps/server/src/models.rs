@@ -384,6 +384,12 @@ pub struct BlockOutcomeRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub completed: Option<Option<bool>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_nullable",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub interruption_minutes: Option<Option<u16>>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

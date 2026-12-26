@@ -157,11 +157,19 @@
     "dismiss": "Close comparison",
     "unavailable": "History is unavailable. Your original estimate still applies.",
     "source": "{{start}} – {{end}} · You reported time for {{reported}} of {{eligible}} project blocks across {{days}} days.",
-    "insufficient": "A suggestion needs at least three reports across two days.",
-    "basis": "Reported time divided by planned time had a median of {{ratio}}×. Your task estimate is {{time}}.",
+    "insufficient": "Needs 3 reports over at least 2 days.",
+    "basis": "Each preview multiplies your {{time}} estimate by the median ratio of reported to planned minutes. The interruption option requires both entries, even for zero.",
     "try": "Preview {{time}}",
     "restore": "Use original {{time}}",
-    "hint": "Only the proposed slots change. Your task and saved plans stay as they are."
+    "hint": "Only the proposed slots change. Your task and saved plans stay as they are.",
+    "unassigned": "Compare work without a project",
+    "unassignedSource": "{{start}} – {{end}} · You reported time for {{reported}} of {{eligible}} blocks without a project across {{days}} days.",
+    "finished": "Completed work",
+    "interruptions": "Completed work + interruptions",
+    "all": "All reported work, even if unfinished",
+    "coverage": "Reports · {{reported}} · Days · {{days}}",
+    "ratio": "Median · {{ratio}}×",
+    "unchanged": "No different estimate in the 15–1440 min range."
   },
   "quickCapture": {
     "title": "Quick capture",
@@ -463,7 +471,7 @@
     "notRecorded": "Not recorded",
     "saveOutcome": "Save outcome",
     "recordOutcomes": "Record outcomes",
-    "outcomeHint": "Optional actual minutes, self-rated focus and completion for each block. Saving does not change the schedule.",
+    "outcomeHint": "Optionally report work and interruption minutes, focus and completion. Saving leaves your schedule intact.",
     "loadingBlocks": "Loading blocks…",
     "couldNotLoadBlocks": "Could not load blocks:",
     "emptyOutcomes": "No planned blocks to reflect on.",
@@ -494,7 +502,10 @@
     "rangeCoverage": "{{reported}} of {{total}} blocks have reported minutes; {{rated}} have a self-rated focus score.",
     "rangeCompletion": "Completion reported for {{reported}} blocks ({{completed}} completed).",
     "coverage_one": "{{observed}} of {{count}} block has recorded duration or focus evidence.",
-    "coverage_other": "{{observed}} of {{count}} blocks have recorded duration or focus evidence."
+    "coverage_other": "{{observed}} of {{count}} blocks have recorded duration or focus evidence.",
+    "interruptionMinutes": "Interruption minutes",
+    "interruptionSummary": "Interruptions · {{time}}",
+    "interruptionHint": "Report interruptions separately from work time. Enter 0 for none or leave blank if unknown."
   },
   "dialog": {
     "closeDialog": "Close dialog"
@@ -772,6 +783,7 @@
     "start_time_drift": "start time drift",
     "overrun": "overrun",
     "duration": "duration",
+    "interruption_minutes": "interruption minutes",
     "actual_duration": "actual duration",
     "focus_rating": "focus rating",
     "label": "label",
