@@ -38,7 +38,16 @@ To turn an event into a block, choose **Copy to planner** beside it and save the
 
 If a selected day has an unsaved draft, resolve it in Planner first. If the task or a day in the reviewed period changes, review the updated suggestions before saving. A failed batch leaves every day unchanged. If a reply is lost, the app checks each selected day for the exact blocks from that review. If it cannot confirm the result, check the selected dates before trying again.
 
-Only saved, linked blocks in the visible period count toward the estimate. Sessions follow your block limits and stay between 15 and 480 minutes, so a short remainder may be rounded up.
+Upcoming task sessions on **all dates** count toward the estimate, even outside the open week or month. The ordinary preview respects your block limits and stays between 15 and 480 minutes per session. A short remainder may be rounded up.
+
+## Recover after missing part of the week
+
+1. Select the estimated task in Week or Month. Check [Task progress across all dates](../features/task-board.md#check-progress-across-dates). Once a session has started or has a report, confirm the remaining minutes before adding more days.
+2. Enter how much work you believe remains, including work with a future time slot. For example, a six-hour task has one reported hour, a missed session and two hours booked next week. Confirming five hours leaves three hours to schedule. An unreported session never counts as completed work.
+3. When two options fit, compare **Finish sooner** and **Balance sessions**. The first uses the earliest days that can fit the work. The second tries to divide it more evenly, aiming for three days when possible. Both respect your hours, saved blocks, loaded events and the time already elapsed today.
+4. Review the actual dates, select the sessions you want and choose **Save all sessions**. Your earlier plans and original task estimate stay unchanged. If a date or linked session changes before the save, review the updated task again.
+
+Recovery never adds time beyond the shortfall. If a session is below your minimum or the week is too full, the preview shows any unscheduled minutes. Choose another period or adjust your hours. Changing the estimate or the linked sessions clears your confirmation.
 
 ## What a calendar file may contain
 

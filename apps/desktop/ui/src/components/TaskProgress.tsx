@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { taskProgress } from '@/lib/task-progress';
@@ -8,12 +8,13 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 
 type Props = {
+  children?: (remaining: number) => ReactNode;
   progress: ReturnType<typeof taskProgress>;
   estimate: number;
   timeFormat: '12h' | '24h';
 };
 
-export function TaskProgress({ progress, estimate, timeFormat }: Props) {
+export function TaskProgress({ progress, estimate, timeFormat, children }: Props) {
   const { t } = useTranslation();
   const { rows, reported, unreported, upcoming, needsReview } = progress;
   // Actual duration is evidence for an editable suggestion. Only an explicit
@@ -21,7 +22,8 @@ export function TaskProgress({ progress, estimate, timeFormat }: Props) {
   const [minutes, setMinutes] = useState(String(Math.max(0, estimate - (reported ?? 0))));
   const [confirmed, setConfirmed] = useState<number>();
   const valid = minutes.trim() !== '' && Number.isInteger(Number(minutes)) && Number(minutes) >= 0 && Number(minutes) <= 1440;
-  return (
+  if (!rows.length) return children?.(estimate) ?? null;
+  return (<>
     <section aria-label={t('taskProgress.title')} className="grid gap-3 rounded border border-line p-3 text-sm">
       <h2 className="font-medium">{t('taskProgress.title')}</h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -72,5 +74,6 @@ export function TaskProgress({ progress, estimate, timeFormat }: Props) {
         </p>}
       </>}
     </section>
-  );
+    {!needsReview ? children?.(estimate) : confirmed !== undefined && children?.(confirmed)}
+  </>);
 }

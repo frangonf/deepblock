@@ -4,6 +4,7 @@ mod projections;
 mod task_progress;
 pub use projections::Calendar;
 pub use task_progress::TaskProgress;
+pub(crate) use task_progress::check_task_progress;
 mod revisions;
 #[cfg(test)]
 mod snapshot_tests;
@@ -477,9 +478,11 @@ impl PlanningStore {
         changes: &[(DayPlan, usize)],
         id: &str,
         operation: groups::Operation<'_>,
+        guard: impl FnOnce(&rusqlite::Transaction<'_>) -> AppResult<()>,
     ) -> AppResult<()> {
         let mut connection = self.lock()?;
         let tx = connection.transaction()?;
+        guard(&tx)?;
         groups::record(&tx, id, operation, changes)?;
         for (plan, position) in changes {
             validate_date_param(&plan.date)?;

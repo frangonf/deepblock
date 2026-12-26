@@ -98,6 +98,7 @@ it('lets the user back out and get a new preview without silently changing the s
 it.each([
   ['calendar refresh', { overlay: { ...props.overlay } }],
   ['modified plan', { calendar: { [monday]: [] } }],
+  ['change to linked work outside this week', { progress_fingerprint: 'changed' }],
   ['changed task', { task: { ...task, label: 'Revised' } }],
 ] satisfies [string, Partial<React.ComponentProps<typeof WeeklySessions>>][])('requires another review after a %s', async (_, changed) => {
   const { calls, rerender } = setup();
