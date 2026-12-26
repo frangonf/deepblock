@@ -957,6 +957,26 @@
     "planned": "Planned for this day",
     "all": "All projects"
   },
+  "taskProgress": {
+    "title": "Task progress across all dates",
+    "estimate": "Estimate",
+    "reported": "Reported time",
+    "unreported": "Sessions missing time",
+    "upcoming": "Still scheduled",
+    "history": "Review linked sessions",
+    "planned": "{{time}} planned",
+    "future": "Upcoming",
+    "active": "Scheduled now",
+    "unknown": "Not reported",
+    "actual": "{{time}} reported",
+    "done": "Completed",
+    "partial": "Incomplete",
+    "hint": "Check how much work is left, including upcoming sessions. The suggestion subtracts only reported minutes. Confirming changes this preview only.",
+    "remaining": "Remaining effort in minutes",
+    "confirm": "Confirm remaining effort",
+    "shortfall": "Still to schedule · {{time}}",
+    "failed": "Could not check the task’s linked sessions."
+  },
   "capacity": {
     "url": "HTTPS or WebCal feed address",
     "load": "Fetch once",

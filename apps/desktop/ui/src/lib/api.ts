@@ -354,6 +354,20 @@ export function getProjectEstimate(project: string, minutes: number, signal: Abo
   return apiFetch<ProjectEstimate>(`/review/estimate?${params}`, { signal });
 }
 
+export type LinkedSession = {
+  id: string;
+  date: string;
+  start: string;
+  duration: number;
+  actual_duration: number | null;
+  completed: boolean | null;
+};
+
+export function getTaskProgress(task: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ task_id: task });
+  return apiFetch<{ sessions: LinkedSession[]; fingerprint: string }>('/plan/task-progress?' + params, { signal });
+}
+
 type CalendarBlock = Pick<Block, 'id' | 'label' | 'start' | 'duration'> & { task_id?: string };
 export function getCalendar(start: string, end: string, signal: AbortSignal) {
   return apiFetch<Record<string, CalendarBlock[]>>(`/plan/calendar?${new URLSearchParams({ start, end })}`, { signal });
