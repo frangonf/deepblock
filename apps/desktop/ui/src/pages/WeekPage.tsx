@@ -15,6 +15,7 @@ import { getCalendar, getBacklog, getProjectEstimate } from '@/lib/api';
 import { formatTime, parseTime, formatNumber, formatMinutes, shiftDate, todayString } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { WeeklySessions } from '@/components/WeeklySessions';
 
 export function WeekPage() {
   const { t } = useTranslation();
@@ -195,39 +196,20 @@ export function WeekPage() {
           ))}
         </section>
       )}
-      {task && spread && (
-        <details className="rounded border border-line p-3 text-sm">
-          <summary className="cursor-pointer">{t('capacity.spread')}</summary>
-          <p className="my-2">
-            {t('capacity.breakdown', {
-              estimate: formatMinutes(estimate ?? 0),
-              linked: formatMinutes(linked),
-              remaining: formatMinutes(spread.remaining),
-            })}
-          </p>
-          <p className="text-muted">{t('capacity.separate')}</p>
-          <ol className="mt-2 grid gap-2">
-            {spread.sessions.map((item) => (
-              <li key={item.date}>
-                <Link
-                  className="underline"
-                  to={
-                    '/planner?' +
-                    new URLSearchParams({
-                      date: item.date,
-                      scheduleTask: task.id,
-                      start: formatTime(item.start),
-                      duration: String(item.duration),
-                    })
-                  }
-                >
-                  {dayFormat.format(new Date(item.date + 'T12:00:00'))} · {formatTime(item.start)} ·{' '}
-                  {formatMinutes(item.duration)}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </details>
+      {task && spread && estimate && calendar.data && !backlog.error && (
+        <WeeklySessions
+          key={[task.id, first, last, from, until, estimate].join('/')}
+          task={task}
+          first={first}
+          last={last}
+          estimate={estimate}
+          linked={linked}
+          sessions={spread.sessions}
+          dayFormat={dayFormat}
+          timeFormat={config?.time_format ?? '24h'}
+          calendar={calendar.data}
+          overlay={overlay}
+        />
       )}
       <p role="status" className="text-sm text-muted">
         {!calendar.data || calendar.error

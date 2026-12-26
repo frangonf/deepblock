@@ -403,6 +403,21 @@ export function scheduleBlock(proposal: ScheduleProposal, fingerprint?: string) 
   });
 }
 
+export type SessionProposal = {
+  submission_id: string;
+  task: BacklogItem;
+  first: string;
+  last: string;
+  sessions: { date: string; start: string; duration: number }[];
+};
+
+export function scheduleSessions(proposal: SessionProposal, fingerprint?: string) {
+  return apiFetch<{ fingerprint: string; block_ids: Record<string, string> }>('/plan/sessions', {
+    method: 'POST',
+    body: JSON.stringify({ proposal, mode: fingerprint === undefined ? 'preview' : 'commit', fingerprint }),
+  });
+}
+
 export type RestoreRequest = {
   block_ids?: string[];
   base_revision: Revision;
