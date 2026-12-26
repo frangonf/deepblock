@@ -84,6 +84,10 @@ async fn execute(cli: Cli) -> Result<()> {
             let client = DeepBlockClient::new(client_base_url().await?);
             planning::capacity(&client, date, through, &from, &until).await?;
         }
+        Command::Proposals { command } => {
+            let client = DeepBlockClient::new(client_base_url().await?);
+            planning::proposals(&client, command).await?;
+        }
         Command::Sessions { apply } => {
             let client = DeepBlockClient::new(client_base_url().await?);
             planning::sessions(&client, apply).await?;

@@ -27,6 +27,8 @@ Check the task's estimate, waiting state, dependencies and minutes already sched
 
 Send `deepb --json sessions` an object with `first`, `last`, a fresh `submission_id`, `agent`, the full `task` and a `sessions` array of `{date,start,duration}` entries, at most one per date. Review the dates and total minutes. Pass the exact preview to `deepb --json sessions --apply` to save all selected dates together.
 
+If the user asks to send a proposal for human review and the server advertises `session_proposals`, send that same input object to `deepb --json proposals submit` instead. Keep its inbox ID and check `deepb --json proposals show ID` if needed. If MCP grants `submit_sessions`, provide the task ID as `task_id` instead of the full task and omit `agent`. Report the resulting status. Submission alone schedules nothing. Do not also apply the sessions.
+
 ## Resolve an uncertain outcome
 
 On a nonzero exit check stderr for `error.code` and `error.detail_code`. After a conflict read the current state and reconcile the requested changes. If the dataset changed, establish which dataset the user intends before proceeding.

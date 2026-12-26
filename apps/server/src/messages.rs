@@ -774,3 +774,24 @@ message!(
     "Restored selected changes from revision {id}",
     "Cambios seleccionados restaurados desde la versión {id}"
 );
+
+message!(
+    proposal_missing(),
+    "Proposal not found",
+    "No se encontró la propuesta"
+);
+message!(
+    proposal_closed(),
+    "This proposal has expired or was already decided. Refresh the inbox",
+    "La propuesta ha caducado o ya se ha resuelto. Actualiza la bandeja"
+);
+message!(
+    proposal_limit(),
+    "Review pending proposals before adding more",
+    "Revisa las propuestas pendientes antes de añadir más"
+);
+message!(
+    proposal_elapsed(),
+    "Choose a future start for each proposed session",
+    "Elige un inicio futuro para cada sesión propuesta"
+);
