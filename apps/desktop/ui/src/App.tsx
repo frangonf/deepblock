@@ -16,6 +16,7 @@ import {
   BarChart4,
   Radio,
   CalendarDays,
+  Inbox,
   BookOpenText,
   KanbanSquare,
   LayoutGrid,
@@ -30,6 +31,7 @@ import {
   initializeDataset,
   refreshDatasetIdentity,
   getMode,
+  getProposalCount,
   getWsUrl,
   setMode,
   type InteractionMode,
@@ -47,6 +49,7 @@ const loadPlanner = () => import('@/pages/PlannerPage').then((module) => ({ defa
 const PlannerPage = lazy(loadPlanner);
 const RecordingPage = lazy(() => import('@/pages/RecordingPage').then(module => ({ default: module.RecordingPage })));
 const WeekPage = lazy(() => import('@/pages/WeekPage').then(module => ({ default: module.WeekPage })));
+const ProposalsPage = lazy(() => import('@/pages/ProposalsPage').then(module => ({ default: module.ProposalsPage })));
 const ComparePage = lazy(() => import('@/pages/ComparePage').then((module) => ({ default: module.ComparePage })));
 const RealityPage = lazy(() => import('@/pages/RealityPage').then((module) => ({ default: module.RealityPage })));
 const ReviewPage = lazy(() => import('@/pages/ReviewPage').then((module) => ({ default: module.ReviewPage })));
@@ -66,6 +69,7 @@ function routeTitle(pathname: string) {
   switch (pathname) {
     case '/recording': return translate('record.title');
     case '/week': return translate('week.title');
+    case '/proposals': return translate('proposals.title');
     case '/compare':
       return translate('app.compareRevisions');
     case '/reality':
@@ -93,6 +97,7 @@ function DatasetApp() {
   const navItems: NavItem[] = [
     { to: '/planner', label: t('app.planner'), icon: LayoutGrid },
     { to: '/week', label: t('week.title'), icon: CalendarDays },
+    { to: '/proposals', label: t('proposals.title'), icon: Inbox },
     { to: '/compare', label: t('app.compare'), icon: ArrowLeftRight },
     { to: '/reality', label: t('app.reality'), icon: Activity },
     { to: '/review', label: t('app.review'), icon: BarChart4 },
@@ -107,6 +112,11 @@ function DatasetApp() {
   const location = useLocation();
   const [selectedDate] = useSelectedDate();
   const queryClient = useQueryClient();
+  // Only request the count here. The private task and schedule details stay on the review page.
+  const proposalCount = useQuery({
+    queryKey: ['proposals', 'count'], queryFn: ({ signal }) => getProposalCount(signal),
+    retry: false, refetchOnWindowFocus: true, refetchInterval: query => query.state.data?.pending ? 60_000 : false,
+  });
   const modeQuery = useQuery({ queryKey: ['mode'], queryFn: getMode });
   const configQuery = useConfig();
   const distributionQuery = useDesktopDistribution();
@@ -159,7 +169,9 @@ function DatasetApp() {
           hasConnectedOnce = true;
           disconnectToastShown = false;
           reconnectDelayMs = 250;
-          if (isReconnect) {
+          if (!isReconnect) {
+            void queryClient.invalidateQueries({ queryKey: ['proposals'] });
+          } else {
             void refreshDatasetIdentity().then(() => queryClient.invalidateQueries()).catch(() => currentSocket.close());
           }
         };
@@ -176,7 +188,9 @@ function DatasetApp() {
           if (payload.event === 'dataset_replaced') void refreshDatasetIdentity().catch(() => {});
           if (payload.event === 'refresh') {
             const date = payload.date;
-            if (date) {
+            if (payload.type === 'proposals_changed') {
+              void queryClient.invalidateQueries({ queryKey: ['proposals'] });
+            } else if (date) {
               void queryClient.invalidateQueries({ predicate: q => affectedByDay(q.queryKey, date) });
             } else if (payload.type?.startsWith('backlog_')) {
               void queryClient.invalidateQueries({ queryKey: ['backlog'] });
@@ -229,7 +243,7 @@ function DatasetApp() {
     distributionQuery.data?.activitywatch.enabled && distributionQuery.data?.activitywatch.server_reachable,
   );
   if (activityWatchAvailable) {
-    navItems.splice(3, 0, { to: '/activitywatch', label: 'ActivityWatch', icon: Monitor });
+    navItems.splice(4, 0, { to: '/activitywatch', label: 'ActivityWatch', icon: Monitor });
   }
   return (
     <div className="app-shell">
@@ -266,6 +280,12 @@ function DatasetApp() {
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 {label}
+                {to === '/proposals' && !proposalCount.error && !!proposalCount.data?.pending && (
+                  <span className="relative ml-auto rounded-full bg-accent px-2 py-0.5 text-xs font-medium tabular-nums text-on-action">
+                    <span aria-hidden="true">{proposalCount.data.pending}</span>
+                    <span className="sr-only">{t('proposals.pendingCount', { count: proposalCount.data.pending })}</span>
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -278,6 +298,7 @@ function DatasetApp() {
               <Route path="/planner" element={<PlannerPage focusTime={currentMode === 'focus' ? now : undefined} />} />
               {isTauriRuntime() && <Route path="/recording" element={<RecordingPage />} />}
               <Route path="/week" element={<WeekPage />} />
+              <Route path="/proposals" element={<ProposalsPage />} />
               <Route path="/compare" element={<ComparePage />} />
               <Route path="/reality" element={<RealityPage />} />
               <Route path="/review" element={<ReviewPage />} />
