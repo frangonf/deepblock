@@ -677,6 +677,26 @@ message!(
     "The proposal or a day has changed. Preview again before saving.",
     "La propuesta o un día ha cambiado. Vuelve a previsualizar antes de guardar."
 );
+message!(
+    session_dates(),
+    "Choose one session per selected day, starting today or later, within the displayed week or month.",
+    "Elige una sesión por día seleccionado, a partir de hoy, dentro de la semana o el mes que se muestra."
+);
+message!(
+    session_duration(minimum, maximum),
+    "Choose a session of {minimum} to {maximum} minutes.",
+    "Elige una sesión de entre {minimum} y {maximum} minutos."
+);
+message!(
+    session_task(),
+    "Choose an estimated task that is ready to start.",
+    "Elige una tarea con estimación que esté lista para empezar."
+);
+message!(
+    session_reason(label),
+    "Scheduled a session for {label}",
+    "Sesión programada para {label}"
+);
 message!(schedule_move(date), "Moved to {date}", "Movido al {date}");
 message!(
     schedule_from(date),
