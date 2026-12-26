@@ -49,7 +49,9 @@ function CalendarChanges({ comparison }: { comparison: ReturnType<typeof compare
   );
 }
 
-export function CalendarContext({ first, last, report }: { first: string; last: string; report: (events: CalendarWindow) => void }) {
+export function CalendarContext({ first, last, report, localReview = false }: {
+  first: string; last: string; report: (events: CalendarWindow) => void; localReview?: boolean;
+}) {
   const { t } = useTranslation();
   const [source, setSource] = useState<Source>();
   const [state, setState] = useState<{ file: File; first: string; last: string; snapshot?: CalendarSnapshot; partial: boolean }>();
@@ -133,6 +135,21 @@ export function CalendarContext({ first, last, report }: { first: string; last: 
     setUrl('');
     report(undefined);
   }
+  const fileInput = <input disabled={busy} type="file" accept=".ics,text/calendar" className="max-w-full text-sm" aria-label={t('calendar.file')}
+    onChange={event => loadFile(event.currentTarget, false)} />;
+  const status = <>
+    {busy && <p role="status">{t('calendar.loading')}</p>}
+    {failed && <p role="alert">{t('capacity.failed')}</p>}
+    {!busy && !failed && current && !snapshot && <p role="alert">
+      {t(current.partial ? 'calendarRefresh.partial' : 'calendar.failed')}
+    </p>}
+  </>;
+  if (localReview) return <div className="grid gap-1">
+    <label className="grid gap-1">{t('workContext.file')}{fileInput}</label>
+    {status}
+    {snapshot && <p role="status">{t('workContext.events', { count: snapshot.events.length })}</p>}
+    {source && <Button variant="ghost" className="justify-self-start" onClick={remove}>{t('calendar.clear')}</Button>}
+  </div>;
   const controls = (
     <>
       <form className="my-3 flex flex-wrap gap-2" onSubmit={event => {
@@ -143,8 +160,7 @@ export function CalendarContext({ first, last, report }: { first: string; last: 
           placeholder={t('capacity.url')} aria-label={t('capacity.url')} value={url} onChange={event => setUrl(event.target.value)} />
         <Button variant="outline" type="submit" disabled={!url.trim() || busy}>{t('capacity.load')}</Button>
       </form>
-      <input disabled={busy} type="file" accept=".ics,text/calendar" className="max-w-full text-sm" aria-label={t('calendar.file')}
-        onChange={event => loadFile(event.currentTarget, false)} />
+      {fileInput}
     </>
   );
   return <details className="rounded border border-line p-4">
@@ -172,11 +188,7 @@ export function CalendarContext({ first, last, report }: { first: string; last: 
       {controls}
       {(source || failed || loading) && <Button variant="ghost" onClick={remove}>{t('calendar.clear')}</Button>}
     </>}
-    {busy && <p role="status">{t('calendar.loading')}</p>}
-    {failed && <p role="alert">{t('capacity.failed')}</p>}
-    {!busy && !failed && current && !snapshot && <p role="alert">
-      {t(current.partial ? 'calendarRefresh.partial' : 'calendar.failed')}
-    </p>}
+    {status}
     {snapshot && previous && <CalendarChanges comparison={compareCalendars(previous.snapshot, snapshot)} />}
     {snapshot && (!snapshot.events.length ? <p role="status">{t('calendar.empty')}</p>
       : <ul>{snapshot.events.map(({ date, start, duration, label }, index) =>
