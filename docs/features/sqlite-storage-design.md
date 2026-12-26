@@ -151,7 +151,7 @@ on search so external edits are immediately visible.
 
 The first open of a version 5 database installs `replan_receipts` in one transaction. Earlier layouts upgrade through the same steps. **Back up before upgrading.** An older server such as 1.0.0-rc.2 will reject this database. Use a separate data root for testing and a pre-upgrade backup to roll back.
 
-The receipt key is the date and client submission ID within the current dataset. The value is a digest of the parsed operations, copy mode and reason. Receipts commit with the day, survive restart and undo, and have no time-based expiry. The day lock covers the lookup and commit. History navigation cannot recreate an undone edit by retrying its ID.
+The receipt key is the date and client submission ID within the current dataset. The value is a digest of the parsed operations, copy mode, reason and optional agent label. Requests without a label retain their original digest. Receipts commit with the day, survive restart and undo, and have no time-based expiry. The day lock covers the lookup and commit. History navigation cannot recreate an undone edit by retrying its ID.
 
 Receipts are local operational data. Replacing the dataset deletes them with the old days. Portable exports retain change logs without these fingerprints. A submission ID already present in an imported or legacy log cannot be replayed automatically. Review the saved plan first.
 

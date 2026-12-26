@@ -17,6 +17,14 @@ async fn examples_and_rejections_match_the_router() {
     let example = |path: &str, method: &str| {
         doc["paths"][path][method]["requestBody"]["content"]["application/json"]["example"].clone()
     };
+    let (status, storage) = request(&router, "GET", "/storage/status", None).await;
+    assert_eq!(status, 200);
+    let advertised = &doc["paths"]["/storage/status"]["get"]["responses"]["200"]["content"]["application/json"]
+        ["example"]["capabilities"];
+    assert_eq!(&storage["capabilities"], advertised);
+    for flag in ["replan_receipts", "agent_attribution"] {
+        assert!(advertised.as_array().unwrap().contains(&json!(flag)));
+    }
     let patch = example("/config", "patch");
     let (status, config) = request(&router, "PATCH", "/config", Some(patch)).await;
     assert_eq!(status, 200);
