@@ -177,3 +177,11 @@ local dataset generations and WebSocket sequence numbers have different
 lifetimes and cannot serve as cross-device identities. Keep reconciliation
 outside the planning transaction and submit any accepted change through
 the ordinary revision API. No replication worker is installed.
+
+## Multi-day receipts in schema 7
+
+Every committed move, repeat or set of task sessions writes one local receipt in the same SQLite transaction as the changed days, their undo entries, search projections and intentions. The preview fingerprint is its ID. It includes the dataset generation and the last group touching each reviewed day. Even after day-level undo restores an identical schedule, an old preview cannot be reused. A session submission ID is single-use within one dataset.
+
+The receipt keeps the date, revision letters and changed blocks for each affected day. Unchanged blocks and skipped dates are omitted. An interrupted or failed write cannot leave a receipt without its changes. The history is independent of the bounded undo stack and lasts until dataset replacement. Portable exports preserve the schedules and logged labels but exclude these local recovery records.
+
+Opening an older database upgrades it in place. Keep a backup before upgrading and test against a separate data directory. RC2 cannot open the upgraded database.

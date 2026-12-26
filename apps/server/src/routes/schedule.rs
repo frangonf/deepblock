@@ -15,6 +15,7 @@ use crate::{
     models::{Block, BlockStatus, DayPlan, now_timestamp, today_string, validate_date_param},
     revision::normalize_blocks,
     state::AppState,
+    storage::groups::Operation,
 };
 
 #[derive(Deserialize, Serialize, PartialEq)]
@@ -222,10 +223,17 @@ pub(super) fn reviewed_heads(
 ) -> AppResult<(Heads, String)> {
     let store = state.planning_store()?;
     let mut heads = BTreeMap::new();
+    let mut groups = Vec::with_capacity(dates.len());
     for day in dates {
+        groups.push(store.last_group(&day)?);
         heads.insert(day.clone(), store.load_active(&day)?);
     }
-    let fingerprint = digest(&serde_json::to_vec(&(proposal, &heads))?);
+    let fingerprint = digest(&serde_json::to_vec(&(
+        store.generation()?,
+        proposal,
+        &heads,
+        groups,
+    ))?);
     if let Mode::Commit {
         fingerprint: expected,
     } = mode
@@ -236,8 +244,15 @@ pub(super) fn reviewed_heads(
     Ok((heads, fingerprint))
 }
 
-pub(super) fn commit(state: &AppState, changes: &[(DayPlan, usize)]) -> AppResult<()> {
-    state.planning_store()?.append_heads(changes)?;
+pub(super) fn commit(
+    state: &AppState,
+    changes: &[(DayPlan, usize)],
+    id: &str,
+    operation: Operation<'_>,
+) -> AppResult<()> {
+    state
+        .planning_store()?
+        .append_heads(changes, id, operation)?;
     for (day, _) in changes {
         state.events.send_day("plan_revised", &day.date);
     }
@@ -298,7 +313,11 @@ pub(super) async fn schedule(
                 if blocked || changes.is_empty() {
                     return Err(AppError::Conflict(messages::schedule_conflict()));
                 }
-                commit(&state, &changes)?;
+                let operation = match proposal.kind {
+                    Kind::Move => Operation::Move,
+                    Kind::Repeat => Operation::Repeat,
+                };
+                commit(&state, &changes, &fingerprint, operation)?;
             }
             Ok(Preview {
                 fingerprint,

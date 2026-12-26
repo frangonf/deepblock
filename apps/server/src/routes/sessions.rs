@@ -189,7 +189,15 @@ pub(super) async fn schedule_sessions(
                 changes.push((plan, position));
             }
             if matches!(mode, Mode::Commit { .. }) {
-                schedule::commit(&state, &changes)?;
+                schedule::commit(
+                    &state,
+                    &changes,
+                    &fingerprint,
+                    crate::storage::groups::Operation::Sessions {
+                        submission: &proposal.submission_id,
+                        agent: proposal.agent.as_deref(),
+                    },
+                )?;
             }
             Ok(Json(Preview {
                 fingerprint,
