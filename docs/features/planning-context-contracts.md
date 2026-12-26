@@ -30,21 +30,27 @@ notification; consumers resynchronize through dated snapshot queries.
 
 ## Operation matrix
 
-| Operation               | Dates                                     | Revision behavior                                 | Intent                               | Clear versus omit                        |
-| ----------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
-| UI draft commit         | Today/future                              | First pristine A or one new revision              | New version when changed             | Explicit changed fields                  |
-| Individual CLI/API edit | CLI today; dated API supports valid dates | Existing manual/timed/every_change/never strategy | New version when changed             | Nullable fields distinguish omitted/null |
-| UI context association  | Today/future                              | Existing configured strategy                      | New version when changed             | Omit preserves; null clears              |
-| Notes                   | Any valid date                            | No revision                                       | Preserved                            | Full text replacement                    |
-| Outcome API / dated CLI | Today/past, live blocks                   | No revision                                       | Preserved                            | Omit preserves; null clears              |
-| Undo/redo               | Today                                     | Existing retained history                         | New version when intent changes      | Restores full prior plan                 |
-| Catalog update          | All dates                                 | No scheduling revision                            | Refreshes affected effective context | Full validated catalog replacement       |
+| Operation               | Dates                                | Revision behavior                                 | Intent                               | Clear versus omit                        |
+| ----------------------- | ------------------------------------ | ------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| UI draft commit         | Today/future                         | First pristine A or one new revision              | New version when changed             | Explicit changed fields                  |
+| Individual CLI/API edit | CLI today/future, API any valid date | Existing manual/timed/every_change/never strategy | New version when changed             | Nullable fields distinguish omitted/null |
+| UI context association  | Today/future                         | Existing configured strategy                      | New version when changed             | Omit preserves; null clears              |
+| Notes                   | Any valid date                       | No revision                                       | Preserved                            | Full text replacement                    |
+| Outcome API / dated CLI | Today/past, live blocks              | No revision                                       | Preserved                            | Omit preserves; null clears              |
+| Daily undo/redo         | Today                                | Existing retained history                         | New version when intent changes      | Restores full prior plan                 |
+| Catalog update          | All dates                            | No scheduling revision                            | Refreshes affected effective context | Full validated catalog replacement       |
 
-Dedicated CLI feedback: `deepb outcome BLOCK --date YYYY-MM-DD`, optional
-`--actual-duration`, `--focus-rating`, `--completed`; separate `--clear-*` flags
-produce null and conflict with setting the same field. An empty update is
-rejected. Zero actual minutes is reported evidence; missing minutes is absent
-evidence. Completion alone does not establish time, focus or task execution.
+For dated scheduling edits, use [`--date YYYY-MM-DD`](terminal-planner.md#script-a-revision).
+A [group undo](../how-to/reuse-planned-work.md#undo-a-multi-day-change) appends
+revisions together on affected dates and preserves unrelated changes.
+
+Use `deepb outcome BLOCK --date YYYY-MM-DD` with at least one of
+`--actual-duration`, `--interruption-minutes`, `--focus-rating` or `--completed`.
+Report work and interruptions separately, each in minutes from 0 to 1440.
+Zero is an explicit report. Omitting a field preserves it. A corresponding
+`--clear-*` flag, such as `--clear-interruption-minutes`, sends null and
+conflicts with setting the same field. Completion alone does not establish
+time, focus or task execution.
 
 ## Compatibility fixtures
 

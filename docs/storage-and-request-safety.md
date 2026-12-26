@@ -42,10 +42,15 @@ changes, and creates a recoverable ZIP before committing the new dataset.
 Startup completes or rolls back interrupted replacement. Configuration stays
 local. An unrecovered journal prevents further planning access until recovery.
 
-Planning mutations require the dataset generation header in addition to existing
-revision checks. Missing generations return 428; stale generations return 409.
-The UI reloads after replacement and isolates retained drafts by generation,
-preventing queued or recovered edits from overwriting imported data. See
+Planning mutations require `X-DeepBlock-Dataset-Generation` from `GET /storage/status`
+in addition to revision checks. Missing generations return 428 and stale ones
+return 409. Reload after replacement and review the imported data before
+starting another save. Retained drafts belong to the previous generation.
+
+Exports and pre-import recovery ZIPs preserve plans and their change logs.
+They exclude local save receipts, multi-day transactions and the proposal inbox.
+Replacement clears those records, even when restoring the recovery ZIP.
+An imported submission ID alone cannot verify a retry. See
 [data management](features/data-management-ui.md) for endpoints and limits.
 
 ## Optimistic drafts
@@ -55,7 +60,7 @@ Send the complete active revision as `base_revision` when saving a draft through
 ### Retry a save after a lost reply
 
 1. Choose a fresh `submission_id` (1–64 bytes) for a single save on one date. Keep the same ID, ordered operations, reason, copy mode and optional agent label for any retries. Each operation records the ID in `change_log[].details.submission_id`. The desktop planner checks its own ID before offering draft recovery.
-2. Check the current plan. If the ID is present, your save landed. A matching time alone does not establish that. If you need to repeat the request, send the original payload to the same date and dataset. A verified retry returns HTTP 200 with `X-DeepBlock-Replayed: true` and the **current** plan, including later edits. No new revision, undo point, intent or change notification is created.
+2. Check the original date and dataset for your ID in the change log. Equal block times can come from different saves. To verify a retry, send the original payload to the same date and dataset. A verified retry returns HTTP 200 with `X-DeepBlock-Replayed: true` and the **current** plan, including later edits. No new revision, undo point, intent or change notification is created.
 3. Review any HTTP 409. Reusing the ID for different edits, an undone save or a log entry without a verifiable receipt is a conflict. Only use a fresh ID for a deliberate new save. After a restore or dataset change, check the restored plan before deciding what to submit.
 
 The base is a precondition for a new write. It can change on retry, for example when `deepb replan --apply` reads a new snapshot because its JSON input omitted the base. The CLI and API share the same receipt check. Without an ID, a repeat is a new request. Always include a date when retrying across midnight.
@@ -68,7 +73,14 @@ Fixed time is checked by the browser and terminal planners before they stage an 
 
 ### Schedules across several days
 
-`POST /plan/schedule` previews or commits a move or a repeat over a finite list of dates. The preview lists the start of each copy that already exists in `repeated`. A commit checks the proposal and every affected day again under ordered date locks. It then writes all days, undo snapshots, derived views and intent changes in one transaction. Days in `repeated` stay as they are. A conflict, or a repeat with nothing left to add, returns HTTP 409 and writes nothing. After a lost reply the shared planner previews again to see whether the change landed. See the [planner rules](features/planner-grid-ux.md#move-or-repeat-a-saved-block).
+A preview leaves the schedule unchanged. Commit with the reviewed fingerprint. The server locks dates in order and rechecks the proposal, dataset generation, saved plans and history for the reviewed dates. A stale fingerprint returns HTTP 409. Review again even if the visible times look the same.
+
+- `POST /plan/schedule` [moves or repeats a block](features/planner-grid-ux.md#move-or-repeat-a-saved-block). The preview lists existing copies in `repeated`. Those dates stay unchanged. A repeat with nothing left to add returns HTTP 409 on commit.
+- `GET /plan/week?first=YYYY-MM-DD` reads a week starting Monday. `POST /plan/week` checks all seven days before applying [selected moves](how-to/reuse-planned-work.md#compare-two-versions-of-a-week). Only future, flexible blocks can move. The client checks loaded calendar events.
+- `POST /plan/sessions` and [proposal approval](features/session-proposals.md) also check the task, block settings and reviewed date range. Approval records the decision together with the sessions.
+- `POST /plan/transactions/{id}/undo` previews or commits a [group undo](how-to/reuse-planned-work.md#undo-a-multi-day-change). Restoring one day separately can prevent a later group undo.
+
+Each commit writes the changed days, undo snapshots, derived views, intent changes and a receipt in one SQLite transaction. After a lost reply, [look up the transaction](how-to/reuse-planned-work.md#check-a-multi-day-save) by the preview fingerprint. The receipt confirms that the save committed. Check the current days for later edits.
 
 ### Drafts in the clients
 
@@ -84,7 +96,7 @@ Closing the tab may discard the note buffer. When storage is unavailable, unsave
 
 ## Outcome annotations
 
-`PATCH /blocks/{id}/outcome?date=YYYY-MM-DD` accepts only `actual_duration`, `focus_rating`, and `completed`. Omitted fields preserve previous values; explicit `null` clears them. Actual minutes allow 0–1440, focus ratings 1–5, and completion is a boolean stored in `metadata.outcome_completed`. Future dates, cancelled targets, scheduling fields, and revision-control flags are rejected.
+`PATCH /blocks/{id}/outcome?date=YYYY-MM-DD` accepts `actual_duration` and `interruption_minutes` (0–1440 each), `focus_rating` (1–5) and `completed` (boolean). Report work and interruptions separately. The server stores interruptions in `metadata.outcome_interruption_minutes` and completion in `metadata.outcome_completed`. Omitted fields preserve previous values. Explicit `null` clears a value. A report of zero minutes counts as evidence. Future dates, cancelled targets, scheduling fields, and revision-control flags are rejected.
 
 The dated lock and atomic plan/history/intent transaction also protect outcome writes. They update only the active head's annotations and change log, bypass automatic revision creation, and preserve earlier snapshots and scheduling intent. Historical scheduling remains read-only in the shared UI; its Review page allows voluntary feedback. The form sends only fields changed from its opening snapshot, preserving unrelated concurrent feedback. Concurrent edits to the same outcome field remain last-writer-wins. Completion display falls back to legacy `done` status when no explicit annotation exists; clearing the annotation restores that fallback.
 

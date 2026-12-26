@@ -1,29 +1,28 @@
-# Review the frozen candidate
+# Review the frozen RC2 candidate
 
-Follow these steps to test the [current baseline](../reference/review-baseline.md) with your own hands. Keep the PRs open. Record a separate result for any proposed fix.
+Use the tag below to test the December 23 candidate. Newer development builds also report `1.0.0-rc.2`. Keep results for those builds and the [earlier RC1 review](../reference/review-baseline.md) separate. See the [roadmap](../project-analysis/roadmap-status.md#development-stack) for features available only in the stack.
 
 ## Get the exact source
 
 From a parent directory, create a **new** review checkout. Leave your development checkout and any unsaved changes in place.
 
 ```sh
-git clone --branch ci/release-plain-cargo https://github.com/frangonf/deepblock.git deepblock-review
+git clone --branch v1.0.0-rc.2 --depth 1 https://github.com/frangonf/deepblock.git deepblock-review
 cd deepblock-review
-git switch --detach d7e78964b2be278362b671ce39837c6e6e0bfad6
 git rev-parse HEAD
 git status --short
 ```
 
-Check the full commit against the baseline. The status output should be empty. Follow the [prerequisites](../../README.md#prerequisites) and [installation steps](../../README.md#install) starting **after** the clone. Install dependencies before testing offline.
+Expect [`f1eb600ba77aacb75a784d3387777006c0188771`](https://github.com/frangonf/deepblock/commit/f1eb600ba77aacb75a784d3387777006c0188771) and empty status output. A detached HEAD is expected for a tag. Follow the [prerequisites](../../README.md#prerequisites) and [installation steps](../../README.md#install) starting **after** the clone. Install dependencies before testing offline.
 
 ## Start an isolated planner
 
-Use mock plans and a separate browser profile. If you have existing data, save pending edits, export unsaved drafts separately and keep a [verified backup](../features/storage-portability.md) outside the live directory. Never use your only copy for recovery tests. To review with your own plans, restore that backup into the isolated dataset below. An upgraded dataset cannot be opened by the older version.
+Use mock plans and a separate browser profile. If you have existing data, save pending edits, export unsaved drafts separately and keep a [verified backup](../features/storage-portability.md) outside the live directory. Never use your only copy for recovery tests. RC2 uses database schema 5. The development stack upgrades it to schema 8 on open. Give each build its own directory, browser profile and ports. For a populated RC2 rehearsal, use a copy made with RC2 before the upgrade.
 
-In the review checkout, build the server before setting any data directories. This keeps the toolchain on its usual paths.
+In the review checkout, build the server before setting any data directories. This command puts the executable in this checkout even if you normally use a shared build cache.
 
 ```sh
-mise exec -- cargo build --locked -p deepblock-server
+MBX_DISABLE=1 mise exec -- cargo build --locked -p deepblock-server --target-dir target
 ```
 
 In that terminal start the server with a fresh dataset. Keep the printed directory path so you can reopen it later.
@@ -34,7 +33,7 @@ printf 'Review data in %s\n' "$qa" &&
 XDG_DATA_HOME="$qa/data" XDG_CONFIG_HOME="$qa/config" XDG_STATE_HOME="$qa/state" \
   DEEPBLOCK_SERVER_HOST=127.0.0.1 DEEPBLOCK_SERVER_PORT=8012 \
   DEEPBLOCK_DEV_MODE=1 DEEPBLOCK_DEV_ORIGINS=http://127.0.0.1:5175 \
-  "${CARGO_TARGET_DIR:-target}/debug/deepblock-server"
+  ./target/debug/deepblock-server
 ```
 
 Wait for the server to report `127.0.0.1:8012`. In another terminal at the same checkout, start the frontend.
@@ -49,7 +48,9 @@ Stop each process with Ctrl+C. To reopen the same dataset, set `qa` to the print
 
 ## Retest what changed
 
-Start here if you reviewed the first baseline. Each check covers fixes made since #99.
+First [make a plan and revise it](../tutorials/first-plan.md). Check that the earlier version and a saved daily note survive a restart. In the packaged Mac app, check the [update flow](update-the-mac-app.md) separately. Record the build and platform for each result.
+
+The following regression checks use the original PR numbers for traceability. Run them on the tagged source.
 
 | PRs                    | What to check                                                                                                                                                                                                           |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,7 +68,7 @@ Start here if you reviewed the first baseline. Each check covers fixes made sinc
 
 ## Review in stack order
 
-Review each PR against its immediate base. Use the [combined change](../reference/review-baseline.md) to check interactions across PRs. The ranges below are inclusive and follow dependency order.
+These scenarios group the work from the [original review](../reference/review-baseline.md). Use one RC2 checkout throughout.
 
 | Part | PRs                        | What to check                                                                                                                                                                                                                                                      |
 | ---- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -84,7 +85,7 @@ Use [focused tests](../testing.md) for failures and [the recovery rehearsal](../
 
 Stop testing with real data if you see silent loss, a duplicate revision, a failed restore, a displaced fixed commitment, unexpected recording or an inability to plan offline. Preserve a sanitized reproducer. Keep private plans, notes, exports and recordings out of PR comments.
 
-For each finding record the PR, commit, OS, client, steps, expected and actual behavior, severity and retest result.
+For each finding record the tag, commit, OS, client, steps, expected and actual behavior, severity and retest result. Include the PR number when testing a proposed fix.
 
 Keep the candidate under review while a blocker is unexplained or a required release check has no evidence. At the end, write down:
 

@@ -11,14 +11,17 @@ Use **Settings → Data** for live ZIP export, previewed replacement and recover
 See [Data management UI](data-management-ui.md) for contents, confirmation,
 client generation checks and failure recovery.
 
-Stop the server/desktop storage owner before these offline CLI operations:
+Stop the server or desktop app before using the offline CLI. **Back up with
+the old CLI before upgrading.** Running export or backup with the new CLI
+opens the source database and upgrades it in place to schema 8. RC2 cannot
+reopen the upgraded database.
 
 ```sh
 deepb storage export /absolute/path/plan-export.zip
 deepb storage export-text /absolute/path/plain-folder
 deepb storage import /absolute/path/plain-folder /absolute/path/another-installation
 deepb storage backup /absolute/path/new-backup-directory
-deepb storage import /absolute/path/plan-export.zip /absolute/path/new-installation
+deepb storage import /absolute/path/plan-export.zip /absolute/path/zip-installation
 deepb storage restore /absolute/path/new-backup-directory /absolute/path/new-installation
 ```
 
@@ -35,11 +38,16 @@ single-file JSON for small datasets. Use ZIP for the desktop restore preview.
 ZIP export stores Markdown and TOML as separate entries with a checksummed
 manifest; `.json` exports retain legacy embedded-note compatibility. Export
 includes versioned structured data, retained undo/redo and intent history,
-managed daily Markdown notes and existing TOML settings. Backup additionally
-uses SQLite's backup API to produce a consistent database and verifies it against
-the manifest during restoration. External artifacts/content remain references;
-their contents are not included. Runtime PID/endpoint/lock records and browser
-session drafts are excluded. Existing destinations are refused.
+managed daily Markdown notes and existing TOML settings. External artifacts
+remain references. Exports exclude runtime files, browser drafts, retry
+receipts, multi-day transactions and the [proposal inbox](session-proposals.md).
+Existing destinations are refused.
+
+`deepb storage backup` saves both a SQLite snapshot and a portable manifest.
+`deepb storage restore` checks the snapshot's integrity and compares its days,
+resources and intents with the manifest. It then builds a fresh database from
+the manifest. Local receipts, multi-day transaction history and inbox entries
+in the snapshot do not carry over. Saved sessions and change logs do.
 
 DeepBlock manages only regular files named `YYYY-MM-DD.md` for valid calendar
 dates in the notes directory. Search, migration, export and replacement ignore
