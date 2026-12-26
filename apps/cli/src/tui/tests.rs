@@ -153,14 +153,7 @@ async fn replacing_even_an_identical_dataset_invalidates_the_terminal_session() 
     let old = store.export(&state.paths).unwrap();
     replacement::replace(&state.paths, store, old).unwrap();
     let error = client.replan(date, &planner.request()).await.unwrap_err();
-    assert_eq!(
-        error
-            .downcast_ref::<reqwest::Error>()
-            .unwrap()
-            .status()
-            .unwrap(),
-        409
-    );
+    assert_eq!(crate::client::error_status(&error), Some(409));
     assert!(planner.dirty());
     assert!(
         state.load_plan(date).unwrap().revisions[0]

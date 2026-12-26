@@ -143,6 +143,10 @@ run = "mise run start:server"
 description = "Run production Rust server on its configured loopback port"
 run = "cargo run --locked --release -p deepblock-server"
 
+[tasks."install:cli"]
+description = "Install the locked Rust deepb executable under Cargo's bin directory"
+run = "cargo install --locked --path apps/cli"
+
 [tasks."start:cli"]
 description = "Run Rust CLI help"
 run = "cargo run --release -p deepblock-cli -- --help"

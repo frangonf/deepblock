@@ -48,6 +48,32 @@ For separate preview and apply commands, include the same `base_revision` object
 
 `deepb restore-revision A --date YYYY-MM-DD` previews restoring a saved schedule. Use `--block ID` to limit the preview to a single block, repeating that option for additional IDs. An ID that only exists in the current revision selects its removal. Omit the option for a full restore. Use `--apply` to append the restored schedule. Each invocation resolves the requested source and active snapshots from the server. Existing evidence and fixed commitments follow the browser's [restore rules](planner-grid-ux.md#restore-an-earlier-schedule).
 
+## Review a batch and keep its receipt
+
+Check the `deepb --json status` capabilities list before planning. The optional receipt flow requires a backend that advertises `replan_receipts` in `GET /storage/status`. Tagged RC2 lacks this capability. Use a separate data directory for development builds because RC2 cannot reopen schema 6. A version string alone does not distinguish these builds.
+
+This example prepares an edit for a future date. The CLI generates a submission ID if you omit it, pins the current dataset and fills in the full base revision if needed. If you have already read the plan, pass its active revision as `base_revision` to detect edits since that read. The optional `agent` field is a [self-reported label](openapi-contract.md#agent-attribution).
+
+```sh
+review=$(mktemp)
+printf '%s\n' '{"agent":"planning-helper","operations":[{"op":"create","label":"Read","type":"focus","start":"09:00","duration":30}]}' |
+  deepb --json replan --receipt --date 2099-03-15 > "$review"
+jq '.preview.revisions[-1].blocks' "$review"
+```
+
+Check the whole schedule, including overlaps and changes to other commitments. The review file contains private plan history. Keep it private and unchanged. Its fingerprint detects accidental changes to the request, date or dataset. Anyone with local CLI access can submit another batch.
+
+To save the reviewed edit, pass back the complete file.
+
+```sh
+deepb --json replan --receipt --apply < "$review"
+deepb --json audit --date 2099-03-15 --agent planning-helper
+```
+
+A successful save returns `date`, `generation`, `submission_id`, `replayed` and the current `plan`. If the response is lost, resend the same file against the same dataset. A replay returns `replayed: true` without appending another revision. Never generate a fresh submission ID to resolve an uncertain result. On a conflict, check the saved plan first. Use `audit --submission-id ID` to filter operation history by daily or multi-day submission ID. Undo, restore and dataset replacement can affect visible history. Delete the temporary file when the outcome is known.
+
+With `--json`, CLI failures exit nonzero and report a JSON object on stderr. Read `error.code` and, when available, `error.status` and `error.detail_code`. The human-readable `error.detail` may be translated. A conflict with `draft_conflict` requires a fresh review. For `dataset_changed`, first verify which dataset is active. A transport error alone cannot tell you whether the write committed. Existing `replan` scripts without `--receipt` still read a raw batch and return a plan.
+
 ## Validation
 
 `mise exec -- cargo test --locked -p deepblock-cli` covers the model, English and Spanish terminal rendering, narrow and wide layouts, a replaced dataset, scripted previews and real HTTP saves. On Unix a pseudo-terminal test drives the executable, races an external edit, checks the unsaved draft prompt and verifies terminal mode restoration. For manual acceptance, repeat the keyboard workflow over SSH, resize while scrolling, interrupt the session and verify shell echo.
