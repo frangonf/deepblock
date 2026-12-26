@@ -106,6 +106,8 @@ Run CLI help from the source checkout without installing `deepb` globally:
 mise exec -- cargo run --locked -p deepblock-cli -- --help
 ```
 
+To install the Rust CLI from this checkout, run `mise run install:cli`. Cargo installs `deepb` under its configured bin directory, usually `~/.cargo/bin`. Check `command -v deepb` and `deepb --version`. If an older launcher takes precedence, use the installed binary by absolute path or adjust your PATH. See [review a batch and keep its receipt](docs/features/terminal-planner.md#review-a-batch-and-keep-its-receipt) for the automation workflow.
+
 Install [Playwright](https://playwright.dev/)'s Chromium browser before the first browser test run. On Linux, `--with-deps` also installs browser system dependencies.
 
 ```bash

@@ -28,6 +28,18 @@ pub enum Command {
         date: Option<String>,
         #[arg(long)]
         apply: bool,
+        /// Prepare a replay-safe JSON batch. With --apply, read its preview from stdin.
+        #[arg(long)]
+        receipt: bool,
+    },
+    /// Read saved block changes and optional agent labels for a date.
+    Audit {
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        agent: Option<String>,
+        #[arg(long)]
+        submission_id: Option<String>,
     },
     /// Annotate voluntary feedback without revising the schedule.
     Outcome {
@@ -264,11 +276,14 @@ pub enum AwCommand {
 impl Cli {
     pub fn parse_localized() -> Self {
         use clap::error::{ContextKind, ErrorKind};
-        if !deepblock_server::messages::spanish() {
-            return Self::parse();
-        }
         Self::try_parse().unwrap_or_else(|error| {
             let code = error.exit_code();
+            if code != 0 && std::env::args_os().skip(1).take_while(|a| a!="--").any(|a| a=="--json") {
+                eprintln!("{}",serde_json::json!({"error":{"code":"invalid_arguments","detail":deepblock_server::messages::text(
+                    "Invalid arguments. See deepb --help", "Argumentos no válidos. Consulta deepb --help")}}));
+                std::process::exit(code);
+            }
+            if !deepblock_server::messages::spanish() { error.exit(); }
             match error.kind() {
                 ErrorKind::DisplayVersion => error.exit(),
                 ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
@@ -313,6 +328,14 @@ impl Cli {
 fn spanish_help(help: &str) -> String {
     let mut result = help.to_owned();
     for (english, spanish) in [
+        (
+            "Prepare a replay-safe JSON batch. With --apply, read its preview from stdin",
+            "Prepara un lote JSON con recibo. Con --apply, lee la vista previa de la entrada estándar",
+        ),
+        (
+            "Read saved block changes and optional agent labels for a date",
+            "Consulta los cambios guardados y las etiquetas de agente de una fecha",
+        ),
         (
             "Swap a block with the one before or after it. Other blocks keep their times",
             "Intercambia un bloque con el anterior o el siguiente. Los demás conservan su hora",
