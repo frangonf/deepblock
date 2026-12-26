@@ -46,8 +46,9 @@ export function developmentConfig(environment: Environment = process.env, interf
   const origins = [...new Set([`http://${authority}:${frontendPort}`, ...hostnames.map((name) => `http://${name.toLowerCase()}:${frontendPort}`)].map((value) => new URL(value).origin))];
   const proxyTarget = `http://127.0.0.1:${backendPort}`;
   const env: Environment = { ...environment, DEEPBLOCK_DEV_BIND: host, DEEPBLOCK_DEV_PORT: String(frontendPort), DEEPBLOCK_DEV_HOSTNAMES: hostnames.join(','), DEEPBLOCK_SERVER_HOST: '127.0.0.1', DEEPBLOCK_SERVER_PORT: String(backendPort), DEEPBLOCK_DEV_MODE: '1', DEEPBLOCK_DEV_ORIGINS: origins.join(','), DEEPBLOCK_DEV_PROXY_TARGET: proxyTarget };
-  delete env.VITE_API_BASE;
-  delete env.VITE_WS_URL;
+  // Override Vite .env files as well as inherited shell settings.
+  env.VITE_API_BASE = '/api';
+  env.VITE_WS_URL = '';
   return { host, frontendPort, backendPort, origins, proxyTarget, url: origins[0], env };
 }
 

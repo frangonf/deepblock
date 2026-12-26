@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fixtureGeneration } from './lan-fixture';
 import { developmentConfig } from '../../../../scripts/dev-config.ts';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
@@ -12,6 +13,7 @@ const config = developmentConfig({ ...process.env, DEEPBLOCK_DEV_PORT: '5193', D
 let supervisor: ChildProcess;
 let fixture: string;
 let logs = '';
+let generation: string;
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -22,8 +24,12 @@ test.beforeAll(async () => {
   supervisor.stdout?.on('data', (chunk: Buffer) => { logs += chunk.toString(); });
   supervisor.stderr?.on('data', (chunk: Buffer) => { logs += chunk.toString(); });
   for (let attempt = 0; attempt < 300; attempt++) {
-    if (supervisor.exitCode !== null) throw new Error(`Development supervisor exited: ${logs}`);
-    try { if ((await fetch(`${config.url}/api/health`, { signal: AbortSignal.timeout(500) })).ok) return; } catch { /* wait for services */ }
+    if (supervisor.exitCode !== null || supervisor.signalCode !== null) throw new Error(`Development supervisor exited: ${logs}`);
+    const ready = await fixtureGeneration(fixture, config);
+    if (ready) {
+      generation = ready;
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   throw new Error(`Development services did not start: ${logs}`);
@@ -57,15 +63,15 @@ test('private-interface development supports same-origin writes, event sockets a
   });
   expect(health.status).toBe(200);
   expect(health.contentType).toContain('application/json');
-  const event = await page.evaluate(() => new Promise<string>((resolve, reject) => {
+  const event = await page.evaluate((expectedGeneration) => new Promise<string>((resolve, reject) => {
     const socket = new WebSocket(`ws://${location.host}/api/ws/events`);
     const timeout = setTimeout(() => { socket.close(); reject(new Error('No mode event through proxy')); }, 5000);
     socket.onerror = () => { clearTimeout(timeout); socket.close(); reject(new Error('WebSocket proxy failed')); };
     socket.onmessage = (message) => { if (String(message.data).includes('mode_changed')) { clearTimeout(timeout); socket.close(); resolve(String(message.data)); } };
-    socket.onopen = () => { void fetch('/api/storage/status').then((response) => response.json()).then((status: {generation: string}) => fetch('/api/mode', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-deepblock-dataset-generation': status.generation }, body: JSON.stringify({ mode: 'reflect' }) })).then((response) => {
+    socket.onopen = () => { void fetch('/api/mode', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-deepblock-dataset-generation': expectedGeneration }, body: JSON.stringify({ mode: 'reflect' }) }).then((response) => {
       if (!response.ok) { clearTimeout(timeout); socket.close(); reject(new Error(`Write failed: ${response.status}`)); }
     }).catch(reject); };
-  }));
+  }), generation);
   expect(JSON.parse(event)).toMatchObject({ event: 'mode_changed', mode: 'reflect' });
   const foreign = await request.post(`${config.url}/api/mode`, { headers: { Origin: 'https://evil.example' }, data: { mode: 'focus' } });
   expect(foreign.status()).toBe(403);
