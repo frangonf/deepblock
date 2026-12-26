@@ -73,8 +73,15 @@ fn operation(id: &str, result: &str, request: Option<(&str, Value)>, date: Optio
             responses["409"]["content"]["application/json"] = error.clone();
             responses["404"] =
                 json!({"description":"Unknown block","content":{"application/json":error}});
+            responses["200"]["headers"]["X-DeepBlock-Replayed"] = json!({
+                "description":"True for a verified retry. The body always reflects the current saved plan.",
+                "schema":{"type":"boolean"}
+            });
+            responses["409"]["description"] = json!(
+                "Dataset changed, stale first submission, conflicting ID, or prior save undone or unverifiable."
+            );
             op["description"] = json!(
-                "Save one atomic batch. A stale base_revision returns JSON 409. After a lost reply look for your submission_id in the change log before retrying. On failure keep the draft. The last revision is active."
+                "Save one atomic batch. The first write checks base_revision. A verified retry with the same submission_id returns the current plan without another write, even on a stale base. Review conflicts before retrying. The last revision is active."
             );
         }
         responses["413"] = text("Body too large");
