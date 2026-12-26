@@ -829,6 +829,28 @@
     "lesson": "¿Qué aprendí?",
     "move": "Planificar {{label}} el {{date}}"
   },
+  "calendarRefresh": {
+    "partial": "Este mensaje puede omitir otros eventos. Carga una exportación completa del calendario para comprobar la disponibilidad. Las sugerencias están en pausa.",
+    "file": "Comparar archivo actualizado",
+    "updatedFile": "Archivo de calendario actualizado",
+    "fileHint": "Compara otra exportación del mismo calendario. Para cambiar de calendario, elige Sustituir calendario.",
+    "feed": "Actualizar y comparar",
+    "replace": "Sustituir calendario",
+    "title": "Cambios en el calendario",
+    "count_one": "{{count}} cambio en este período",
+    "count_other": "{{count}} cambios en este período",
+    "same": "No se han detectado cambios en este período.",
+    "different": "Ha cambiado el identificador del calendario. Se muestra el nuevo calendario sin comparar.",
+    "incomplete": "No se han podido comparar algunos eventos por falta de identificador o por identificadores duplicados.",
+    "moved": "Cambio de horario",
+    "updated": "Actualizado",
+    "cancelled": "Cancelado en el calendario",
+    "missing": "Ya no figura en este período",
+    "missingHint": "Un evento ausente puede haber pasado a otra fecha o faltar en la exportación. Consulta el calendario antes de cambiar tu plan.",
+    "added": "Nuevo en este período",
+    "review": "Revisar el día",
+    "unchanged": "Los bloques copiados y las notas se mantienen tal como los dejaste. Revisa el día original para ajustar un bloque. Al salir de la página se borra la comparación."
+  },
   "calendar": {
     "title": "Contexto de calendario",
     "hint": "Abre un archivo .ics local (hasta 2 MB). Los eventos se quedan en esta vista. Solo los bloques que copies, apliques y guardes formarán parte del plan.",
