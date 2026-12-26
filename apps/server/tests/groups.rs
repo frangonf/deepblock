@@ -402,13 +402,45 @@ async fn single_day_undo_invalidates_review_and_keeps_redo_available() {
     let state = AppState::for_test(dir.path());
     let router = app(state.clone());
     let today = deepblock_server::models::today_string();
-    let block = add(&router, A, "Write", "09:00").await;
-    let url = move_to(&router, &block, A, &today).await;
+    let block = add(&router, &today, "Write", "09:00").await;
+    let url = "/plan/schedule";
+    let proposal = json!({"kind":"move","source":today,"dates":[A],"start":"10:00","block":block});
     let original = state.load_plan(&today).unwrap();
-    let stale = review_undo(&router, &url).await;
+    let (status, review) = request(
+        &router,
+        "POST",
+        url,
+        Some(json!({"mode":"preview","proposal":proposal})),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let stale = json!({"mode":"commit","proposal":proposal,"fingerprint":review["fingerprint"]});
     add(&router, &today, "Meeting", "15:00").await;
     assert_eq!(request(&router, "POST", "/plan/undo", None).await.0, 200);
     assert_eq!(state.load_plan(&today).unwrap(), original);
-    assert_eq!(request(&router, "POST", &url, Some(stale)).await.0, 409);
+    assert_eq!(request(&router, "POST", url, Some(stale)).await.0, 409);
     assert_eq!(request(&router, "POST", "/plan/redo", None).await.0, 200);
+}
+
+#[tokio::test]
+async fn group_undo_cannot_restore_an_elapsed_slot_today() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let today = deepblock_server::models::today_string();
+    let block = add(&router, &today, "Early", "00:00").await;
+    let url = move_to(&router, &block, &today, A).await;
+    let (status, error) = request(&router, "POST", &url, Some(json!({"mode":"preview"}))).await;
+    assert_eq!(status, 409);
+    assert_eq!(error["detail_code"], "group_past");
+    assert_eq!(
+        state
+            .load_plan(A)
+            .unwrap()
+            .active_revision()
+            .unwrap()
+            .blocks
+            .len(),
+        1
+    );
 }

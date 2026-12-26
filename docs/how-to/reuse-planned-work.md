@@ -32,6 +32,18 @@ The dialog checks whether the change went through and says so. If the server can
 
 For a move recorded before schema 7, undo or restore each day separately. The [reference](../features/planner-grid-ux.md#move-or-repeat-a-saved-block) lists exactly what is copied.
 
+## Compare two versions of a week
+
+In **Week**, set your hours and open **Compare weekly alternatives**. Start with a saved week. A and B initially show the same times. Move flexible blocks to other days or start times in either column. Times with a report, a fixed commitment or a start in the past stay protected.
+
+Editing selects that option for the block. Use the last column to pick A, B or the saved time for each block, or pick one option for the entire week. You can swap two occupied slots by moving both blocks. A conflict in an unused option does not block a valid selection.
+
+Compare time still free inside your hours, the number of open intervals of at least an hour and minutes outside your hours for upcoming blocks. Imported events count as busy while loaded. A conflict with one of those events must be resolved in this view. The server sees saved blocks only.
+
+**Review moves** shows exactly which times will change. **Apply these moves** saves the selected days together as one [reversible move](#undo-a-multi-day-change). If any of the seven days changes after review, check the selection again. A block that changed at its source must be chosen again.
+
+The options belong to the current dataset, tab and week. They survive a reload when session storage is available and expire when you close the tab. They are excluded from exports. Applying clears both options for blocks that moved. **Clear alternatives** removes the drafts without editing saved plans.
+
 ## Check a multi-day save
 
 Use the preview's `fingerprint` as the transaction ID. If you have the session submission ID instead, use the list filter to find its transaction. The commands return JSON.
@@ -50,7 +62,7 @@ Local clients can read `GET /plan/transactions` and `GET /plan/transactions/{id}
 
 Open **Review** on an affected date and expand **Multi-day changes**. Find the move, repeat or set of task sessions. Choose **Preview group undo** and check every addition and removal. Resolve any local drafts first. Choose **Undo all shown changes** to append new revisions for all the dates together. Unrelated later edits stay in place.
 
-DeepBlock refuses the whole undo if an affected date is in the past, a changed block no longer matches, the original time is occupied or someone edits the plan after preview. If you moved the same block again, undo its moves in reverse order, even if it ended up back in the original slot. Check the latest schedule before trying again. Undoing a single day separately can prevent a group undo. A reversal is recorded as its own transaction and cannot itself be reversed as a group.
+DeepBlock refuses the whole undo if any affected block has already started, a changed block no longer matches, the original time is occupied or someone edits the plan after preview. If you moved the same block again, undo its moves in reverse order, even if it ended up back in the original slot. Check the latest schedule before trying again. Undoing a single day separately can prevent a group undo. A reversal is recorded as its own transaction and cannot itself be reversed as a group.
 
 In the terminal, use the transaction ID from the previous section. Preview first, then pass back the reviewed file unchanged.
 
