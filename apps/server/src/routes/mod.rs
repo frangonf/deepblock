@@ -142,6 +142,7 @@ pub fn router(state: AppState) -> Router {
         .route("/blocks/{block_id}/outcome", patch(outcomes::patch_outcome))
         .route("/plan/review", get(review::review_today_plan))
         .route("/plan/calendar", get(range_review::calendar))
+        .route("/plan/task-progress", get(range_review::task_progress))
         .route("/review/range", get(range_review::review_range))
         .route("/review/estimate", get(range_review::estimate))
         .route("/plan/audit", post(audit::audit_plan))

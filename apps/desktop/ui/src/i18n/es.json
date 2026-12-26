@@ -957,6 +957,26 @@
     "planned": "Planificadas para este día",
     "all": "Todos los proyectos"
   },
+  "taskProgress": {
+    "title": "Progreso de la tarea en todas las fechas",
+    "estimate": "Estimación",
+    "reported": "Tiempo registrado",
+    "unreported": "Sesiones sin tiempo",
+    "upcoming": "Aún programado",
+    "history": "Revisar sesiones vinculadas",
+    "planned": "{{time}} de plan",
+    "future": "Próxima",
+    "active": "Programada ahora",
+    "unknown": "Sin registrar",
+    "actual": "{{time}} de tiempo registrado",
+    "done": "Completada",
+    "partial": "Incompleta",
+    "hint": "Revisa cuánto trabajo queda, incluidas las próximas sesiones. La sugerencia solo descuenta los minutos registrados. Confirmar solo afecta a esta vista previa.",
+    "remaining": "Trabajo pendiente en minutos",
+    "confirm": "Confirmar trabajo pendiente",
+    "shortfall": "Tiempo pendiente de programar · {{time}}",
+    "failed": "No se pudieron consultar las sesiones vinculadas a la tarea."
+  },
   "capacity": {
     "url": "Dirección HTTPS o WebCal",
     "load": "Consultar una vez",
