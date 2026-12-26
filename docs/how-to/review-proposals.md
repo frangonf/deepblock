@@ -10,6 +10,17 @@ A [session proposal](../features/session-proposals.md) suggests times for an est
 
 To decline instead, choose **Reject** and then **Reject proposal**. Declining changes no scheduled blocks.
 
+## Compare competing proposals
+
+When two pending proposals refer to the same task ID, choose **Compare proposals** on one of them. Use **Compare with** to switch the other option when there are more than two. To request alternatives from different agents, give each the same task ID and ask for a different submission ID per proposal.
+
+1. Set the earliest start and latest end for each day. The optional last day initially uses the first proposal's task deadline. These limits apply only in this comparison.
+2. Compare scheduled minutes, longest session and date of the last session. Each conflict explains whether a time has passed, falls outside your limits or overlaps a saved block. Check drafts and external calendars separately.
+3. **Try adjusted times** suggests the nearest free start on each original date, taking the earlier slot in a tie. Every session keeps its length. If any session cannot fit on its date, **Edit proposal** lets you change dates or omit sessions instead.
+4. Check the resulting counteroffer and choose **Approve and save**. Only this proposal changes. Competing proposals stay pending. Reject alternatives you no longer want.
+
+Comparison and edits stay local to this view. The agent can check the final decision by proposal ID. Closing the editor before approval leaves both proposals unchanged.
+
 ## When the plan changes
 
 - If a date has a draft or an open block edit in this browser, return to Planner and resolve it before approving. You can also omit that session.

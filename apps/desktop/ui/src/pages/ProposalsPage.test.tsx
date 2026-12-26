@@ -27,12 +27,20 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-function setup(outcome: Outcome = 'save') {
+function setup(outcome: Outcome = 'save', withAlternatives = false) {
   const calls: { action: string; body: Record<string, unknown> }[] = [];
   let row: PlanProposal = {
     id: 'row', proposal, status: 'pending', fingerprint: 'sent', block_ids: { [first]: 'one', [last]: 'two' },
     created_at: '2026-03-01T10:00:00Z', expires_at: outcome === 'expired' ? '2000-01-01T00:00:00Z' : '2098-05-07T10:00:00Z',
   };
+  const others: PlanProposal[] = withAlternatives ? ['later', 'shorter', 'unrelated', 'closed'].map(id => ({
+    ...row, id, status: id === 'closed' ? 'rejected' : 'pending',
+    proposal: {
+      ...proposal, agent: id, submission_id: id,
+      task: { ...proposal.task, id: id === 'unrelated' ? 'same-label' : proposal.task.id },
+      sessions: [{ date: first, start: '13:00', duration: id === 'shorter' ? 45 : 90 }],
+    },
+  })) : [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.endsWith('/storage/status')) return Response.json({ generation: 'proposals' });
     if (url.endsWith('/config')) return Response.json({ time_format: '24h', min_duration: 15, max_duration: 480 });
@@ -42,7 +50,7 @@ function setup(outcome: Outcome = 'save') {
         [first]: [{ start: '11:00', duration: 30, task_id: proposal.task.id, label: proposal.task.label, id: 'peer' }],
       } : {});
     }
-    if (url.endsWith('/plan/proposals')) return Response.json([row]);
+    if (url.endsWith('/plan/proposals')) return Response.json([row, ...others]);
     if (url.endsWith('/plan/proposals/row')) return Response.json(row);
     const action = url.split('/').at(-1)!;
     const body = JSON.parse(String(init?.body));
@@ -208,4 +216,76 @@ it('refreshes commitments in the proposed period even if a socket update was mis
   expect(dialog.getByText(/scheduled in this period 30 min/)).toBeVisible();
   expect(dialog.getByText(/30 min beyond the task estimate/)).toBeVisible();
   expect(save).toBeEnabled();
+});
+
+async function compare() {
+  const buttons = await screen.findAllByRole('button', { name: 'Compare proposals' });
+  expect(buttons).toHaveLength(3);
+  fireEvent.click(buttons[0]);
+  return within(screen.getByRole('region', { name: 'Compare proposals' }));
+}
+
+it('compares only live alternatives for the same task and never substitutes another after a peer decision', async () => {
+  const { calls, closeElsewhere, client } = setup('save', true);
+  const panel = await compare();
+  expect(await panel.findByText('Longest session · 1h 30m')).toBeVisible();
+  expect(panel.getAllByRole('option')).toHaveLength(2);
+  fireEvent.change(panel.getByLabelText('Compare with'), { target: { value: 'shorter' } });
+  expect(await panel.findByText('Longest session · 45 min')).toBeVisible();
+  fireEvent.change(panel.getByLabelText('Latest end'), { target: { value: '08:00' } });
+  expect(panel.getByRole('alert')).toHaveTextContent('Choose a start time');
+  expect(panel.queryByRole('article')).not.toBeInTheDocument();
+  closeElsewhere();
+  await client.invalidateQueries({ queryKey: ['proposals'] });
+  await waitFor(() => expect(panel.getByRole('alert')).toHaveTextContent('One of these proposals has closed'));
+  expect(calls).toEqual([]);
+});
+
+it('carries the limits into the editor and saves only the checked counteroffer', async () => {
+  const { calls } = setup('save', true);
+  const panel = await compare();
+  fireEvent.change(panel.getByLabelText('Earliest start'), { target: { value: '10:00' } });
+  const primary = within(panel.getByRole('article', { name: 'assistant' }));
+  const adjust = await primary.findByRole('button', { name: 'Try adjusted times' });
+  await waitFor(() => expect(adjust).toBeEnabled());
+  expect(primary.getAllByText('Available · 10:00 – 11:00')).toHaveLength(2);
+  fireEvent.click(adjust);
+  const dialog = within(screen.getByRole('dialog'));
+  const check = dialog.getByRole('button', { name: 'Check times' });
+  await waitFor(() => expect(check).toBeEnabled());
+  expect(dialog.getByText('Keep sessions between 10:00 and 17:00')).toBeVisible();
+  const start = dialog.getAllByLabelText('Start time')[0];
+  expect(start).toHaveValue('10:00');
+  fireEvent.change(start, { target: { value: '09:59' } });
+  fireEvent.click(check);
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Adjust or omit');
+  expect(calls).toEqual([]);
+  fireEvent.change(start, { target: { value: '10:30' } });
+  fireEvent.click(check);
+  const save = await dialog.findByRole('button', { name: 'Approve and save' });
+  const adjusted = [{ ...sessions[0], start: '10:30' }, { ...sessions[1], start: '10:00' }];
+  expect(calls).toEqual([{ action: 'review', body: { sessions: adjusted } }]);
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(calls[1]).toEqual({ action: 'approve', body: { sessions: adjusted, fingerprint: 'checked' } });
+  expect(calls).toHaveLength(2);
+  expect(screen.getByText('3 awaiting review')).toBeVisible();
+});
+
+it('blocks a checked choice if the competing proposal closes in another client', async () => {
+  const { calls, closeElsewhere, client } = setup('save', true);
+  const panel = await compare();
+  const review = await within(panel.getByRole('article', { name: 'later' })).findByRole('button', { name: 'Review proposal' });
+  await waitFor(() => expect(review).toBeEnabled());
+  fireEvent.click(review);
+  const dialog = within(screen.getByRole('dialog'));
+  const check = dialog.getByRole('button', { name: 'Check times' });
+  await waitFor(() => expect(check).toBeEnabled());
+  fireEvent.click(check);
+  expect(await dialog.findByRole('button', { name: 'Approve and save' })).toBeVisible();
+  closeElsewhere();
+  await client.invalidateQueries({ queryKey: ['proposals'] });
+  await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('One of these proposals has closed'));
+  expect(dialog.queryByRole('button', { name: 'Approve and save' })).not.toBeInTheDocument();
+  expect(calls.map(call => call.action)).toEqual(['review']);
 });
