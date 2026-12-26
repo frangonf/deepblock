@@ -413,9 +413,13 @@ pub struct ReplanRequest {
     /// letter (the active revision can be edited without changing its id).
     pub base_revision: Option<Revision>,
     /// Stable save ID (1 to 64 bytes) per dataset and date. Reuse it only
-    /// for the same ordered edits, reason and copy mode. Each operation also
+    /// for the same ordered edits, reason, copy mode and agent. Each operation also
     /// records it in the change log as `details.submission_id`.
     pub submission_id: Option<String>,
+    /// Optional client-supplied label recorded in each operation's details.
+    /// This is unverified attribution. It grants no permissions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
     pub reason: Option<String>,
     #[serde(default)]
     pub operations: Vec<ReplanOperation>,

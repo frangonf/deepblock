@@ -141,6 +141,31 @@ async fn read_only_preview_and_one_atomic_save_keep_existing_blocks_history_and_
 }
 
 #[tokio::test]
+async fn session_attribution_is_bound_to_review_and_recorded_per_selected_day() {
+    let (_dir, state, router, mut proposal) = setup();
+    proposal["agent"] = json!("bad label");
+    preview(&router, &proposal, 400).await;
+    proposal["agent"] = json!("weekly-assistant");
+    let review = preview(&router, &proposal, 200).await;
+    let mut changed = proposal.clone();
+    changed["agent"] = json!("another");
+    assert_eq!(commit(&router, &changed, &review).await, 409);
+    assert!(state.load_plan(A).unwrap().change_log.is_empty());
+    assert_eq!(commit(&router, &proposal, &review).await, 200);
+    for day in [A, C] {
+        let saved = state.load_plan(day).unwrap();
+        assert_eq!(saved.revisions.len(), 1);
+        assert_eq!(saved.change_log.len(), 1);
+        let entry = &saved.change_log[0];
+        assert_eq!(entry.block_id, review["block_ids"][day]);
+        assert_eq!(entry.details["agent"], "weekly-assistant");
+        assert_eq!(entry.details["session_submission_id"], "my-review");
+        assert!(!entry.details.contains_key("submission_id"));
+    }
+    assert!(state.load_plan(B).unwrap().change_log.is_empty());
+}
+
+#[tokio::test]
 async fn independent_reviews_of_the_same_sessions_have_distinct_ids_and_only_one_wins() {
     let (_dir, state, router, proposal) = setup();
     let mut other = proposal.clone();

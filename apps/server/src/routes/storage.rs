@@ -20,6 +20,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+pub(super) const CAPABILITIES: &[&str] = &["replan_receipts", "agent_attribution"];
 pub const GENERATION_HEADER: &str = "x-deepblock-dataset-generation";
 pub struct PreparedImport {
     token: String,
@@ -31,6 +32,8 @@ pub struct PreparedImport {
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Serialize)]
 pub struct StorageStatus {
+    /// Detect optional server behaviors by name. Ignore unknown capabilities.
+    capabilities: &'static [&'static str],
     generation: String,
     recovery_available: bool,
     unavailable: bool,
@@ -87,6 +90,7 @@ pub async fn status(State(state): State<AppState>) -> AppResult<Json<StorageStat
         .io(move |s| {
             let _guard = guard;
             Ok(Json(StorageStatus {
+                capabilities: CAPABILITIES,
                 generation: s.planning_store()?.generation()?,
                 recovery_available: replacement::recovery_path(&s.paths).exists(),
                 unavailable: s.storage_unavailable.load(Ordering::SeqCst),

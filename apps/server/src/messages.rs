@@ -510,6 +510,16 @@ message!(
 message!(undo(), "Nothing to undo", "No hay nada que deshacer");
 message!(redo(), "Nothing to redo", "No hay nada que rehacer");
 message!(
+    agent_label(),
+    "Use 1–64 ASCII letters, digits, dots, underscores or hyphens for the agent label. Start with a letter or digit.",
+    "Usa de 1 a 64 letras ASCII, números, puntos, guiones bajos o guiones en la etiqueta del agente. Empieza por una letra o un número."
+);
+message!(
+    agent_operations(),
+    "An attributed save needs at least one operation.",
+    "Para atribuir un guardado se necesita al menos una operación."
+);
+message!(
     submission_id(),
     "The save id must have between 1 and 64 characters",
     "El identificador del guardado debe tener entre 1 y 64 caracteres"
