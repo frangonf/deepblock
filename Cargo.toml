@@ -25,7 +25,7 @@ tauri = "=2.12.7"
 tauri-build = "=2.7.6"
 tempfile = "=3.27.0"
 thiserror = "=2.0.21"
-tokio = { version = "=1.54.2", features = ["full"] }
+tokio = { version = "=1.55.0", features = ["full"] }
 tokio-tungstenite = { version = "=0.30.0", features = ["connect"] }
 toml = "=1.2.3"
 tower = "=0.5.3"
