@@ -19,12 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Opening an older planning database upgrades it to schema 8. Back up before upgrading and keep RC2 on a separate dataset. Portable exports and recovery copies exclude local retry receipts, multi-day transactions and the proposal inbox.
+- Task sessions must start in the future when saved through the CLI or HTTP, as the app and proposal inbox already required.
 
 ### Fixed
 
 - Recovered drafts show the effect of applying the edits to the latest saved day, including after another client saves the same visible schedule.
 - List drops honor the chosen position and reject moves past midnight. Revision previews respect copy defaults and explain which fields changed.
 - Relative export paths work and unrelated Markdown files stay outside managed notes.
+- In Week, a session starting no longer clears your confirmed effort or closes the review you have open.
+- The desktop app recovers if its first connection attempt fails. You can revise a day even when settings cannot load.
 
 ## [1.0.0-rc.2] - 2026-12-23
 
