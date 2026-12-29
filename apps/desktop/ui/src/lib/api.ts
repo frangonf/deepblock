@@ -461,6 +461,39 @@ export function scheduleSessions(proposal: SessionProposal, fingerprint?: string
   });
 }
 
+export type SessionReview = { fingerprint: string; block_ids: Record<string, string> };
+export type PlanProposal = SessionReview & {
+  id: string;
+  proposal: SessionProposal & { agent: string };
+  created_at: string;
+  expires_at: string;
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+};
+
+export function getProposalCount(signal: AbortSignal) {
+  return apiFetch<{ pending: number }>('/plan/proposals/count', { signal });
+}
+
+export function getProposals(signal: AbortSignal) {
+  return apiFetch<PlanProposal[]>('/plan/proposals', { signal });
+}
+
+export function getProposal(id: string) {
+  return apiFetch<PlanProposal>('/plan/proposals/' + encodeURIComponent(id));
+}
+
+export function reviewProposal(id: string, sessions: SessionProposal['sessions']) {
+  return apiFetch<SessionReview>('/plan/proposals/' + encodeURIComponent(id) + '/review', {
+    method: 'POST', body: JSON.stringify({ sessions }),
+  });
+}
+
+export function decideProposal(id: string, approval: { sessions: SessionProposal['sessions']; fingerprint: string } | null) {
+  return apiFetch<PlanProposal>('/plan/proposals/' + encodeURIComponent(id) + (approval ? '/approve' : '/reject'), {
+    method: 'POST', body: JSON.stringify(approval ?? {}),
+  });
+}
+
 export type RestoreRequest = {
   block_ids?: string[];
   base_revision: Revision;
