@@ -2,6 +2,7 @@ import { revisionReason, displayValue } from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { Link } from "react-router-dom";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   Check,
   ChevronDown,
@@ -95,11 +96,14 @@ export function PlannerListView({
     );
     resetDragState();
 
-    if (!targetStart) return;
     const draggedBlock = revision.blocks.find(
       (block) => block.id === dragState.blockId,
     );
     if (!draggedBlock || draggedBlock.start === targetStart) return;
+    if (targetStart === null) {
+      toast.error(t('planner.moveOverflow'));
+      return;
+    }
 
     await onRepositionBlock(dragState.blockId, targetStart);
   };

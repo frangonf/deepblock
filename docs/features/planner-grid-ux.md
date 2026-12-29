@@ -77,6 +77,7 @@ With a calendar block focused:
 - Dragging previews where the block and any affected blocks will land. Releasing stages the change.
 - On touch screens, swipe to scroll. Hold briefly to create or move a block. Hold its lower edge to resize.
 - A move or resize shifts overlapping flexible blocks later. It is refused if it would displace fixed time or pass 24:00. A block may end exactly at midnight.
+- In List, drop a block before a row to take that row's start time, or below the last row to start when it ends. Dropping beside the block's own row leaves it in place.
 - **Up** and **Down** in List swap two neighbors. The pair keeps the time it spans and nothing else moves. Cancelled blocks are skipped. `deepb move` does the same.
 - Blocks with equal starts are ordered by label. Cancelled blocks take no time and displace nothing.
 - New flexible blocks may share time with other flexible blocks.
