@@ -4,7 +4,7 @@ use crate::{
     config::DeepBlockPaths,
     error::AppResult,
     persist,
-    storage::{PlanningStore, PortablePlanning},
+    storage::{PlanningStore, PortablePlanning, managed_note_date},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -31,12 +31,10 @@ pub fn retarget(portable: &mut PortablePlanning, paths: &DeepBlockPaths) {
     let destination = paths.notes_dir();
     let remap = |value: &mut String| {
         let path = Path::new(value);
-        let Some(date) = path.file_stem().and_then(|v| v.to_str()) else {
+        let Some(date) = managed_note_date(path) else {
             return;
         };
-        if crate::models::validate_date_param(date).is_ok()
-            && path == source.join(format!("{date}.md"))
-        {
+        if path == source.join(format!("{date}.md")) {
             *value = destination
                 .join(format!("{date}.md"))
                 .to_string_lossy()
@@ -77,13 +75,10 @@ fn apply_notes(paths: &DeepBlockPaths, portable: &PortablePlanning) -> AppResult
     for entry in fs::read_dir(paths.notes_dir())? {
         let entry = entry?;
         let path = entry.path();
-        if path.extension().is_some_and(|s| s == "md") {
-            let date = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-            if crate::models::validate_date_param(date).is_ok()
-                && !portable.notes.contains_key(date)
-            {
-                fs::remove_file(path)?;
-            }
+        if let Some(date) = managed_note_date(&path)
+            && !portable.notes.contains_key(date)
+        {
+            fs::remove_file(path)?;
         }
     }
     for (date, content) in &portable.notes {
@@ -247,24 +242,26 @@ mod tests {
     }
 
     #[test]
-    fn apply_notes_keeps_non_date_markdown_files() {
-        use crate::storage::PortablePlanning;
-
+    fn migration_export_and_replacement_leave_unmanaged_markdown_alone() {
         let dir = tempfile::tempdir().unwrap();
         let state = AppState::for_test(dir.path());
         let paths = state.paths.clone();
         fs::write(paths.notes_dir().join("README.md"), "keep me").unwrap();
+        fs::write(paths.notes_dir().join("2026-02-30.md"), "invalid date").unwrap();
         fs::write(paths.notes_dir().join("2026-01-05.md"), "stale").unwrap();
-        let portable = PortablePlanning {
-            format_version: 1,
-            days: std::collections::BTreeMap::new(),
-            resources: std::collections::BTreeMap::new(),
-            intents: Vec::new(),
-            notes: std::collections::BTreeMap::from([("2026-01-06".into(), "fresh".into())]),
-            managed_note_root: paths.notes_dir().to_string_lossy().into_owned(),
-            configuration: None,
-        };
-        apply_notes(&paths, &portable).unwrap();
+        let store = state.planning_store().unwrap();
+        let mut portable = store.export(&paths).unwrap();
+        assert_eq!(portable.notes.len(), 1);
+        assert_eq!(
+            portable.notes.remove("2026-01-05").as_deref(),
+            Some("stale")
+        );
+        portable.notes.insert("2026-01-06".into(), "fresh".into());
+        replace(&paths, store, portable).unwrap();
+        assert_eq!(
+            fs::read_to_string(paths.notes_dir().join("2026-02-30.md")).unwrap(),
+            "invalid date"
+        );
         assert_eq!(
             fs::read_to_string(paths.notes_dir().join("README.md")).unwrap(),
             "keep me",
