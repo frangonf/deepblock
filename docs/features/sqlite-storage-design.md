@@ -19,8 +19,8 @@ and writer; no evidence worker receives this connection.
 
 ## Schema and transactions
 
-`apps/server/src/planning-schema.sql` and `history.sql`, `revisions.sql` and
-`projections.sql` in `apps/server/src/storage/` define the schema. Each day row contains the plan header and change log.
+`apps/server/src/planning-schema.sql` and `history.sql`, `revisions.sql`,
+`projections.sql` and `receipts.sql` in `apps/server/src/storage/` define the schema. Each day row contains the plan header and change log.
 Separate indexed rows hold the undo and redo stacks. Named resources hold backlog,
 global mode and the validated context catalog. Intent rows append immutable intent
 snapshots, indexed by date/time/insertion order. Changing a plan and appending its
@@ -146,6 +146,14 @@ and linked task IDs. Search uses literal lowercased substrings across block
 labels and next actions, with a scan of the projection for terms shorter than
 three characters. Tasks and external Markdown still read their source values
 on search so external edits are immediately visible.
+
+## Save receipts in schema 6
+
+The first open of a version 5 database installs `replan_receipts` in one transaction. Earlier layouts upgrade through the same steps. **Back up before upgrading.** An older server such as 1.0.0-rc.2 will reject this database. Use a separate data root for testing and a pre-upgrade backup to roll back.
+
+The receipt key is the date and client submission ID within the current dataset. The value is a digest of the parsed operations, copy mode and reason. Receipts commit with the day, survive restart and undo, and have no time-based expiry. The day lock covers the lookup and commit. History navigation cannot recreate an undone edit by retrying its ID.
+
+Receipts are local operational data. Replacing the dataset deletes them with the old days. Portable exports retain change logs without these fingerprints. A submission ID already present in an imported or legacy log cannot be replayed automatically. Review the saved plan first.
 
 ## Local ownership and transport boundaries
 

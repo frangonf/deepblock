@@ -412,9 +412,9 @@ pub struct ReplanRequest {
     /// Optional optimistic precondition: a full snapshot, not just a revision
     /// letter (the active revision can be edited without changing its id).
     pub base_revision: Option<Revision>,
-    /// Optional id chosen by the client for this save. The change log entries
-    /// of the batch carry it as `details.submission_id`, one per operation in
-    /// order, so a client that lost the reply can tell that the save landed.
+    /// Stable save ID (1 to 64 bytes) per dataset and date. Reuse it only
+    /// for the same ordered edits, reason and copy mode. Each operation also
+    /// records it in the change log as `details.submission_id`.
     pub submission_id: Option<String>,
     pub reason: Option<String>,
     #[serde(default)]

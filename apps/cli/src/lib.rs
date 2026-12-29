@@ -160,7 +160,6 @@ async fn execute(cli: Cli) -> Result<()> {
             if request.base_revision.is_none() {
                 request.base_revision = plan.active_revision().cloned();
             }
-            let preview = deepblock_server::routes::plans::preview_replan(&plan, request.clone())?;
             let result = if apply {
                 if date < today_string() {
                     anyhow::bail!(text(
@@ -168,9 +167,11 @@ async fn execute(cli: Cli) -> Result<()> {
                         "Los días anteriores son de solo lectura"
                     ));
                 }
+                // Only the server can recognize an accepted retry before checking
+                // a stale base or resolving a block the original batch deleted.
                 client.replan(&date, &request).await?
             } else {
-                preview
+                deepblock_server::routes::plans::preview_replan(&plan, request)?
             };
             if cli.json {
                 print_json(&result)?;
