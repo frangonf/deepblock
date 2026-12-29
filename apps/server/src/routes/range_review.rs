@@ -72,3 +72,18 @@ pub async fn task_progress(
         .await
         .map(Json)
 }
+
+#[derive(Deserialize)]
+pub(super) struct DeadlineQuery {
+    through: String,
+}
+
+pub(super) async fn deadline_progress(
+    State(state): State<AppState>,
+    Query(query): Query<DeadlineQuery>,
+) -> AppResult<Json<crate::storage::DeadlineProgress>> {
+    state
+        .io(move |s| s.planning_store()?.deadline_progress(&query.through))
+        .await
+        .map(Json)
+}

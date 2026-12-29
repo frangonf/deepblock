@@ -5,7 +5,7 @@ pub(crate) mod proposals;
 mod task_progress;
 pub use projections::Calendar;
 pub use task_progress::TaskProgress;
-pub(crate) use task_progress::check_task_progress;
+pub(crate) use task_progress::{DeadlineProgress, check_task_progress};
 mod revisions;
 #[cfg(test)]
 mod snapshot_tests;

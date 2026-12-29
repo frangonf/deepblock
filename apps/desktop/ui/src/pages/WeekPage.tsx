@@ -1,4 +1,5 @@
 import { WeekAlternatives } from '@/components/WeekAlternatives';
+import { CommitmentForecast } from '@/components/CommitmentForecast';
 import { CalendarContext, type CalendarWindow } from '@/components/CalendarContext';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -137,7 +138,7 @@ export function WeekPage() {
         </label>
         <label className="min-w-0 flex-auto">
           {t('capacity.pick')}
-          <Select value={choice} onChange={(e) => selectTask(e.target.value)}>
+          <Select id="week-task" value={choice} onChange={(e) => selectTask(e.target.value)}>
             <option value="">{t('planner.unassigned')}</option>
             {tasks.map((item) => (
               <option value={item.id} key={item.id}>
@@ -186,6 +187,19 @@ export function WeekPage() {
             />
           ))}
         </section>
+      )}
+      {ready && backlog.data && !backlog.error && (
+        <CommitmentForecast
+          tasks={backlog.data}
+          days={slots}
+          minimum={sessionDuration(1, config)}
+          today={today}
+          minute={now.getHours() * 60 + now.getMinutes()}
+          chooseTask={id => {
+            selectTask(id);
+            document.getElementById('week-task')?.focus();
+          }}
+        />
       )}
       {original && history.error && (
         <div role="alert" className="flex items-center gap-2 text-sm">
