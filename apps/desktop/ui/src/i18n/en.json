@@ -935,8 +935,20 @@
     "next": "Next month",
     "previous": "Previous month",
     "spread": "Preview sessions across days",
-    "breakdown": "Estimate {{estimate}} · already scheduled in this view {{linked}} · remaining after proposals {{remaining}}",
-    "separate": "Open each suggestion separately. Only saved blocks count. Each proposal respects the minimum session length."
+    "breakdown": "Estimate {{estimate}} · already scheduled in this view {{linked}}",
+    "separate": "Select sessions to save together, or open one in the planner. Short sessions round up to the minimum length."
+  },
+  "weeklySessions": {
+    "open": "Open in planner",
+    "openOn": "Open in planner for {{date}}",
+    "total": "{{selected}} selected · {{remaining}} remaining",
+    "review": "Review selected sessions",
+    "hint": "Save all selected sessions together. If any slot is unavailable, none will be added. Existing blocks stay in place.",
+    "back": "Edit selection",
+    "save": "Save all sessions",
+    "covered": "Saved blocks in this view already cover the estimate.",
+    "stale": "The schedule or task changed. Review the latest available times.",
+    "check": "Check the selected days before trying again."
   },
   "journal": {
     "title": "Journal and search",

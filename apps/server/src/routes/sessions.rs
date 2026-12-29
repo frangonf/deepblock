@@ -1,0 +1,178 @@
+//! Place only the reviewed task sessions. The client owns gap selection and calendar overlays.
+use std::collections::{BTreeMap, BTreeSet};
+
+use axum::{Json, extract::State};
+use serde::{Deserialize, Serialize};
+
+use super::{
+    blocks::validate_block_request,
+    schedule::{self, Mode, Request},
+};
+use crate::{
+    config::BlockConfig,
+    error::{AppError, AppResult},
+    messages,
+    models::{AddBlockRequest, Backlog, BacklogStatus, Block, today_string},
+    range_review::validate_range,
+    state::AppState,
+    storage::validate_associations,
+};
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Proposal {
+    submission_id: String,
+    first: String,
+    last: String,
+    task: Backlog,
+    sessions: Vec<Session>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Session {
+    date: String,
+    start: String,
+    duration: u16,
+}
+
+#[derive(Serialize)]
+pub(super) struct Preview {
+    fingerprint: String,
+    block_ids: BTreeMap<String, String>,
+}
+
+impl Proposal {
+    fn dates(&self) -> AppResult<BTreeSet<String>> {
+        if self.submission_id.trim().is_empty() || self.submission_id.len() > 64 {
+            return Err(AppError::BadRequest(messages::submission_id()));
+        }
+        let (first, last) = validate_range(&self.first, &self.last)?;
+        // Already-linked minutes on unselected days also inform the review.
+        let dates: BTreeSet<_> = first
+            .iter_days()
+            .take_while(|d| *d <= last)
+            .map(|d| d.to_string())
+            .collect();
+        let mut selected = BTreeSet::new();
+        if self.sessions.is_empty()
+            || self.sessions.len() > dates.len()
+            || self
+                .sessions
+                .iter()
+                .any(|s| !dates.contains(&s.date) || !selected.insert(&s.date))
+        {
+            return Err(AppError::BadRequest(messages::session_dates()));
+        }
+        Ok(dates)
+    }
+
+    fn task_metadata(&self, state: &AppState) -> AppResult<BTreeMap<String, serde_json::Value>> {
+        let tasks = state.load_backlog()?;
+        let task = &self.task;
+        if !tasks.contains(task) {
+            return Err(AppError::Conflict(messages::task_changed()));
+        }
+        let details = task
+            .details
+            .as_ref()
+            .filter(|d| d.estimate.is_some())
+            .ok_or_else(|| AppError::BadRequest(messages::session_task()))?;
+        if task.status == BacklogStatus::Done
+            || details.waiting
+            || details.after.as_ref().is_some_and(|id| {
+                !tasks
+                    .iter()
+                    .any(|t| t.id == *id && t.status == BacklogStatus::Done)
+            })
+        {
+            return Err(AppError::Conflict(messages::session_task()));
+        }
+        let mut metadata = BTreeMap::from([("backlog_task_id".to_owned(), task.id.clone().into())]);
+        if let Some(project) = &details.project_id {
+            metadata.insert("project_id".to_owned(), project.clone().into());
+            let catalog = state
+                .planning_store()?
+                .load_resource("context")?
+                .unwrap_or_default();
+            validate_associations(&metadata, &catalog)?;
+        }
+        Ok(metadata)
+    }
+}
+
+impl Session {
+    fn validate(&self, today: &str, config: &BlockConfig) -> AppResult<()> {
+        if self.date.as_str() < today {
+            return Err(AppError::BadRequest(messages::session_dates()));
+        }
+        let minimum = config.min_duration.max(15);
+        if !(minimum..=config.max_duration).contains(&self.duration) {
+            return Err(AppError::BadRequest(messages::session_duration(
+                &minimum,
+                &config.max_duration,
+            )));
+        }
+        validate_block_request(&self.start, self.duration)
+    }
+}
+
+pub(super) async fn schedule_sessions(
+    State(state): State<AppState>,
+    Json(Request { mode, proposal }): Json<Request<Proposal>>,
+) -> AppResult<Json<Preview>> {
+    let dates = proposal.dates()?;
+    let days = schedule::lock_dates(&state, &dates).await;
+    let backlog = state.backlog_lock.clone().lock_owned().await;
+    let settings = state.settings.clone().read_owned().await;
+    let reason = messages::session_reason(&proposal.task.label).to_string();
+    state
+        .io(move |state| {
+            // Keep ownership through the transaction even if the caller disconnects.
+            let _guards = (days, backlog);
+            let config = &settings.client.blocks;
+            let metadata = proposal.task_metadata(&state)?;
+            let (mut heads, fingerprint) =
+                schedule::reviewed_heads(&state, dates, &mode, &(&proposal, config))?;
+            let today = today_string();
+            let mut block_ids = BTreeMap::new();
+            let mut changes = Vec::new();
+            for session in proposal.sessions {
+                session.validate(&today, config)?;
+                let day = heads
+                    .remove(&session.date)
+                    .ok_or_else(|| AppError::BadRequest(messages::session_dates()))?;
+                let mut block = Block::from_request(
+                    AddBlockRequest {
+                        label: proposal.task.label.clone(),
+                        start: session.start,
+                        duration: session.duration,
+                        block_type: config.default_block_type,
+                        metadata: metadata.clone(),
+                        ..Default::default()
+                    },
+                    &[],
+                );
+                // The fingerprint includes the client's submission ID. Two independent
+                // reviews of the same slots must have distinct receipts after a lost reply.
+                block.id = schedule::digest(format!("{fingerprint}:{}", session.date).as_bytes())
+                    [..16]
+                    .to_owned();
+                if schedule::available_start(&block, &day.0, &block.start, None)?.is_none() {
+                    return Err(AppError::Conflict(messages::schedule_conflict()));
+                }
+                block_ids.insert(session.date, block.id.clone());
+                changes.push(schedule::revise(day, reason.clone(), |blocks| {
+                    blocks.push(block)
+                })?);
+            }
+            if matches!(mode, Mode::Commit { .. }) {
+                schedule::commit(&state, &changes)?;
+            }
+            Ok(Json(Preview {
+                fingerprint,
+                block_ids,
+            }))
+        })
+        .await
+}

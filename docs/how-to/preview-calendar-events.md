@@ -22,7 +22,10 @@ To turn an event into a block, choose **Copy to planner** beside it and save the
 
 1. Give the task an estimate in its [details](../features/task-board.md#task-details), then select it in Week or Month.
 2. Expand **Preview sessions across days**. It suggests at most one session on each available day and shows what is left when the period is too full.
-3. Open and save each session separately.
+3. Select the sessions you want. The total and remaining estimate update as you change the selection. To adjust an individual session, choose **Open in planner** and save that day separately.
+4. Choose **Review selected sessions**. Check each date and time, then choose **Save all sessions**. The selected days are saved together. Existing blocks stay in place. The task remains available for more planning.
+
+If a selected day has an unsaved draft, resolve it in Planner first. If the task or a day in the reviewed period changes, review the updated suggestions before saving. A failed batch leaves every day unchanged. If a reply is lost, the app checks each selected day for the exact blocks from that review. If it cannot confirm the result, check the selected dates before trying again.
 
 Only saved, linked blocks in the visible period count toward the estimate. Sessions follow your block limits and stay between 15 and 480 minutes, so a short remainder may be rounded up.
 
