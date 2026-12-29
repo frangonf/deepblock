@@ -11,7 +11,16 @@ const delayInputs = { date, ids: list, delay: { type: 'integer', minimum: 1, max
 function tool(name: string, description: string, properties: Record<string, unknown>) {
   return { name, description, inputSchema: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } };
 }
+const session = {
+  type: 'object', additionalProperties: false, required: ['date', 'start', 'duration'],
+  properties: { date, start: { type: 'string', pattern: '^[0-2][0-9]:[0-5][0-9]$' }, duration: { type: 'integer', minimum: 15, maximum: 480 } },
+};
 const definitions = [
+  tool('tasks', 'List task IDs, labels, status and estimates for planning', {}),
+  tool('submit_sessions', 'Send suggested task sessions for human review. Keep the same submission ID on retry. Does not schedule anything.', {
+    task_id: str, submission_id: { type: 'string', minLength: 1, maxLength: 64 }, first: date, last: date,
+    sessions: { type: 'array', items: session, minItems: 1, maxItems: 31 },
+  }),
   tool('plan', 'Read active commitments for one day', { date }),
   tool('projects', 'Read the project catalog', {}),
   tool('capacity', 'Find gaps in saved plans between 09:00 and 17:00', { date }),
@@ -90,8 +99,8 @@ export function server(grants: string[], port = 8000) {
     if (!response.ok || response.headers.get('x-deepblock-dataset-generation') !== generation) throw new ToolError('Read failed. Check the backend and restart if the dataset changed.');
     return response.json();
   }
-  async function checkStorage(writing: boolean) {
-    if (generation && !writing) return;
+  async function checkStorage(writing: boolean, submitting = false) {
+    if (generation && !writing && !submitting) return;
     const response = await local('/storage/status');
     if (!response.ok) throw new ToolError('Cannot read storage status.');
     const status = await response.json();
@@ -101,7 +110,25 @@ export function server(grants: string[], port = 8000) {
     if (writing && (!Array.isArray(status.capabilities) || !['replan_receipts', 'agent_attribution'].every(c => status.capabilities.includes(c)))) {
       throw new ToolError('Update the backend to support save receipts and agent attribution.');
     }
+    if (submitting && (!Array.isArray(status.capabilities) || !status.capabilities.includes('session_proposals'))) {
+      throw new ToolError('Update the backend to support proposals.');
+    }
     generation = status.generation;
+  }
+  async function submit(proposal: { submission_id: string }) {
+    try {
+      const response = await local('/plan/proposals', proposal);
+      if (response.status === 409) throw new ToolError('Submission conflict. Check the inbox and saved plans before submitting another suggestion.');
+      if (response.status >= 400 && response.status < 500) throw new ToolError('Submission rejected. Check the task and proposed sessions.');
+      if (!response.ok || response.headers.get('x-deepblock-dataset-generation') !== generation) throw new Error();
+      const { id, status, proposal: saved } = await response.json();
+      if (typeof id !== 'string' || !id || saved?.submission_id !== proposal.submission_id ||
+          !['pending', 'approved', 'rejected', 'expired'].includes(status)) throw new Error();
+      return { id, status, submission_id: proposal.submission_id };
+    } catch (error) {
+      if (error instanceof ToolError) throw error;
+      throw new ToolError('Submission result unknown. Retry submit_sessions with the same submission_id and arguments.');
+    }
   }
   async function apply({ date, body }: Pending) {
     if (date < todayString()) throw new ToolError('Past days are read-only.');
@@ -134,7 +161,19 @@ export function server(grants: string[], port = 8000) {
       return apply(pending);
     }
 
-    await checkStorage(name === 'prepare_revision');
+    await checkStorage(name === 'prepare_revision', name === 'submit_sessions');
+    if (name === 'tasks' || name === 'submit_sessions') {
+      type Task = { id: string; label: string; status: string; details?: {estimate?: number} };
+      const tasks: Task[] = await read('/backlog');
+      if (name === 'tasks') return tasks.map(({ id, label, status, details }) => ({ id, label, status, estimate: details?.estimate }));
+      const task = tasks.find(item => item.id === args.task_id);
+      const { submission_id, sessions } = args;
+      if (!task || typeof submission_id !== 'string' || !submission_id.trim() || submission_id.length > 64 ||
+          !Array.isArray(sessions) || sessions.length === 0 || sessions.length > 31) throw new Error();
+      const proposal = { task, agent, submission_id, sessions, first: day(args.first), last: day(args.last) };
+      // The inbox endpoint validates slots and never accepts a commit flag.
+      return submit(proposal);
+    }
     if (name === 'projects') return (await read('/context')).projects;
     if (name === 'review') return read('/review/range?start=' + day(args.start) + '&end=' + day(args.end));
     if (name === 'search' && typeof args.query === 'string') return read('/search', { query: args.query });

@@ -232,6 +232,20 @@ struct Review {
     block_ids: BTreeMap<String, String>,
 }
 
+pub(crate) async fn proposals(
+    client: &DeepBlockClient,
+    command: crate::cli::ProposalCommand,
+) -> Result<()> {
+    use crate::cli::ProposalCommand;
+    client.require_capability("session_proposals").await?;
+    let result = match command {
+        ProposalCommand::Submit => client.submit_proposal(&input()?).await?,
+        ProposalCommand::List => client.proposals(None).await?,
+        ProposalCommand::Show { id } => client.proposals(Some(uuid::Uuid::parse_str(&id)?)).await?,
+    };
+    print_json(&result)
+}
+
 pub(crate) async fn sessions(client: &DeepBlockClient, apply: bool) -> Result<()> {
     if apply {
         let review: Review = input()?;

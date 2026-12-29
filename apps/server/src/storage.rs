@@ -1,6 +1,7 @@
 //! Canonical structured planning storage. Never shared with observation workers.
 pub(crate) mod groups;
 mod projections;
+pub(crate) mod proposals;
 mod task_progress;
 pub use projections::Calendar;
 pub use task_progress::TaskProgress;
@@ -31,7 +32,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 7;
+pub const DATABASE_VERSION: u32 = 8;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -238,7 +239,10 @@ impl PlanningStore {
             if version < 6 {
                 tx.execute_batch(include_str!("storage/receipts.sql"))?;
             }
-            tx.execute_batch(include_str!("storage/groups.sql"))?;
+            if version < 7 {
+                tx.execute_batch(include_str!("storage/groups.sql"))?;
+            }
+            tx.execute_batch(include_str!("storage/proposals.sql"))?;
             tx.commit()?;
         }
         // Change journal mode only after validating the published database.
@@ -282,6 +286,7 @@ impl PlanningStore {
             projections::install(&transaction)?;
             transaction.execute_batch(include_str!("storage/receipts.sql"))?;
             transaction.execute_batch(include_str!("storage/groups.sql"))?;
+            transaction.execute_batch(include_str!("storage/proposals.sql"))?;
             for (key, document) in &portable.resources {
                 transaction.execute(
                     "INSERT INTO resources VALUES (?1, ?2)",
@@ -391,7 +396,7 @@ impl PlanningStore {
         let mut connection = self.lock()?;
         let transaction = connection.transaction()?;
         transaction
-            .execute_batch("DELETE FROM schedule_groups; DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
+            .execute_batch("DELETE FROM session_proposals; DELETE FROM schedule_groups; DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
         for day in portable.days.values() {
             snapshots::replace(&transaction, day)?;
             projections::refresh(&transaction, &day.plan)?;
