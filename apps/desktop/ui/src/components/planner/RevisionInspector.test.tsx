@@ -55,3 +55,28 @@ it('requires a new preview after an edit under the same revision letter and uses
   );
   expect(onRestored).toHaveBeenCalledOnce();
 });
+
+it('shows the retained draft without a misleading diff when the edits cannot be applied', () => {
+  const write = createDraftBlock({ label: 'Write', start: '09:15', duration: 30, type: 'focus' });
+  const lunch = createDraftBlock({ label: 'Lunch', start: '12:00', duration: 30, type: 'break' });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RevisionInspector
+        date="2060-01-03"
+        revisions={[{ id: 'B', reason: 'Moved', created_at: '2060-01-03T08:00:00', blocks: [lunch] }]}
+        draft={[write]}
+        rebasePreview={{ kind: 'blocked', message: 'Write was removed elsewhere' }}
+        reason="Protect writing time"
+        editable
+        timeFormat="24h"
+        close={vi.fn()}
+        onRestored={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('Write was removed elsewhere');
+  expect(screen.getByRole('combobox', { name: 'Base revision' })).toBeDisabled();
+  expect(screen.getByText('Write')).toBeVisible();
+  expect(screen.getByText('Protect writing time')).toBeVisible();
+  expect(screen.queryByText('Removed')).not.toBeInTheDocument();
+});

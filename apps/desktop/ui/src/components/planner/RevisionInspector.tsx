@@ -5,6 +5,7 @@ import { revisionReason } from '@/i18n';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { restoreRevision, type Block, type Revision, type RestoreRequest } from '@/lib/api';
+import type { RebasePreview } from '@/hooks/use-planner-draft';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -17,6 +18,7 @@ type Props = {
   onRestored: () => Promise<void>;
   revisions: Revision[];
   draft?: Block[];
+  rebasePreview?: RebasePreview | null;
   reason: string;
   timeFormat: '12h' | '24h';
   close: () => void;
@@ -28,14 +30,16 @@ export function RevisionInspector({
   onRestored,
   revisions,
   draft,
+  rebasePreview,
   reason,
   timeFormat,
   close,
 }: Props) {
   const { t, i18n } = useTranslation();
   const opener = useRef<HTMLElement | null>(null);
+  const projected = rebasePreview && rebasePreview.kind !== 'blocked' ? rebasePreview.blocks : undefined;
   const snapshots = draft
-    ? [...revisions, { id: 'draft', blocks: draft, reason, created_at: '' }]
+    ? [...revisions, { id: 'draft', blocks: projected ?? draft, reason, created_at: '' }]
     : revisions;
   const [picked, pick] = useState(snapshots.at(-1)?.id);
   const [base, setBase] = useState<string>();
@@ -79,7 +83,9 @@ export function RevisionInspector({
   if (!target) return null;
   const index = snapshots.indexOf(target);
   const earlier = snapshots.slice(0, index);
-  const source = preview?.request.base_revision ?? earlier.find((item) => item.id === base) ?? earlier.at(-1);
+  // If replay fails, show the original draft without implying a comparison is safe.
+  const blocked = target.id === 'draft' && rebasePreview?.kind === 'blocked' ? rebasePreview.message : null;
+  const source = blocked ? undefined : preview?.request.base_revision ?? earlier.find((item) => item.id === base) ?? earlier.at(-1);
   function select(id: string) {
     restore.reset();
     pick(id);
@@ -96,7 +102,7 @@ export function RevisionInspector({
       })
     : '';
   const title = (item: Revision) =>
-    item.id === 'draft' ? t('inspect.draft') : t('planner.revision') + ' ' + item.id;
+    item.id === 'draft' ? t(projected ? 'inspect.projected' : 'inspect.draft') : t('planner.revision') + ' ' + item.id;
   const totals = (item: Revision) => {
     const live = item.blocks.filter(block => block.status !== 'cancelled');
     return t('selective.planned', { count: live.length, minutes: formatMinutes(live.reduce((sum, b) => sum + b.duration, 0)) });
@@ -226,7 +232,10 @@ export function RevisionInspector({
                   </time>
                 )}
               </div>
-              <p className="mb-2 break-words text-sm text-muted">{caption(target)}</p>
+              <p className="mb-2 break-words text-sm text-muted">
+                {target.id === 'draft' && projected && reason.trim() && <span className="font-medium">{t('inspect.draftReason')} · </span>}
+                {caption(target)}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               {source && (
@@ -284,6 +293,7 @@ export function RevisionInspector({
                 {stale ? t('restore.stale') : restore.error?.message}
               </p>
             )}
+            {blocked && <p role="alert" className="mt-2 text-sm text-danger">{blocked}</p>}
             {!source || full ? (
               <div className="mt-3">
                 <DayOverview blocks={target.blocks} timeFormat={timeFormat} />

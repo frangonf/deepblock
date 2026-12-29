@@ -253,7 +253,10 @@
     "reasonOptional": "Reason (optional)",
     "reasonPlaceholder": "What prompted this revision?",
     "retrySave": "Your draft is retained. Try saving again.",
-    "conflict": "The saved plan changed elsewhere. Your edits are retained. Apply them to the latest plan or discard them before saving.",
+    "conflict": "The saved plan changed elsewhere. Your edits are retained. Review the draft before continuing.",
+    "matchingDraft": "These edits are already in the saved plan. This draft may omit newer blocks.",
+    "keepReason": "Copy your reason from Draft actions before discarding the draft.",
+    "reviewDraft": "Review draft",
     "applyEditsToLatestPlan": "Apply edits to latest plan",
     "initialPlan": "Initial plan",
     "noBlocksPlanned": "No blocks planned.",
@@ -1045,6 +1048,8 @@
     "use": "Use {{start}} for {{duration}} min"
   },
   "inspect": {
+    "draftReason": "Draft reason",
+    "projected": "Latest plan with your edits",
     "title": "Review changes",
     "draft": "Unsaved draft",
     "hint": "Slide through the day’s plans or choose two versions to compare.",

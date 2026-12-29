@@ -116,7 +116,11 @@ describe('planner draft safety', () => {
     expect(result.current.dirty).toBe(true);
     expect(result.current.conflict).toBe(true);
     expect(result.current.blocks[0].label).toBe('Local');
+    const preview = result.current.rebasePreview;
+    expect(preview).toMatchObject({ kind: 'changes', blocks: [{ label: 'Local', focus_rating: 5 }] });
     act(() => result.current.rebase());
+    expect(preview).toMatchObject({ blocks: result.current.blocks });
+    expect(result.current.rebasePreview).toBeNull();
     expect(result.current.conflict).toBe(false);
     expect(result.current.blocks[0]).toMatchObject({ label: 'Local', focus_rating: 5, next_action: 'Remote' });
     expect(result.current.operations).toEqual([{ type: 'update', blockId: 'work', payload: { label: 'Local' } }]);
@@ -188,6 +192,7 @@ describe('planner draft safety', () => {
     const { result, rerender } = renderHook(({ revision }) => usePlannerDraft(date, revision, false), { initialProps: { revision } });
     act(() => result.current.update('work', { label: 'Retained' }));
     rerender({ revision: { ...revision, blocks: [] } });
+    expect(result.current.rebasePreview).toMatchObject({ kind: 'blocked' });
     expect(() => act(() => result.current.rebase())).toThrow('removed in another window or by the CLI');
     expect(result.current.blocks[0].label).toBe('Retained');
     expect(result.current.conflict).toBe(true);
@@ -233,7 +238,9 @@ describe('a save whose reply was lost', () => {
     const saved = { ...revision, id: 'B', blocks: [{ ...block, label: 'Undone' }, { ...added, id: 'added' }] };
     rerender({ revision: saved, log: [entry(id, 'added'), entry(id, 'work')] });
     expect(result.current).toMatchObject({ conflict: true, landed: false });
+    const preview = result.current.rebasePreview;
     act(() => result.current.rebase());
+    expect(preview).toEqual({ kind: 'changes', blocks: result.current.blocks });
     expect(result.current.conflict).toBe(false);
     expect(result.current.blocks.map(item => [item.label, item.next_action])).toEqual([['Undone', 'Original'], ['Added', 'Call'], ['Later', null]]);
     act(() => result.current.undo());
@@ -255,16 +262,23 @@ describe('a save whose reply was lost', () => {
   });
 });
 
-it('drops a draft when the latest plan already matches it', () => {
+it('keeps a matching draft and its reason for review when another client saved the same move', () => {
   sessionStorage.clear();
   localStorage.clear();
   const { result, rerender } = renderHook(({ revision }) => usePlannerDraft(date, revision, false), { initialProps: { revision } });
-  act(() => result.current.update('work', { label: 'Same' }));
-  rerender({ revision: { ...revision, id: 'B', blocks: [{ ...block, label: 'Same' }] } });
-  expect(result.current.conflict).toBe(true);
+  act(() => result.current.update('work', { start: '09:15' }));
+  act(() => result.current.setReason('Protect writing time'));
+  const moved = { ...block, start: '09:15' };
+  const lunch = { ...block, id: 'lunch', label: 'Lunch', start: '12:00' };
+  const latest = { ...revision, id: 'C', blocks: [moved, lunch] };
+  rerender({ revision: latest });
+  expect(result.current.rebasePreview).toEqual({ kind: 'matching', blocks: latest.blocks });
+  expect(result.current.blocks).toEqual([moved]);
   act(() => result.current.rebase());
+  expect(result.current).toMatchObject({ dirty: true, landed: false, conflict: true, reason: 'Protect writing time' });
+  act(() => result.current.discard());
   expect(result.current.dirty).toBe(false);
-  expect(result.current.blocks[0].label).toBe('Same');
+  expect(result.current.blocks).toEqual(latest.blocks);
 });
 
 it('keeps the previous checkpoint on quota failure and recovers stale work as a conflict', () => {

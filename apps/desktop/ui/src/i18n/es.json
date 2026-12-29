@@ -253,7 +253,10 @@
     "reasonOptional": "Motivo (opcional)",
     "reasonPlaceholder": "¿Qué motivó esta revisión?",
     "retrySave": "Se conserva tu borrador. Intenta guardarlo de nuevo.",
-    "conflict": "El plan guardado cambió en otro lugar. Se conservan tus cambios. Aplícalos al último plan o descártalos antes de guardar.",
+    "conflict": "El plan guardado cambió en otro lugar. Se conservan tus cambios. Revisa el borrador antes de continuar.",
+    "matchingDraft": "El plan guardado ya incluye estos cambios. Puede que falten bloques más recientes en este borrador.",
+    "keepReason": "Copia el motivo desde Acciones del borrador antes de descartarlo.",
+    "reviewDraft": "Revisar borrador",
     "applyEditsToLatestPlan": "Aplicar cambios al último plan",
     "initialPlan": "Plan inicial",
     "noBlocksPlanned": "No hay bloques previstos.",
@@ -1045,6 +1048,8 @@
     "use": "Usar {{start}} durante {{duration}} min"
   },
   "inspect": {
+    "draftReason": "Motivo del borrador",
+    "projected": "Último plan con tus cambios",
     "title": "Revisar cambios",
     "draft": "Borrador sin guardar",
     "hint": "Recorre los planes del día o elige dos versiones para compararlas.",

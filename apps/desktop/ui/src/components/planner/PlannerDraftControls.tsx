@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Ellipsis, Redo2, Undo2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import type { RebasePreview } from '@/hooks/use-planner-draft';
 import { Button } from '@/components/ui/button';
 
-export function PlannerDraftControls({ onInspect, dirty, saving, conflict, error, changeCount, reason, onReasonChange, onSave, onDiscard, onRebase, onUndo, onRedo }: {
+export function PlannerDraftControls({ onInspect, dirty, saving, conflict, rebasePreview, error, changeCount, reason, onReasonChange, onSave, onDiscard, onRebase, onUndo, onRedo }: {
   onInspect: () => void;
   dirty: boolean;
   saving: boolean;
   conflict: boolean;
+  rebasePreview?: RebasePreview | null;
   error?: string;
   changeCount: number;
   reason: string;
@@ -20,6 +22,7 @@ export function PlannerDraftControls({ onInspect, dirty, saving, conflict, error
   onRedo?: () => void;
 }) {
   const { t } = useTranslation();
+  const matching = rebasePreview?.kind === 'matching';
   const bar = useRef<HTMLDivElement>(null);
   // Tell notifications how much of the window's lower edge is taken.
   useEffect(() => {
@@ -35,15 +38,23 @@ export function PlannerDraftControls({ onInspect, dirty, saving, conflict, error
       {error && dirty && !conflict && <p role="alert" className="status-danger rounded-[var(--db-radius)] border p-2 text-sm">{error} {t('planner.retrySave')}</p>}
       {conflict && (
         <div role="alert" data-testid="planner-draft-conflict" className="status-warning rounded-[var(--db-radius)] border p-2 text-sm">
-          {t('planner.conflict')}
-          <Button variant="outline" size="sm" className="ml-2" onClick={onRebase} disabled={saving}>{t('planner.applyEditsToLatestPlan')}</Button>
+          {matching ? (
+            <>
+              {t('planner.matchingDraft')}{reason.trim() && ' ' + t('planner.keepReason')}
+            </>
+          ) : rebasePreview?.kind === 'blocked' ? rebasePreview.message : (
+            <>
+              {t('planner.conflict')}
+              <Button variant="outline" size="sm" className="ml-2" onClick={onRebase} disabled={saving}>{t('planner.applyEditsToLatestPlan')}</Button>
+            </>
+          )}
         </div>
       )}
       <div className="planner-save-bar">
         <span role="status" className="planner-save-bar__status text-sm text-muted">
           {saving ? t('planner.savingRevisedPlan') : dirty ?
             <button type="button" className="text-left underline underline-offset-4" onClick={onInspect} title={t('inspect.title')}
-              aria-haspopup="dialog">{t('counts.unsaved_change', { count: changeCount })}</button> : t('planner.allChangesSaved')}
+              aria-haspopup="dialog">{matching ? t('planner.reviewDraft') : t('counts.unsaved_change', { count: changeCount })}</button> : t('planner.allChangesSaved')}
         </span>
         {dirty && onUndo && (
           <Button variant="ghost" size="sm" onClick={onUndo} disabled={saving} aria-label={t('planner.undoEdit')} title={t('planner.undoEdit')} aria-keyshortcuts="Control+Z Meta+Z">
