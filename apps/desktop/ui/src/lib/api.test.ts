@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getPlan, getPlanReview, replanBatch, getDesktopDistributionStatus, downloadBundle, nativeImportPreview, previewImport } from './api';
+import { getDesktopMetadata, getPlan, getPlanReview, replanBatch, getDesktopDistributionStatus, downloadBundle, nativeImportPreview, previewImport } from './api';
 
 const native = vi.hoisted(() => {
   vi.stubEnv('VITE_API_BASE', 'http://localhost:3000/');
@@ -29,6 +29,18 @@ describe('api', () => {
     native.enabled = true;
     await expect(getPlan()).rejects.toThrow('Not a Tauri runtime');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('asks for the desktop endpoint again after a failure, then reuses the answer', async () => {
+    native.enabled = true;
+    const invoke = vi.mocked((await import('@/lib/runtime')).invokeTauriCommand);
+    await expect(getDesktopMetadata()).rejects.toThrow('Not a Tauri runtime');
+    const metadata = { api_base_url: 'http://127.0.0.1:8000', version: '1.0.0' };
+    invoke.mockClear();
+    invoke.mockResolvedValueOnce(metadata);
+    expect(await getDesktopMetadata()).toEqual(metadata);
+    expect(await getDesktopMetadata()).toEqual(metadata);
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 
   it('uses backend ActivityWatch availability in browser mode', async () => {

@@ -34,7 +34,7 @@ Select an estimated task in Week or Month. If it has saved sessions, **Task prog
 
 **Reported time** sums only durations you entered. An explicit zero counts as a report. A finished block without minutes still has an unknown duration. **Still scheduled** counts future sessions without a duration or completion report. A session in its scheduled time appears separately in the list. Its clock time does not establish that work occurred.
 
-Once a session starts or has a report, check **Remaining effort in minutes**. The suggestion subtracts only reported minutes from your estimate. Include work already scheduled when you enter your answer. Choose **Confirm remaining effort** to subtract the upcoming commitments and see the shortfall. This calculation stays in the current planning view. It never completes the task, changes the original estimate or writes a plan.
+Once a session starts or has a report, check **Remaining effort in minutes**. The suggestion subtracts only reported minutes from your estimate. Include work already scheduled when you enter your answer. Choose **Confirm remaining effort** to subtract the upcoming commitments and see the shortfall. Your answer covers the sessions scheduled at that moment, so it stays valid when one of them starts. Reporting time or changing the task's sessions asks again. This calculation stays in the current planning view. It never completes the task, changes the original estimate or writes a plan.
 
 ## Behavior
 

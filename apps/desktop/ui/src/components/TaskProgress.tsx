@@ -8,7 +8,7 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 
 type Props = {
-  children?: (remaining: number) => ReactNode;
+  children?: (remaining: number, scheduled: number) => ReactNode;
   progress: ReturnType<typeof taskProgress>;
   estimate: number;
   timeFormat: '12h' | '24h';
@@ -20,9 +20,11 @@ export function TaskProgress({ progress, estimate, timeFormat, children }: Props
   // Actual duration is evidence for an editable suggestion. Only an explicit
   // answer establishes how much effort remains, including scheduled work.
   const [minutes, setMinutes] = useState(String(Math.max(0, estimate - (reported ?? 0))));
-  const [confirmed, setConfirmed] = useState<number>();
+  // The answer includes the sessions scheduled at that moment. Keep both together:
+  // when one of them starts, its time must not count as unscheduled work.
+  const [confirmed, setConfirmed] = useState<{ remaining: number; scheduled: number }>();
   const valid = minutes.trim() !== '' && Number.isInteger(Number(minutes)) && Number(minutes) >= 0 && Number(minutes) <= 1440;
-  if (!rows.length) return children?.(estimate) ?? null;
+  if (!rows.length) return children?.(estimate, upcoming) ?? null;
   return (<>
     <section aria-label={t('taskProgress.title')} className="grid gap-3 rounded border border-line p-3 text-sm">
       <h2 className="font-medium">{t('taskProgress.title')}</h2>
@@ -56,7 +58,7 @@ export function TaskProgress({ progress, estimate, timeFormat, children }: Props
         <p className="text-muted">{t('taskProgress.hint')}</p>
         <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
           event.preventDefault();
-          if (valid) setConfirmed(Number(minutes));
+          if (valid) setConfirmed({ remaining: Number(minutes), scheduled: upcoming });
         }}>
           <label>
             {t('taskProgress.remaining')}
@@ -70,10 +72,10 @@ export function TaskProgress({ progress, estimate, timeFormat, children }: Props
           </Button>
         </form>
         {confirmed !== undefined && <p role="status" className="font-medium">
-          {t('taskProgress.shortfall', { time: formatMinutes(Math.max(0, confirmed - upcoming)) })}
+          {t('taskProgress.shortfall', { time: formatMinutes(Math.max(0, confirmed.remaining - confirmed.scheduled)) })}
         </p>}
       </>}
     </section>
-    {!needsReview ? children?.(estimate) : confirmed !== undefined && children?.(confirmed)}
+    {!needsReview ? children?.(estimate, upcoming) : confirmed && children?.(confirmed.remaining, confirmed.scheduled)}
   </>);
 }

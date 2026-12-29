@@ -545,7 +545,7 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
                   size="sm"
                   onClick={() => setIsRevisionDialogOpen(true)}
                   disabled={
-                    !isToday || !plan || !configQuery.data || isCommittingDraft || isDraftDirty
+                    !isToday || !plan || configQuery.isPending || isCommittingDraft || isDraftDirty
                   }
                 >
                   {t('planner.revise')}
@@ -941,9 +941,10 @@ export function PlannerPage({ focusTime }: { focusTime?: Date }) {
             : undefined
         }
       />
-      {isRevisionDialogOpen && configQuery.data && (
+      {isRevisionDialogOpen && (
         <RevisionDialog
-          initialCopyMode={configQuery.data.default_revision_copy_mode}
+          // Settings can fail to load. Carry everything forward unless the user picks otherwise.
+          initialCopyMode={configQuery.data?.default_revision_copy_mode ?? 'all'}
           onOpenChange={setIsRevisionDialogOpen}
           onSubmit={async (payload) => {
             await reviseMutation.mutateAsync(payload);
