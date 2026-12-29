@@ -4,7 +4,7 @@ import { formatMinutes } from "@/lib/utils";
 function fieldValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "")
     return translate('comparison.notRecorded');
-  if (field === "duration" || field === "actual_duration")
+  if (field === "duration" || field === "actual_duration" || field === "interruption_minutes")
     return formatMinutes(Number(value));
   if (field === "focus_rating") return `${String(value)}/5`;
   if (field === "type" || field === "status" || typeof value === "boolean") return displayValue(String(value));

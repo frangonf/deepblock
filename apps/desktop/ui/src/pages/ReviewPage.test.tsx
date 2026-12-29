@@ -63,6 +63,7 @@ describe('ReviewPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Record outcome for Work' }));
     fireEvent.change(screen.getByLabelText('Actual minutes'), { target: { value: '95' } });
+    fireEvent.change(screen.getByLabelText('Interruption minutes'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Focus rating'), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('Completion'), { target: { value: 'true' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save outcome' }));
@@ -70,7 +71,7 @@ describe('ReviewPage', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('/blocks/work/outcome?date=2026-07-26');
     expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body as string)).toEqual({ actual_duration: 95, focus_rating: 3, completed: true });
+    expect(JSON.parse(init.body as string)).toEqual({ actual_duration: 95, interruption_minutes: 0, focus_rating: 3, completed: true });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
@@ -78,11 +79,13 @@ describe('ReviewPage', () => {
     const initial = structuredClone(outcomePlan);
     initial.revisions[0].blocks[0].focus_rating = 2;
     initial.revisions[0].blocks[0].metadata.outcome_completed = true;
+    initial.revisions[0].blocks[0].metadata.outcome_interruption_minutes = 15;
     vi.mocked(api.getPlan).mockResolvedValue(initial);
     vi.mocked(api.getPlanReview).mockResolvedValue(emptyReview);
     const latest = structuredClone(initial);
     Object.assign(latest.revisions[0].blocks[0], { actual_duration: 95, focus_rating: 4 });
     latest.revisions[0].blocks[0].metadata.outcome_completed = false;
+    latest.revisions[0].blocks[0].metadata.outcome_interruption_minutes = 45;
     const fetch = vi.fn(async () => new Response(JSON.stringify(latest), { headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', fetch);
     renderPage();

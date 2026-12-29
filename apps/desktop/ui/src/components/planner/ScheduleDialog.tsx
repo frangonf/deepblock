@@ -24,7 +24,7 @@ type Props = {
 
 function movable(block: Block) {
   return !isFixed(block) && block.status !== 'done' && block.actual_duration == null &&
-    block.focus_rating == null && !block.reality && !('outcome_completed' in block.metadata);
+    block.focus_rating == null && !block.reality && !Object.keys(block.metadata).some(key => key.startsWith('outcome_'));
 }
 
 // A failed save may have reached the server before its reply was lost.

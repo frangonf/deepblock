@@ -31,14 +31,16 @@ fn comparison_details(before: &Block, after: &Block) -> BTreeMap<String, Value> 
     if let Some(value) = build_change_pair(&before.reality, &after.reality) {
         details.insert("reality".to_string(), value);
     }
-    // Completion has its own public field in comparisons. Keep the change log intact.
+    // Expose outcome fields in comparisons. Keep the change log intact.
     if let Some(mut metadata) = details.remove("metadata") {
-        let take_completion =
-            |value: &mut Value| value.as_object_mut()?.remove("outcome_completed");
-        let old = take_completion(&mut metadata["before"]);
-        let new = take_completion(&mut metadata["after"]);
-        if let Some(value) = build_change_pair(&old, &new) {
-            details.insert("completed".to_string(), value);
+        for key in ["completed", "interruption_minutes"] {
+            let field = format!("outcome_{key}");
+            let take = |value: &mut Value| value.as_object_mut()?.remove(&field);
+            let old = take(&mut metadata["before"]);
+            let new = take(&mut metadata["after"]);
+            if let Some(value) = build_change_pair(&old, &new) {
+                details.insert(key.to_string(), value);
+            }
         }
         if metadata["before"] != metadata["after"] {
             details.insert("metadata".to_string(), metadata);

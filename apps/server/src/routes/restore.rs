@@ -104,7 +104,11 @@ fn schedule(
             if latest.status == BlockStatus::Done || block.status == BlockStatus::Done {
                 block.status = latest.status;
             }
-            for key in ["outcome_completed", "fixed_time"] {
+            for key in [
+                "outcome_completed",
+                "outcome_interruption_minutes",
+                "fixed_time",
+            ] {
                 if let Some(value) = latest.metadata.get(key) {
                     block.metadata.insert(key.into(), value.clone());
                 } else {

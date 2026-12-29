@@ -26,8 +26,12 @@ async fn real_cli_records_and_clears_dated_feedback_without_rewriting_intention(
     });
     for arguments in [
         vec!["--actual-duration", "0", "--completed", "false"],
+        vec!["--interruption-minutes", "0"],
+        vec!["--clear-interruption-minutes"],
+        vec!["--interruption-minutes", "15"],
         vec!["--clear-actual-duration", "--focus-rating", "4"],
     ] {
+        let clear = arguments.first() == Some(&"--clear-interruption-minutes");
         let endpoint = endpoint.clone();
         let output = tokio::task::spawn_blocking(move || {
             std::process::Command::new(env!("CARGO_BIN_EXE_deepb"))
@@ -50,9 +54,21 @@ async fn real_cli_records_and_clears_dated_feedback_without_rewriting_intention(
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
+        if clear {
+            let saved = state.load_plan(&plan.date).unwrap();
+            assert!(
+                !saved.active_revision().unwrap().blocks[0]
+                    .metadata
+                    .contains_key("outcome_interruption_minutes")
+            );
+        }
     }
     let saved = state.load_plan(&plan.date).unwrap();
     assert_eq!(saved.revisions.len(), plan.revisions.len());
+    assert_eq!(
+        saved.active_revision().unwrap().blocks[0].metadata["outcome_interruption_minutes"],
+        15
+    );
     assert_eq!(saved.active_revision().unwrap().blocks[0].start, "09:00");
     assert_eq!(
         saved.active_revision().unwrap().blocks[0].actual_duration,

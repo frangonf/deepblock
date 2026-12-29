@@ -48,6 +48,7 @@ function changes(before: Block[], after: Block[]) {
 function comparisonFields(b: Block) {
   const metadata = { ...b.metadata };
   delete metadata.outcome_completed;
+  delete metadata.outcome_interruption_minutes;
   delete metadata.fixed_time;
   return [b.label, b.type, b.start, b.duration, b.next_action, b.content_path, metadata];
 }

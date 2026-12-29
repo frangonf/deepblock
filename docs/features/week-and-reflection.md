@@ -16,17 +16,40 @@ Enter a possible estimate. With at least three reported durations of that type, 
 
 ## Compare a task with project history
 
-Choose a task with a project and estimate in Week or Month. Open **Compare
-project history** to request a local calculation. The previous 28 completed
-calendar days contribute their last saved revision only. Breaks, cancelled
-blocks and zero planned durations are excluded. Explicit reports of zero
-minutes count. Missing reports stay unknown. Neither recordings nor an
-external service participate.
+Choose an estimated task in Week or Month. Open **Compare project history**.
+A task without a project offers **Compare work without a project** and uses
+only other blocks without a project. No comparison runs until you ask for it.
 
-At least three reports spanning two days are required. The median of each
-reported duration divided by its planned duration scales the task estimate.
-The preview rounds to five minutes and skips unchanged values or results
-outside 15–1440 minutes. Session limits and existing commitments still apply.
-Try the suggestion or restore the original to compare proposed slots. No
-estimate, draft or plan is written by the comparison. Choose a slot to open
-the ordinary planner and explicitly apply and save any changes.
+For a more useful comparison, open **Review** on a past day and choose **Record
+outcome**. Put work time in **Actual minutes**. Record any time spent on
+interruptions separately in **Interruption minutes**. Enter 0 for no
+interruptions, or leave the field blank if you do not know. Recording
+completion is optional.
+
+DeepBlock checks the last saved revision of each of the previous 28 days.
+It skips breaks, cancelled blocks and blocks with no planned duration.
+It uses only the selected project's reports or only unassigned work.
+It never uses recordings or sends data to an external service.
+
+| Option                                | Minutes used for each block                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| Completed work                        | Actual minutes for completed blocks                                              |
+| Completed work + interruptions        | Actual and interruption minutes added for each completed block with both entries |
+| All reported work, even if unfinished | Actual minutes regardless of completion                                          |
+
+A completion report overrides the block's done status. Each option requires
+at least three reports spanning two days. Explicit zeroes count. Missing
+reports stay unknown. The options can use different blocks, so a difference
+between previews does not measure the effect of interruptions.
+
+For each option, DeepBlock divides each report's minutes by the block's
+planned duration. It multiplies your estimate by the median of those ratios.
+For example, if you usually spend 45 minutes on a 30-minute block and report
+another 15 minutes of interruptions, a 40-minute estimate previews as 60
+minutes of work or 80 minutes with interruptions.
+
+Previews round to five minutes and skip unchanged values or results outside
+15–1440 minutes. Session limits and existing commitments still apply. Try
+a suggestion, switch options or close the comparison to use your original
+estimate. No estimate, draft or plan is written by the comparison. Choose
+a slot to open the ordinary planner and explicitly apply and save any changes.
