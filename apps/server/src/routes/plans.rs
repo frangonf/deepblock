@@ -20,6 +20,10 @@ use crate::{
     state::AppState,
 };
 
+/// Tells a verified retry from a first save. Listed in the CORS policy so
+/// allowed browser origins can read it.
+pub(super) const REPLAYED_HEADER: &str = "x-deepblock-replayed";
+
 #[derive(Default, serde::Deserialize)]
 pub struct PlanQuery {
     date: Option<String>,
@@ -166,7 +170,7 @@ pub async fn replan_batch(
                             return Err(AppError::Conflict(crate::messages::submission_undone()));
                         }
                         // Return the current view, including work saved after the lost reply.
-                        return Ok(([("x-deepblock-replayed", "true")], Json(plan)));
+                        return Ok(([(REPLAYED_HEADER, "true")], Json(plan)));
                     }
                     Some(_) => {
                         return Err(AppError::Conflict(crate::messages::submission_reused()));
@@ -188,7 +192,7 @@ pub async fn replan_batch(
             });
             let plan = store.commit_replan(plan, position, receipt)?;
             state.events.send_day("plan_replanned", &plan.date);
-            Ok(([("x-deepblock-replayed", "false")], Json(plan)))
+            Ok(([(REPLAYED_HEADER, "false")], Json(plan)))
         })
         .await
 }

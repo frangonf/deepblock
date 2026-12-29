@@ -34,7 +34,7 @@ The calculation uses saved blocks and ignores cancelled blocks. Check elapsed ti
 
 ## Review and save the selected sessions
 
-Choose up to one slot per day, starting today or later. Each session must meet the configured duration limits and last at least 15 minutes. Include the whole range you reviewed and a fresh `submission_id`. The task needs an estimate, cannot be waiting or done, and must have completed prerequisites. The optional `agent` label records who proposed the work in the change log. It is self-reported.
+Choose up to one slot per day. Every start must still be in the future, both when you preview and when you save. Each session must meet the configured duration limits and last at least 15 minutes. Include the whole range you reviewed and a fresh `submission_id`. The task needs an estimate, cannot be waiting or done, and must have completed prerequisites. The optional `agent` label records who proposed the work in the change log. It is self-reported.
 
 ```sh
 review=$(deepb --json backlog list |

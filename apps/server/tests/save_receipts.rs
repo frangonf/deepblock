@@ -262,3 +262,32 @@ async fn upgrading_schema_five_preserves_data_and_refuses_unverifiable_replays()
     next["submission_id"] = json!("new");
     assert_eq!(request(&router, "POST", &path, Some(next)).await.0, 200);
 }
+
+#[tokio::test]
+async fn an_allowed_browser_origin_can_read_the_replay_flag() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let generation = state.planning_store().unwrap().generation().unwrap();
+    let response = app(state)
+        .oneshot(
+            Request::post("/plan/replan?date=2099-05-01")
+                .header("origin", "http://localhost:5173")
+                .header(GENERATION_HEADER, &generation)
+                .header("content-type", "application/json")
+                .body(Body::from(batch().to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.headers()["x-deepblock-replayed"], "false");
+    let exposed = response.headers()["access-control-expose-headers"]
+        .to_str()
+        .unwrap();
+    assert!(
+        exposed
+            .split(',')
+            .any(|name| name.trim().eq_ignore_ascii_case("x-deepblock-replayed")),
+        "{exposed}"
+    );
+}

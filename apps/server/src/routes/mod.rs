@@ -55,6 +55,7 @@ fn local_client_cors_layer(policy: &RequestPolicy) -> CorsLayer {
         .expose_headers([
             header::CONTENT_DISPOSITION,
             axum::http::HeaderName::from_static(storage::GENERATION_HEADER),
+            axum::http::HeaderName::from_static(plans::REPLAYED_HEADER),
         ])
 }
 

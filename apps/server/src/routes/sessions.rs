@@ -167,12 +167,9 @@ pub(super) async fn run(
             let mut changes = Vec::new();
             for session in &proposal.sessions {
                 session.validate(&today, config)?;
-                if proposal.progress_fingerprint.is_some()
-                    && session.date == today
-                    && session.start <= chrono::Local::now().format("%H:%M").to_string()
-                {
-                    return Err(AppError::Conflict(messages::schedule_changed()));
-                }
+            }
+            super::proposals::future_slots(&proposal)?;
+            for session in &proposal.sessions {
                 let day = heads
                     .remove(&session.date)
                     .ok_or_else(|| AppError::BadRequest(messages::session_dates()))?;

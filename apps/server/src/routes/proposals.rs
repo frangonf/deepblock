@@ -21,7 +21,7 @@ use crate::{
     storage::proposals::{self, Entry},
 };
 
-fn future_slots(proposal: &Proposal) -> AppResult<()> {
+pub(super) fn future_slots(proposal: &Proposal) -> AppResult<()> {
     let now = Local::now();
     let today = now.date_naive().to_string();
     for slot in &proposal.sessions {

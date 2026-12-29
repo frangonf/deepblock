@@ -141,11 +141,11 @@ const SUMMARY: &str =
     FROM schedule_groups g LEFT JOIN schedule_groups r ON r.reverses=g.id";
 
 fn summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<Summary> {
+    // group_concat is NULL without day rows. One such group must not hide the rest.
     let mut dates: Vec<_> = row
-        .get::<_, String>(8)?
-        .split(',')
-        .map(str::to_owned)
-        .collect();
+        .get::<_, Option<String>>(8)?
+        .map(|days| days.split(',').map(str::to_owned).collect())
+        .unwrap_or_default();
     dates.sort();
     Ok(Summary {
         id: row.get(0)?,
