@@ -1,3 +1,4 @@
+import { WeekAlternatives } from '@/components/WeekAlternatives';
 import { CalendarContext, type CalendarWindow } from '@/components/CalendarContext';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -154,6 +155,13 @@ export function WeekPage() {
           </span>
         )}
       </div>
+      {!month && ready && events && (
+        <WeekAlternatives
+          dayFormat={dayFormat}
+          format={config?.time_format ?? '24h'}
+          window={{ dates, events, from: parseTime(from), until: parseTime(until), today, minute: now.getHours() * 60 + now.getMinutes() }}
+        />
+      )}
       {original && project && (
         <section className="grid gap-2 rounded border border-line p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">

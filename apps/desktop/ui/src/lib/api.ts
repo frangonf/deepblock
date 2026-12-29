@@ -429,6 +429,24 @@ export function reverseTransaction(id: string, fingerprint?: string) {
   );
 }
 
+export type WeekSlot = {
+  key: string;
+  date: string;
+  start: string;
+  label: string;
+  duration: number;
+  flexible: boolean;
+};
+export type WeekMove = Pick<WeekSlot, 'key' | 'date' | 'start'>;
+export function getWeek(first: string, signal: AbortSignal) {
+  return apiFetch<{ base: string; blocks: WeekSlot[] }>('/plan/week?' + new URLSearchParams({ first }), { signal });
+}
+export function mergeWeek(proposal: { first: string; base: string; moves: WeekMove[] }, fingerprint?: string) {
+  return apiFetch<{ fingerprint: string }>('/plan/week', {
+    method: 'POST', body: JSON.stringify({ proposal, mode: fingerprint ? 'commit' : 'preview', fingerprint }),
+  });
+}
+
 export type ScheduleProposal = {
   source: string;
   block: Block;
