@@ -24,6 +24,16 @@ Desktop Review compares adjacent samples with the immutable intent effective at 
 
 Inspect the samples and intent version behind each comparison. Correct the current app mapping in Recording to recompute the comparison or open a voluntary reflection in Notes. Project matches and differences are deterministic context clues. They cannot establish productivity, focus or task completion.
 
+## Review work context
+
+Open **Review → Review work context** and choose the whole day or a saved block. The timeline shows the latest saved plan. A block selection limits observations to that time and shows the full times of overlapping events. If the selected block moves or disappears, choose a period again. For the intention in force at the time, use the separate reflection comparison.
+
+- **Calendar** accepts a local [calendar file](../how-to/preview-calendar-events.md) up to 2 MB. Loading a file reads the selected date and creates no plan entries. All-day events remain visible for any period. Closing the panel or switching dates clears the file.
+- **Foreground** appears on desktop for retained stable intervals. The rows show the original source, including any Git, tmux or editor alias, sample IDs, workspace when available and the current project mapping. Switches and missing observations stay unknown. Times outside the sample window are unmeasured. On a clock-change day, inspect the raw timeline in Recording.
+- **Find references in the saved daily note** shows matching lines only. It checks exact `[[block:YYYY-MM-DD/id]]` and `[[project:id]]` links for visible blocks and mapped sources. A meeting heading such as `## 09:15 Design review` matches a timed event by time and title only. This can match a different meeting with the same title. Open Notes to read a line in context. Changing the selected period hides the references.
+
+Review never starts recording, saves a copy of the timeline or writes to a plan or note. A time overlap or reference cannot establish attendance, focus or completion.
+
 ## Optional workspace assistance
 
 In desktop Focus mode, choose Pin for 15 minutes on a current, saved block to show the intention and next action in a small always-on-top window. This manual action works independently of recording. The native executor checks the current dataset and saved block against the loopback server and refuses stale or unsaved targets. It never activates other applications, changes projects, closes documents or modifies the plan.

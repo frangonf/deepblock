@@ -1,5 +1,6 @@
 import { suggestionText } from '@/i18n';
 import { useTranslation } from 'react-i18next';
+import { WorkContext } from '@/components/review/WorkContext';
 import { EvidenceReflection } from '@/components/review/EvidenceReflection';
 import { isTauriRuntime } from '@/lib/runtime';
 import { TransactionHistory } from '@/components/review/TransactionHistory';
@@ -119,6 +120,7 @@ export function ReviewPage() {
         </CardContent>
       </Card>
 
+      <WorkContext key={`context-${date}`} date={date} />
       {isTauriRuntime() && <EvidenceReflection date={date} />}
       <TransactionHistory key={`transactions-${date}`} date={date} />
       <IntentHistory key={`intent-${date}`} date={date} />
