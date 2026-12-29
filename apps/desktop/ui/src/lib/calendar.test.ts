@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { calendarWeek } from './calendar';
 
 function week(lines: string) {
-  return calendarWeek(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:example','SUMMARY:Reading',lines,'END:VEVENT','END:VCALENDAR'].join('\r\n'), '2051-05-08', '2051-05-14');
+  return calendarWeek(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:example','SUMMARY:Reading',lines,'END:VEVENT','END:VCALENDAR'].join('\r\n'), '2051-05-08', '2051-05-14').events;
 }
 it('bounds recurrence, honors exclusions and clips overnight events', () => {
   const events = week('DTSTART:20510508T233000\r\nDTEND:20510509T003000\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEXDATE:20510509T233000');
@@ -18,7 +18,7 @@ it('keeps all-day context separate and rejects missing timezone definitions', ()
 
 function calendar(...events: string[][]) {
   const text = ['BEGIN:VCALENDAR','VERSION:2.0',...events.flatMap(lines => ['BEGIN:VEVENT',...lines,'END:VEVENT']),'END:VCALENDAR'].join('\r\n');
-  return calendarWeek(text, '2051-05-08', '2051-05-14').map(item => [item.date, item.start, item.duration, item.label]);
+  return calendarWeek(text, '2051-05-08', '2051-05-14').events.map(item => [item.date, item.start, item.duration, item.label]);
 }
 // Mondays 10:00-11:00. The visible week holds the May 8 occurrence.
 const weekly = (uid: string, ...extra: string[]) =>

@@ -8,7 +8,18 @@ Take your meetings into account without giving DeepBlock access to a calendar ac
 2. Choose a local `.ics` file of up to 2 MiB, or paste an HTTPS or WebCal address and choose **Fetch once**. The provider must allow requests from the browser.
 3. Check the times. If reading fails, export a smaller range or a file that includes its time zone definitions.
 
-A private feed address can contain an access token. DeepBlock keeps it in memory and sends no credentials. Fetch again to see changes. There is no background refresh. **Remove calendar** or leaving the page drops the events, and a file is never uploaded.
+A private feed address can contain an access token. DeepBlock keeps it in memory and sends no credentials. There is no background refresh. **Remove calendar** or leaving the page drops the events, and a file is never uploaded.
+
+Use a complete export with no `METHOD` or with `METHOD:PUBLISH`. Individual scheduling messages such as invitations, replies and cancellations can omit other commitments. They pause suggestions until you load a full export or remove the calendar. After a failed comparison, the next update for the same period still uses the last successful reading.
+
+## Check for calendar changes
+
+1. While the calendar is open, choose **Compare updated file** and select a fresh export of the same calendar. For a feed, choose **Refresh and compare**. To switch sources, choose **Replace calendar**. Replacement starts a new comparison history.
+2. Check the changes for the visible week or month. The comparison uses the previous successful reading of that period. It matches events by their calendar event ID and recurring meetings by their original occurrence time, even when the new time or title differs. If two exports declare different calendar IDs, the new calendar appears without a comparison.
+3. Check missing meetings at the source. Only an explicit cancellation is labelled **Cancelled by the calendar**. An event that moved out of the period or disappeared from the export may still be happening.
+4. Review the changes before leaving Week. **Review day** opens the original date for a moved or cancelled event. Adjust any copied block in Planner and save a revision if needed. Existing blocks and Markdown notes stay untouched, even when a meeting moves to a different day.
+
+Available time reflects the latest successful load. Suggestions pause while a calendar is loading or unavailable. Choose **Remove calendar** to plan without it. Comparison data stays in memory and clears when you replace or remove the calendar or leave Week.
 
 ## Find time for a task
 
@@ -38,6 +49,6 @@ Only saved, linked blocks in the visible period count toward the estimate. Sessi
 | Recurrence rules and exclusions                      | Expanded for the visible week or month         |
 | Moved occurrences, including those from another week | Shown at the new time                          |
 | Cancelled occurrences                                | Left out                                       |
-| An invitation to one date of a series                | Shown on its own                               |
+| One occurrence exported without its series           | Shown on its own                               |
 
 Reading stops after five seconds. Persistent subscriptions are only a [proposal](../project-analysis/proposals/calendar-feeds.md).
