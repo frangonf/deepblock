@@ -159,6 +159,16 @@ async fn diagnoses_bad_arguments_json_and_an_old_backend() {
             .unwrap()
             .contains("replan_receipts")
     );
+    let ancient = axum::Router::new().route(
+        "/storage/status",
+        axum::routing::get(|| async { axum::Json(json!({"status":"ok"})) }),
+    );
+    let err = cli(&serve(ancient).await, &["list"], "", false);
+    assert_eq!(err["error"]["code"], "command_failed");
+    assert_eq!(
+        err["error"]["detail"],
+        "Backend does not expose dataset generation; update the backend"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

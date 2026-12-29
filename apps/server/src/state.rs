@@ -86,6 +86,9 @@ impl AppState {
     /// around every load→modify→save cycle touching that date's plan.
     pub fn lock_for_date(&self, date: &str) -> Arc<tokio::sync::Mutex<()>> {
         let mut locks = self.plan_locks.lock().expect("plan lock map poisoned");
+        // Handles are only cloned here, so a count of one means nobody holds or
+        // awaits that date. Reads can name any date and must not grow the map.
+        locks.retain(|_, lock| Arc::strong_count(lock) > 1);
         locks.entry(date.to_string()).or_default().clone()
     }
 
@@ -259,6 +262,24 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir should be created");
         let state = AppState::for_test(dir.path());
         (dir, state)
+    }
+
+    #[test]
+    fn date_locks_stay_shared_while_held_and_are_dropped_afterwards() {
+        let (_dir, state) = state();
+        let held = state.lock_for_date("2099-01-01");
+        for year in 2100..2200 {
+            state.lock_for_date(&format!("{year}-01-01"));
+        }
+        assert!(Arc::ptr_eq(&held, &state.lock_for_date("2099-01-01")));
+        // The held date, plus at most the last one asked about.
+        assert!(state.plan_locks.lock().unwrap().len() <= 2);
+        let guard = held.clone().try_lock_owned().unwrap();
+        drop(held);
+        state.lock_for_date("2099-01-02");
+        assert!(state.lock_for_date("2099-01-01").try_lock().is_err());
+        drop(guard);
+        assert!(state.lock_for_date("2099-01-01").try_lock().is_ok());
     }
 
     fn plan_for(date: &str) -> DayPlan {

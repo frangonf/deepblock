@@ -209,19 +209,20 @@ export function WeekPage() {
       )}
       {task && estimate && progress && history.data && !backlog.error && (
         <TaskProgress
-          key={[choice, estimate, history.data.fingerprint, progress.unreported, progress.upcoming].join('/')}
+          // Saved evidence resets the answer. Time passing does not.
+          key={[choice, estimate, history.data.fingerprint].join('/')}
           progress={progress}
           estimate={estimate}
           timeFormat={config?.time_format ?? '24h'}
         >
-          {remaining => ready && calendar.data && (
+          {(remaining, scheduled) => ready && calendar.data && (
             <RecoveryChoices
               key={[first, last, from, until, remaining].join('/')}
               task={task}
               first={first}
               last={last}
               estimate={remaining}
-              linked={progress.upcoming}
+              linked={scheduled}
               days={slots.filter(day => day.date >= today)}
               limits={config}
               recovery={progress.needsReview}

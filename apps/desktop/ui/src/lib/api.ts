@@ -235,7 +235,11 @@ export async function getDesktopMetadata(): Promise<DesktopMetadata> {
   if (!isTauriRuntime()) {
     return { api_base_url: (explicitApiBaseUrl || '/api').replace(/\/$/, ''), version: 'web' };
   }
-  desktopMetadataPromise ??= invokeTauriCommand<DesktopMetadata>('desktop_metadata');
+  // Share one lookup, but never keep a failed one: the next request asks again.
+  desktopMetadataPromise ??= invokeTauriCommand<DesktopMetadata>('desktop_metadata').catch((error: unknown) => {
+    desktopMetadataPromise = undefined;
+    throw error;
+  });
   return desktopMetadataPromise;
 }
 
@@ -419,9 +423,12 @@ export type Transaction = {
   created_at: string;
   dates: string[];
   agent: string | null;
+  submission_id: string | null;
   reverses: string | null;
   reversed_by: string | null;
 };
+
+type DayChange = { date: string; before_id: string; after_id: string; added: Block[]; removed: Block[] };
 
 export function getTransactions(date: string, before?: number) {
   const params = new URLSearchParams({ date });
@@ -430,7 +437,7 @@ export function getTransactions(date: string, before?: number) {
 }
 
 export function getTransaction(id: string) {
-  return apiFetch<Transaction>('/plan/transactions/' + encodeURIComponent(id));
+  return apiFetch<Transaction & { changes: DayChange[] }>('/plan/transactions/' + encodeURIComponent(id));
 }
 
 export function reverseTransaction(id: string, fingerprint?: string) {

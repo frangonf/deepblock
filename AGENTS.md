@@ -127,4 +127,4 @@ Mutation suites are local-only mise tasks and are excluded from normal quality g
 - Keep Tauri packaging and GitHub Actions QA builds standard; do not publish or change remote settings implicitly
 - QA build minutes are limited: diagnose and replay failing stages locally with retained artifacts before requesting another full candidate run
 - Validate with the surviving Rust/Tauri tasks before concluding
-- Standardize guidance here; do not add a second agent-instructions file
+- Standardize guidance here; do not add a second agent-instructions file. `skills/deepblock/` is a product asset that users copy into their own agents. It never governs work in this repository

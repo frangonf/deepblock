@@ -46,6 +46,18 @@ it('starts each manual revision with the configured copy mode and allows a one-o
   fireEvent.click(revise);
   expect(screen.getByRole('combobox', { name: 'Carry forward' })).toHaveValue('empty');
 });
+it('can still revise the day when settings fail to load', async () => {
+  vi.mocked(api.getConfig).mockRejectedValue(new Error('Settings unavailable'));
+  vi.mocked(api.revisePlan).mockResolvedValue(plan);
+  page(<PlannerPage />, '/');
+  fireEvent.click(screen.getByLabelText('Plan actions'));
+  const revise = screen.getByRole('button', { name: 'Revise' });
+  await waitFor(() => expect(revise).toBeEnabled());
+  fireEvent.click(revise);
+  expect(screen.getByRole('combobox', { name: 'Carry forward' })).toHaveValue('all');
+  fireEvent.click(screen.getByRole('button', { name: 'Create revision' }));
+  await waitFor(() => expect(vi.mocked(api.revisePlan).mock.calls[0]?.[0]).toMatchObject({ copy_mode: 'all' }));
+});
 it('keeps a rejected block edit open and reports the scheduling error', async () => {
   const close = vi.fn();
   page(<BlockDialog date="2099-01-02" open block={null} onOpenChange={close} onSubmit={async () => { throw new Error('Cascade exceeds 24:00'); }} />);

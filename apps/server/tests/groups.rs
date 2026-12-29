@@ -444,3 +444,23 @@ async fn group_undo_cannot_restore_an_elapsed_slot_today() {
         1
     );
 }
+
+#[tokio::test]
+async fn a_group_without_days_does_not_hide_the_rest_of_the_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    moved(&router).await;
+    Connection::open(PlanningStore::path(&state.paths))
+        .unwrap()
+        .execute(
+            "INSERT INTO schedule_groups (id,created_at,kind) VALUES ('empty','2099-01-20T09:00:00Z','move')",
+            [],
+        )
+        .unwrap();
+    let (status, list) = request(&router, "GET", "/plan/transactions", None).await;
+    assert_eq!(status, 200, "{list}");
+    assert_eq!(list[0]["id"], "empty");
+    assert_eq!(list[0]["dates"], json!([]));
+    assert_eq!(list[1]["dates"], json!([A, B]));
+}

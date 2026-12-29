@@ -29,3 +29,28 @@ test('a missed session needs a decision and a later commitment reduces the short
   fireEvent.click(confirm);
   expect(screen.getByRole('status')).toHaveTextContent('0 min');
 });
+
+test('a session starting keeps the confirmed answer and does not count its time again', () => {
+  const block = { date: '2090-03-06', id: 'm', start: '08:00', duration: 60, actual_duration: null, completed: null };
+  const sessions = [{ ...block, actual_duration: 60 }, { ...block, id: 'n', start: '10:00' }];
+  const view = (minute: number) => (
+    <MemoryRouter>
+      <TaskProgress progress={taskProgress(sessions, '2090-03-06', minute)} estimate={240} timeFormat="24h">
+        {(remaining, scheduled) => <output>{remaining} − {scheduled}</output>}
+      </TaskProgress>
+    </MemoryRouter>
+  );
+  const { rerender } = render(view(599));
+  const effort = screen.getByRole('spinbutton', { name: 'Remaining effort in minutes' });
+  fireEvent.change(effort, { target: { value: '150' } });
+  rerender(view(600));
+  expect(effort).toHaveValue(150);
+  rerender(view(599));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm remaining effort' }));
+  expect(screen.getByText('150 − 60')).toBeInTheDocument();
+  for (const minute of [600, 661]) {
+    rerender(view(minute));
+    expect(screen.getByText('150 − 60')).toBeInTheDocument();
+    expect(screen.getByText('Still to schedule · 1h 30m')).toBeInTheDocument();
+  }
+});

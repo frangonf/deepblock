@@ -395,3 +395,22 @@ async fn recovery_detects_a_new_linked_session_outside_the_window_before_preview
     let checked = preview(&router, &proposal, 200).await;
     assert_eq!(commit(&router, &proposal, &checked).await, 200);
 }
+
+#[tokio::test]
+async fn an_elapsed_start_today_is_refused_with_or_without_a_progress_fingerprint() {
+    let (_dir, state, router, mut proposal) = setup();
+    let today = deepblock_server::models::today_string();
+    let store = state.planning_store().unwrap();
+    let fingerprint = store.task_progress("writing").unwrap();
+    let fingerprint = serde_json::to_value(fingerprint).unwrap()["fingerprint"].clone();
+    let before = store.export(&state.paths).unwrap();
+    proposal["first"] = json!(today);
+    proposal["last"] = json!(today);
+    // Midnight has always passed, whenever the test runs.
+    proposal["sessions"] = json!([{"date":today,"start":"00:00","duration":30}]);
+    let detail = preview(&router, &proposal, 400).await["detail"].clone();
+    assert_eq!(detail, "Choose a future start for each proposed session");
+    proposal["progress_fingerprint"] = fingerprint;
+    assert_eq!(preview(&router, &proposal, 400).await["detail"], detail);
+    assert_eq!(store.export(&state.paths).unwrap(), before);
+}

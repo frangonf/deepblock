@@ -65,3 +65,42 @@ test('recover only confirmed unscheduled effort and preserve work in other weeks
     await request.delete(api + '/backlog/' + task.id);
   }
 });
+
+test('a linked session starting leaves the open review and the confirmed effort in place', async ({ page, request }) => {
+  const api = 'http://127.0.0.1:8010';
+  const today = '2090-05-10';
+  const task = (await (await request.post(api + '/backlog', { data: { label: 'Edit a chapter' } })).json()).at(-1);
+  try {
+    expect((await request.patch(api + '/backlog/' + task.id, {
+      data: { base: task, status: task.status, details: { estimate: 240 } },
+    })).ok()).toBe(true);
+    const linked = { op: 'create', label: task.label, duration: 60, metadata: { backlog_task_id: task.id } };
+    expect((await request.post(api + '/plan/replan?date=' + today, {
+      data: { operations: [{ ...linked, start: '08:00', actual_duration: 60 }, { ...linked, start: '10:00' }] },
+    })).ok()).toBe(true);
+    await page.clock.setFixedTime(new Date(today + 'T09:59:00'));
+    await page.goto('/week?date=' + today);
+    await page.getByRole('combobox', { name: /Choose or drag a task/ }).selectOption(task.id);
+    const progress = page.getByRole('region', { name: 'Task progress across all dates' });
+    await progress.getByLabel('Remaining effort in minutes').fill('120');
+    await progress.getByRole('button', { name: 'Confirm remaining effort' }).click();
+    await page.getByRole('button', { name: 'Review selected sessions' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Review selected sessions' });
+    const save = dialog.getByRole('button', { name: 'Save all sessions' });
+    await expect(save).toBeEnabled();
+
+    await page.clock.setFixedTime(new Date(today + 'T10:00:00'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByText('Scheduled now')).toHaveCount(1);
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText('Still to schedule · 1h')).toHaveCount(1);
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    const plan: components['schemas']['DayPlan'] = await (await request.get(api + '/plan/' + today)).json();
+    expect(plan.revisions.at(-1)?.blocks.map(block => [block.start, block.duration])).toEqual([
+      ['08:00', 60], ['10:00', 60], ['11:00', 60],
+    ]);
+  } finally {
+    await request.delete(api + '/backlog/' + task.id);
+  }
+});
