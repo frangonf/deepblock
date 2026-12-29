@@ -148,6 +148,27 @@ pub enum Command {
         #[command(subcommand)]
         command: NoteCommand,
     },
+    /// Read projects and goals. Use --apply with {base,catalog} on stdin to save.
+    Catalog {
+        #[arg(long)]
+        apply: bool,
+    },
+    /// List free time in saved plans over up to 31 days.
+    Capacity {
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long)]
+        through: Option<String>,
+        #[arg(long, default_value = "09:00")]
+        from: String,
+        #[arg(long, default_value = "17:00")]
+        until: String,
+    },
+    /// Preview task sessions from JSON on stdin. Use --apply with the preview to save.
+    Sessions {
+        #[arg(long)]
+        apply: bool,
+    },
     Backlog {
         #[command(subcommand)]
         command: BacklogCommand,
@@ -238,6 +259,8 @@ pub enum NoteCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum BacklogCommand {
+    /// Save a task details patch from {base,details} on stdin.
+    Details,
     List,
     Add {
         label: String,
@@ -355,6 +378,22 @@ fn spanish_help(help: &str) -> String {
         (
             "Plan and review your day locally with DeepBlock",
             "Interfaz de línea de comandos de DeepBlock",
+        ),
+        (
+            "Read projects and goals. Use --apply with {base,catalog} on stdin to save",
+            "Consulta proyectos y objetivos. Usa --apply con {base,catalog} en la entrada estándar para guardar",
+        ),
+        (
+            "List free time in saved plans over up to 31 days",
+            "Consulta el tiempo libre de los planes guardados durante un máximo de 31 días",
+        ),
+        (
+            "Preview task sessions from JSON on stdin. Use --apply with the preview to save",
+            "Previsualiza sesiones de una tarea con JSON en la entrada estándar. Usa --apply con la vista previa para guardar",
+        ),
+        (
+            "Save a task details patch from {base,details} on stdin",
+            "Actualiza detalles de una tarea con {base,details} en la entrada estándar",
         ),
         (
             "Annotate voluntary feedback without revising the schedule",

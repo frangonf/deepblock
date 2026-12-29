@@ -3,6 +3,7 @@ mod automation;
 mod cli;
 mod client;
 mod output;
+mod planning;
 mod tui;
 
 use anyhow::{Result, anyhow};
@@ -70,6 +71,23 @@ async fn execute(cli: Cli) -> Result<()> {
     let client_base_url = || resolve_base_url(cli.server.clone());
 
     match cli.command.unwrap_or(Command::List { date: None }) {
+        Command::Catalog { apply } => {
+            let client = DeepBlockClient::new(client_base_url().await?);
+            planning::catalog(&client, apply).await?;
+        }
+        Command::Capacity {
+            date,
+            through,
+            from,
+            until,
+        } => {
+            let client = DeepBlockClient::new(client_base_url().await?);
+            planning::capacity(&client, date, through, &from, &until).await?;
+        }
+        Command::Sessions { apply } => {
+            let client = DeepBlockClient::new(client_base_url().await?);
+            planning::sessions(&client, apply).await?;
+        }
         Command::Outcome {
             block_id,
             date,
@@ -417,6 +435,7 @@ async fn execute(cli: Cli) -> Result<()> {
             let client = DeepBlockClient::new(client_base_url().await?);
             let backlog = match command {
                 BacklogCommand::List => client.get_backlog().await?,
+                BacklogCommand::Details => planning::details(&client).await?,
                 BacklogCommand::Add { label } => client.add_backlog_task(label).await?,
                 BacklogCommand::Update { task_id, status } => {
                     client.update_backlog_task(&task_id, status).await?
