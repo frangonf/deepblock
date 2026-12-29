@@ -2,16 +2,21 @@
 
 DeepBlock is a local time-blocking notebook. Plan your day, revise it as circumstances change and look back at the decisions you made. The desktop app, browser and terminal share one local backend. The core workflow works offline.
 
-**Test version · 1.0.0-rc.2** · Packaged builds are for testing only. [Back up your data](docs/features/storage-portability.md) before you install one. See [what changed](CHANGELOG.md).
+**Testing RC2?** Use the [pinned 1.0.0-rc.2 source](docs/how-to/review-candidate.md#get-the-exact-source). The features under [Unreleased](CHANGELOG.md#unreleased) belong to the development stack. Both builds report the same version.
+
+> [!WARNING]
+> [Back up your data](docs/features/storage-portability.md) before upgrading. Keep RC2 and development builds on [separate data roots](docs/how-to/review-candidate.md#start-an-isolated-planner). Opening the development build upgrades the planning database to schema 8. RC2 reads up to schema 5.
 
 [Documentation](docs/README.md) · [Your first plan](docs/tutorials/first-plan.md) · [Recover a plan](docs/how-to/recover-a-plan.md) · [Roadmap](docs/project-analysis/roadmap-status.md)
 
 ## What it does
 
 - **Plan and revise.** Plan the day in advance, then change it as the day unfolds. Edits stay in a draft until you save. Each save keeps the earlier versions, in the spirit of the time-block planning that [Cal Newport](https://calnewport.com/writing/) popularized. Read [why DeepBlock keeps revisions](docs/explanation/revisions.md).
-- **Look back.** Compare versions of a day. If you want, record actual minutes, focus and completion. Leaving time open is a valid choice and [has no score](docs/project-analysis/mindful-self-direction.md).
+- **Plan a week.** [Compare two alternatives](docs/how-to/reuse-planned-work.md#compare-two-versions-of-a-week), choose moves from each and save them together. [Check deadlines](docs/features/task-board.md#check-capacity-before-committing-to-a-deadline) against time still free.
+- **Review suggestions.** [Compare proposals](docs/how-to/review-proposals.md#compare-competing-proposals) from agents, adjust times and approve the sessions you want.
+- **Look back.** Compare versions of a day. Use voluntary [work and interruption reports](docs/features/week-and-reflection.md#compare-a-task-with-project-history) to try a different estimate or [review local work context](docs/features/local-recording.md#review-work-context). Leaving time open is a valid choice and [has no score](docs/project-analysis/mindful-self-direction.md).
 - **Write notes.** Daily Markdown notes save by themselves and never change the plan.
-- **Keep your data.** Plans live in local SQLite, notes in Markdown and settings in TOML. [Export everything](docs/features/storage-portability.md) as a ZIP or a plain folder.
+- **Keep your data.** Plans live in local SQLite, notes in Markdown and settings in TOML. [Export plans and notes](docs/features/storage-portability.md) as a ZIP or a plain folder. The proposal inbox, retry receipts and multi-day transaction history stay local.
 
 The backend is written in [Rust](https://www.rust-lang.org/). The browser and [Tauri](https://tauri.app/) desktop app share one [React](https://react.dev/) interface, and `deepb` works from the terminal.
 
@@ -148,7 +153,7 @@ The [manual Release workflow](docs/releases.md) builds temporary packages for an
 
 ## Contributing
 
-During the [feature freeze](docs/reference/review-baseline.md#what-can-change), keep work focused on review, testing, documentation and confirmed blockers. Run the quality gates above before opening a [pull request](https://github.com/frangonf/deepblock/pulls). See [AGENTS.md](AGENTS.md) for repository conventions and [where documentation goes](docs/README.md#adding-or-changing-a-page).
+Keep [RC2 testing](docs/how-to/review-candidate.md) separate from [development work](docs/project-analysis/roadmap-status.md). Include the exact commit when reporting a problem. Run the quality gates above before opening a [pull request](https://github.com/frangonf/deepblock/pulls). See [AGENTS.md](AGENTS.md) for repository conventions and [where documentation goes](docs/README.md#adding-or-changing-a-page).
 
 ## Maintainer and support
 

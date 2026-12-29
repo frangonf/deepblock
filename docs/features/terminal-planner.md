@@ -52,9 +52,9 @@ For separate preview and apply commands, include the same `base_revision` object
 
 ## Review a batch and keep its receipt
 
-Check the `deepb --json status` capabilities list before planning. The optional receipt flow requires a backend that advertises `replan_receipts` in `GET /storage/status`. Tagged RC2 lacks this capability. Use a separate data directory for development builds because RC2 cannot reopen schema 6. A version string alone does not distinguish these builds.
+Check the `deepb --json status` capabilities list before planning. The optional receipt flow requires a backend that advertises `replan_receipts` in `GET /storage/status`. Tagged RC2 lacks this capability. Back up before upgrading and use a separate data directory for development. This server upgrades the planning database to schema 8. RC2 cannot reopen it. A version string alone does not distinguish these builds.
 
-This example prepares an edit for a future date. The CLI generates a submission ID if you omit it, pins the current dataset and fills in the full base revision if needed. If you have already read the plan, pass its active revision as `base_revision` to detect edits since that read. The optional `agent` field is a [self-reported label](openapi-contract.md#agent-attribution).
+This example prepares an edit for a future date. The CLI generates a submission ID if you omit it, pins the current dataset and fills in the full base revision if needed. If you have already read the plan, pass its active revision as `base_revision` to detect edits since that read. The optional `agent` field is a [self-reported label](openapi-contract.md#agent-attribution) and requires the `agent_attribution` capability.
 
 ```sh
 review=$(mktemp)
@@ -72,9 +72,15 @@ deepb --json replan --receipt --apply < "$review"
 deepb --json audit --date 2099-03-15 --agent planning-helper
 ```
 
-A successful save returns `date`, `generation`, `submission_id`, `replayed` and the current `plan`. If the response is lost, resend the same file against the same dataset. A replay returns `replayed: true` without appending another revision. Never generate a fresh submission ID to resolve an uncertain result. On a conflict, check the saved plan first. Use `audit --submission-id ID` to filter operation history by daily or multi-day submission ID. Undo, restore and dataset replacement can affect visible history. Delete the temporary file when the outcome is known.
+A successful save returns `date`, `generation`, `submission_id`, `replayed` and the current `plan`. If the response is lost, resend the same file against the same dataset while the date is still today or later. Once the date has passed, inspect the saved plan and audit log. A replay returns `replayed: true` without appending another revision. Never generate a fresh submission ID to resolve an uncertain result. On a conflict, check the saved plan first. Use `audit --submission-id ID` to filter operation history by daily or multi-day submission ID. Undo, restore and dataset replacement can affect visible history. Delete the temporary file when the outcome is known.
 
 With `--json`, CLI failures exit nonzero and report a JSON object on stderr. Read `error.code` and, when available, `error.status` and `error.detail_code`. The human-readable `error.detail` may be translated. A conflict with `draft_conflict` requires a fresh review. For `dataset_changed`, first verify which dataset is active. A transport error alone cannot tell you whether the write committed. Existing `replan` scripts without `--receipt` still read a raw batch and return a plan.
+
+## Schedule across dates
+
+Use [`capacity` and `sessions`](../how-to/plan-sessions-cli.md) to review and save a task across dates. To send a suggestion for human review, use [`proposals submit`](session-proposals.md#command-line) instead of applying the sessions.
+
+For a lost session save reply, [look up the transaction](../how-to/reuse-planned-work.md#check-a-multi-day-save) with `deepb --json transactions show FINGERPRINT` using the session preview's fingerprint. If you have only the submission ID, use `deepb --json transactions list --submission-id ID`. A daily replan preview's fingerprint is local to the CLI and cannot identify a multi-day transaction.
 
 ## Validation
 

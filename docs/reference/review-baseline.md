@@ -1,5 +1,7 @@
 # 1.0.0-rc.1 review baseline
 
+> **Historical record.** The source, freeze rules and results below belong to the RC1 review. For RC2, use the [tagged source and isolated review steps](../how-to/review-candidate.md#get-the-exact-source). See the [development stack](../project-analysis/roadmap-status.md#development-stack) for later work.
+
 This page names the exact source under review and what has been tested. To test it yourself, follow the [review guide](../how-to/review-candidate.md).
 
 | Item                     | Value                                                                                                                                                                      |

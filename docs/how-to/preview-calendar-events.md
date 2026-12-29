@@ -36,7 +36,7 @@ To turn an event into a block, choose **Copy to planner** beside it and save the
 3. Select the sessions you want. The total and remaining estimate update as you change the selection. To adjust an individual session, choose **Open in planner** and save that day separately.
 4. Choose **Review selected sessions**. Check each date and time, then choose **Save all sessions**. The selected days are saved together. Existing blocks stay in place. The task remains available for more planning.
 
-If a selected day has an unsaved draft, resolve it in Planner first. If the task or a day in the reviewed period changes, review the updated suggestions before saving. A failed batch leaves every day unchanged. If a reply is lost, the app checks each selected day for the exact blocks from that review. If it cannot confirm the result, check the selected dates before trying again.
+If a selected day has an unsaved draft, resolve it in Planner first. If the task or a day in the reviewed period changes, review the updated suggestions before saving. A failed batch leaves every day unchanged. If a reply is lost, the app checks each selected day for the exact blocks from that review. If the result is uncertain, [check the transaction](reuse-planned-work.md#check-a-multi-day-save) and the selected dates before trying again. To reverse a saved batch, [preview a group undo](reuse-planned-work.md#undo-a-multi-day-change) before editing individual days.
 
 Upcoming task sessions on **all dates** count toward the estimate, even outside the open week or month. The ordinary preview respects your block limits and stays between 15 and 480 minutes per session. A short remainder may be rounded up.
 

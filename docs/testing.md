@@ -1,6 +1,6 @@
 # DeepBlock testing guide
 
-For the feature freeze, follow the [review week procedure](how-to/review-candidate.md) on the [pinned commit](reference/review-baseline.md). See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
+For RC2, use the [tagged source and isolated dataset](how-to/review-candidate.md). Record the commit for development tests separately. See [release candidate checks](project-analysis/v1-readiness.md) for upgrade, restoration, native focus and distribution validation.
 
 ## Focused planner checks
 
@@ -13,6 +13,18 @@ From the repository root, start with the smallest check that exercises the chang
 | `mise run test:mutation:planner` | When testing the strength of the planner assertions. Local only, independent of hooks and PR checks.                                                     |
 
 The focused unit and browser runs took about 12 seconds and one minute respectively on a warm Linux checkout with a built server. Allow extra time for the first Rust build. Run the broader quality gates before shipping.
+
+### Development stack
+
+Run these checks from the development checkout with the pinned Rust and pnpm tools on your PATH and Chromium installed. The [RC2 tag](how-to/review-candidate.md#get-the-exact-source) predates these scenarios. Leave the Playwright ports free and run one browser suite at a time.
+
+```sh
+pnpm -C apps/desktop/ui exec playwright test \
+  week-alternatives.spec.ts personal-estimates.spec.ts compare-proposals.spec.ts \
+  commitment-forecast.spec.ts work-context.spec.ts recover-effort.spec.ts
+```
+
+These cover selective moves, a lost reply, voluntary reports, competing proposals, capacity, work context and remaining effort. The browser test for work context uses a calendar file and note references. Check [native recording](features/local-recording.md#isolated-test) separately.
 
 ### Dense planner benchmark
 
