@@ -3,23 +3,34 @@ name: Dependabot auto-merge
 # Patch and minor Dependabot updates merge on their own once the required
 # checks pass; major updates wait for a manual review.
 #
-# The ruleset requires branches to be up to date before merging. dependabot.yml
-# opens each ecosystem on its own day so their PRs do not fall behind each other.
-# If one still does, comment "@dependabot rebase" on it.
+# The ruleset requires branches to be up to date before merging, and
+# Dependabot only rebases on conflicts, so an auto-merge PR can sit behind
+# main forever, even though dependabot.yml opens each ecosystem on its own day. The scheduled job merges main into such PRs with a GitHub App
+# token, so CI starts on the new head as usual. GITHUB_TOKEN cannot do this:
+# the pull_request runs it causes wait for manual approval, and checks from
+# workflow_dispatch runs do not satisfy the ruleset.
+# Merges made by auto-merge start no workflows, which is why this runs on a
+# schedule rather than on push. Once updated this way, Dependabot stops
+# rebasing the PR; comment "@dependabot recreate" if it then needs a fresh one.
+# The dependency-automation environment holds the credentials of the
+# frangonf-dependency-bot App and accepts main only.
 
 on:
   pull_request:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   enable-auto-merge:
     name: Enable auto-merge
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -56,3 +67,45 @@ jobs:
           else
             echo "Not a patch or minor update: leaving it for manual review."
           fi
+
+  update-behind:
+    name: Update Dependabot PRs behind main
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: dependency-automation # main only; holds the App credentials
+    permissions: {}
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.DEPENDENCY_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.DEPENDENCY_BOT_APP_PRIVATE_KEY }}
+          permission-contents: write # merge main into the pull request branch
+          permission-pull-requests: write # update the pull request branch
+          permission-workflows: write # merge workflow changes from main
+
+      - name: Update branches
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prs=$(gh pr list --author app/dependabot --state open \
+            --json number,headRefOid,baseRefName,autoMergeRequest \
+            --jq '.[] | select(.autoMergeRequest != null) | "\(.number) \(.headRefOid) \(.baseRefName)"')
+          failed=0
+          # Read the list on fd 3 so commands in the loop cannot consume it.
+          while read -r pr head base <&3; do
+            [ -n "$pr" ] || continue
+            behind=$(gh api "repos/$GH_REPO/compare/$base...$head" --jq .behind_by)
+            if [ "$behind" -eq 0 ]; then
+              continue
+            fi
+            echo "#$pr is $behind commit(s) behind $base: updating."
+            if ! gh api -X PUT "repos/$GH_REPO/pulls/$pr/update-branch" -f expected_head_sha="$head" >/dev/null; then
+              echo "::error::#$pr: could not update the branch."
+              failed=1
+            fi
+          done 3<<<"$prs"
+          exit "$failed"
