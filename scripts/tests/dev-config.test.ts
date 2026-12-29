@@ -47,11 +47,11 @@ test('assigned VPN addresses can be selected explicitly', () => {
   assert.equal(selectHost(vpn, '100.64.0.20'), '100.64.0.20');
 });
 
-test('localhost mode overrides LAN selection and clears inherited URL overrides', () => {
+test('localhost mode pins HTTP and WebSocket traffic to the same-origin proxy', () => {
   const config = developmentConfig({ DEEPBLOCK_DEV_LOCAL: '1', VITE_API_BASE: 'http://elsewhere:8000', VITE_WS_URL: 'ws://elsewhere/ws' }, interfaces);
   assert.equal(config.host, '127.0.0.1');
-  assert.equal(config.env.VITE_API_BASE, undefined);
-  assert.equal(config.env.VITE_WS_URL, undefined);
+  assert.equal(config.env.VITE_API_BASE, '/api');
+  assert.equal(config.env.VITE_WS_URL, '');
 });
 
 test('vite CLI arguments bypass Vite 8.4 command lock only when supported', () => {
