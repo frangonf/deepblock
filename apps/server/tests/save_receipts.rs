@@ -95,6 +95,95 @@ async fn concurrent_retries_have_one_receipt_and_keep_later_edits_after_restart(
 }
 
 #[tokio::test]
+async fn attribution_is_bound_to_the_receipt_and_only_labels_new_operations() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let date = "2099-05-06";
+    let save = format!("/plan/replan?date={date}");
+    let (_, original) = request(&router, "POST", &save, Some(batch())).await;
+    // The fingerprint must remain byte-compatible with pre-attribution receipts.
+    let old: deepblock_server::models::ReplanRequest = serde_json::from_value(batch()).unwrap();
+    let mut edits = json!([old.operations, old.copy_mode, old.reason]);
+    edits.sort_all_objects();
+    let db = rusqlite::Connection::open(PlanningStore::path(&state.paths)).unwrap();
+    let stored: String = db
+        .query_row(
+            "SELECT fingerprint FROM replan_receipts WHERE date=?1 AND submission_id='mine'",
+            [date],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        stored,
+        deepblock_server::bundle::digest(&serde_json::to_vec(&edits).unwrap())
+    );
+
+    let mut next = batch();
+    next["agent"] = json!("local.assistant-1_v2");
+    assert_eq!(
+        request(&router, "POST", &save, Some(next.clone())).await.0,
+        409
+    );
+    next["submission_id"] = json!("next");
+    next["operations"][0]["start"] = json!("13:00");
+    let (status, saved) = request(&router, "POST", &save, Some(next.clone())).await;
+    assert_eq!(status, 200);
+    let entries = saved["change_log"].as_array().unwrap();
+    assert_eq!(entries.len(), 4);
+    assert_eq!(entries[..2], original["change_log"].as_array().unwrap()[..]);
+    for entry in &entries[2..] {
+        assert_eq!(entry["details"]["agent"], next["agent"]);
+        assert_eq!(entry["details"]["submission_id"], "next");
+    }
+    assert_eq!(
+        request(&router, "POST", &save, Some(next.clone())).await.1,
+        saved
+    );
+    for agent in [json!("another-agent"), Value::Null] {
+        next["agent"] = agent;
+        let (status, error) = request(&router, "POST", &save, Some(next.clone())).await;
+        assert_eq!(status, 409);
+        assert_eq!(error["detail_code"], "submission_reused");
+    }
+    assert_eq!(
+        request(&router, "GET", &format!("/plan/{date}"), None)
+            .await
+            .1,
+        saved
+    );
+}
+
+#[tokio::test]
+async fn invalid_attribution_is_rejected_by_preview_and_commit_before_any_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let date = "2099-05-07";
+    let save = format!("/plan/replan?date={date}");
+    let base = state.load_plan(date).unwrap();
+    let mut payload = batch();
+    for agent in ["", "-leading", "a b", "a\n", "a/b", "ñ", &"x".repeat(65)] {
+        payload["agent"] = json!(agent);
+        assert!(
+            deepblock_server::routes::plans::preview_replan(
+                &base,
+                serde_json::from_value(payload.clone()).unwrap()
+            )
+            .is_err()
+        );
+        let (status, error) = request(&router, "POST", &save, Some(payload.clone())).await;
+        assert_eq!(status, 400);
+        assert_eq!(error["detail_code"], "agent_label");
+    }
+    let empty = json!({"agent":"test","operations":[]});
+    assert_eq!(request(&router, "POST", &save, Some(empty)).await.0, 400);
+    assert_eq!(state.load_plan(date).unwrap(), base);
+    payload["agent"] = json!("x".repeat(64));
+    assert_eq!(request(&router, "POST", &save, Some(payload)).await.0, 200);
+}
+
+#[tokio::test]
 async fn undo_does_not_make_an_accepted_id_available_again() {
     let dir = tempfile::tempdir().unwrap();
     let state = AppState::for_test(dir.path());

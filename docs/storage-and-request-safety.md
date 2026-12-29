@@ -54,7 +54,7 @@ Send the complete active revision as `base_revision` when saving a draft through
 
 ### Retry a save after a lost reply
 
-1. Choose a fresh `submission_id` (1–64 bytes) for a single save on one date. Keep the same ID, ordered operations, reason and copy mode for any retries. Each operation records the ID in `change_log[].details.submission_id`. The desktop planner checks its own ID before offering draft recovery.
+1. Choose a fresh `submission_id` (1–64 bytes) for a single save on one date. Keep the same ID, ordered operations, reason, copy mode and optional agent label for any retries. Each operation records the ID in `change_log[].details.submission_id`. The desktop planner checks its own ID before offering draft recovery.
 2. Check the current plan. If the ID is present, your save landed. A matching time alone does not establish that. If you need to repeat the request, send the original payload to the same date and dataset. A verified retry returns HTTP 200 with `X-DeepBlock-Replayed: true` and the **current** plan, including later edits. No new revision, undo point, intent or change notification is created.
 3. Review any HTTP 409. Reusing the ID for different edits, an undone save or a log entry without a verifiable receipt is a conflict. Only use a fresh ID for a deliberate new save. After a restore or dataset change, check the restored plan before deciding what to submit.
 

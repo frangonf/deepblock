@@ -106,6 +106,37 @@ pub async fn redo_plan(State(state): State<AppState>) -> AppResult<Json<DayPlan>
     Ok(Json(next_plan))
 }
 
+pub(super) fn validate_agent(agent: Option<&str>) -> AppResult<()> {
+    if let Some(label) = agent
+        && (label.len() > 64
+            || !label
+                .as_bytes()
+                .first()
+                .is_some_and(u8::is_ascii_alphanumeric)
+            || !label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-')))
+    {
+        return Err(AppError::BadRequest(crate::messages::agent_label()));
+    }
+    Ok(())
+}
+
+fn validate_request(request: &ReplanRequest) -> AppResult<()> {
+    validate_agent(request.agent.as_deref())?;
+    if request.agent.is_some() && request.operations.is_empty() {
+        return Err(AppError::BadRequest(crate::messages::agent_operations()));
+    }
+    if request
+        .submission_id
+        .as_ref()
+        .is_some_and(|id| id.is_empty() || id.len() > 64)
+    {
+        return Err(AppError::BadRequest(crate::messages::submission_id()));
+    }
+    Ok(())
+}
+
 /// Commits the first draft into an untouched bootstrap A; later batches
 /// append one revision and one history snapshot, not one per operation. The whole batch is atomic: if any
 /// operation fails, nothing is persisted.
@@ -115,13 +146,7 @@ pub async fn replan_batch(
     Json(request): Json<ReplanRequest>,
 ) -> AppResult<impl axum::response::IntoResponse> {
     let date = resolve_plan_date(date_query.date)?;
-    if request
-        .submission_id
-        .as_ref()
-        .is_some_and(|id| id.is_empty() || id.len() > 64)
-    {
-        return Err(AppError::BadRequest(crate::messages::submission_id()));
-    }
+    validate_request(&request)?;
 
     let guard = state.lock_for_date(&date).lock_owned().await;
     let (mut plan, offset) = read_plan(&state, date, date_query.active).await?;
@@ -169,11 +194,13 @@ pub async fn replan_batch(
 }
 
 // The base is a precondition on the first write. A CLI retry can read a newer
-// base automatically. Only the ordered edits, copy policy and reason identify
-// the requested change. Preserve explicit nulls and normalize nested key order.
+// base automatically. Preserve the exact encoding of existing unlabelled receipts.
 fn edit_fingerprint(request: &ReplanRequest) -> AppResult<String> {
-    let mut value =
-        serde_json::to_value((&request.operations, &request.copy_mode, &request.reason))?;
+    let edits = (&request.operations, &request.copy_mode, &request.reason);
+    let mut value = match &request.agent {
+        Some(agent) => serde_json::to_value((edits, agent))?,
+        None => serde_json::to_value(edits)?,
+    };
     value.sort_all_objects();
     Ok(crate::bundle::digest(&serde_json::to_vec(&value)?))
 }
@@ -181,6 +208,7 @@ fn edit_fingerprint(request: &ReplanRequest) -> AppResult<String> {
 /// Run the commit algorithm on an isolated copy. Draft references stay
 /// addressable across edits until the server allocates persistent block IDs.
 pub fn preview_replan(base: &DayPlan, request: ReplanRequest) -> AppResult<DayPlan> {
+    validate_request(&request)?;
     let mut preview = base.clone();
     apply_replan(&mut preview, request, 0, true)?;
     Ok(preview)
@@ -356,11 +384,16 @@ fn apply_replan(
         }
     }
 
-    if let Some(id) = request.submission_id {
-        for entry in &mut plan.change_log[logged..] {
+    for entry in &mut plan.change_log[logged..] {
+        if let Some(id) = &request.submission_id {
             entry
                 .details
-                .insert("submission_id".to_string(), Value::String(id.clone()));
+                .insert("submission_id".into(), Value::String(id.clone()));
+        }
+        if let Some(agent) = &request.agent {
+            entry
+                .details
+                .insert("agent".into(), Value::String(agent.clone()));
         }
     }
 

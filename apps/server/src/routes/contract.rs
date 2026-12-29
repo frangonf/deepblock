@@ -30,6 +30,8 @@ fn schemas() -> Value {
             "string"
         });
     }
+    schemas["ReplanRequest"]["properties"]["agent"]["pattern"] =
+        json!("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
     schemas["ReplanOperation"]["description"] = json!(
         "Create, update or delete in order. Later operations may use a batch-local block_id. Omit an update field to preserve it. Explicit null clears project_id, goal_id, next_action, content_path, focus_rating, actual_duration or artifacts."
     );
@@ -54,8 +56,7 @@ fn operation(id: &str, result: &str, request: Option<(&str, Value)>, date: Optio
     if result != "StorageStatus" {
         responses["503"] = text("Storage recovery required");
     } else {
-        responses["200"]["content"]["application/json"]["example"] =
-            json!({"generation":"example","unavailable":false,"recovery_available":false});
+        responses["200"]["content"]["application/json"]["example"] = json!({"generation":"example","unavailable":false,"recovery_available":false,"capabilities":storage::CAPABILITIES});
     }
     let mut params = vec![];
     if let Some(location) = date {
