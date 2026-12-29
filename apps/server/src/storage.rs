@@ -1,4 +1,5 @@
 //! Canonical structured planning storage. Never shared with observation workers.
+pub(crate) mod groups;
 mod projections;
 pub use projections::Calendar;
 mod revisions;
@@ -27,7 +28,7 @@ use std::{
 };
 
 pub const STORAGE_VERSION: u32 = 1;
-pub const DATABASE_VERSION: u32 = 6;
+pub const DATABASE_VERSION: u32 = 7;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct StoredDayPlan {
@@ -168,6 +169,20 @@ pub struct PlanningStore {
     connection: Mutex<Connection>,
 }
 
+fn read_active(db: &Connection, date: &str) -> AppResult<(DayPlan, usize)> {
+    let document: Option<String> = db
+        .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    let Some(document) = document else {
+        return Ok((DayPlan::bootstrap(date), 0));
+    };
+    let (plan, offset) = revisions::read_view(db, &document, 0, true)?;
+    validate_plan(date, &plan)?;
+    Ok((plan, offset))
+}
+
 impl PlanningStore {
     pub fn path(paths: &DeepBlockPaths) -> PathBuf {
         paths.data_root.join("planning.sqlite3")
@@ -217,7 +232,10 @@ impl PlanningStore {
             if version < 5 {
                 projections::install(&tx)?;
             }
-            tx.execute_batch(include_str!("storage/receipts.sql"))?;
+            if version < 6 {
+                tx.execute_batch(include_str!("storage/receipts.sql"))?;
+            }
+            tx.execute_batch(include_str!("storage/groups.sql"))?;
             tx.commit()?;
         }
         // Change journal mode only after validating the published database.
@@ -260,6 +278,7 @@ impl PlanningStore {
             }
             projections::install(&transaction)?;
             transaction.execute_batch(include_str!("storage/receipts.sql"))?;
+            transaction.execute_batch(include_str!("storage/groups.sql"))?;
             for (key, document) in &portable.resources {
                 transaction.execute(
                     "INSERT INTO resources VALUES (?1, ?2)",
@@ -315,18 +334,7 @@ impl PlanningStore {
 
     pub(crate) fn load_active(&self, date: &str) -> AppResult<(DayPlan, usize)> {
         validate_date_param(date)?;
-        let db = self.lock()?;
-        let document: Option<String> = db
-            .query_row("SELECT document FROM days WHERE date=?1", [date], |r| {
-                r.get(0)
-            })
-            .optional()?;
-        let Some(document) = document else {
-            return Ok((DayPlan::bootstrap(date), 0));
-        };
-        let (plan, offset) = revisions::read_view(&db, &document, 0, true)?;
-        validate_plan(date, &plan)?;
-        Ok((plan, offset))
+        read_active(&*self.lock()?, date)
     }
 
     pub(crate) fn replan_fingerprint(&self, date: &str, id: &str) -> AppResult<Option<String>> {
@@ -380,7 +388,7 @@ impl PlanningStore {
         let mut connection = self.lock()?;
         let transaction = connection.transaction()?;
         transaction
-            .execute_batch("DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
+            .execute_batch("DELETE FROM schedule_groups; DELETE FROM intents; DELETE FROM days; DELETE FROM resources;")?;
         for day in portable.days.values() {
             snapshots::replace(&transaction, day)?;
             projections::refresh(&transaction, &day.plan)?;
@@ -462,9 +470,15 @@ impl PlanningStore {
 
     // Multi-day writes share the undo, projection and intent paths with a
     // normal save. No observer sees a partially committed series or move.
-    pub(crate) fn append_heads(&self, changes: &[(DayPlan, usize)]) -> AppResult<()> {
+    pub(crate) fn append_heads(
+        &self,
+        changes: &[(DayPlan, usize)],
+        id: &str,
+        operation: groups::Operation<'_>,
+    ) -> AppResult<()> {
         let mut connection = self.lock()?;
         let tx = connection.transaction()?;
+        groups::record(&tx, id, operation, changes)?;
         for (plan, position) in changes {
             validate_date_param(&plan.date)?;
             validate_plan(&plan.date, plan)?;
