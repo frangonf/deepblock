@@ -314,7 +314,7 @@ impl DeepBlockClient {
     ) -> Result<DayPlan> {
         let request = ReviseRequest {
             reason,
-            copy_future_blocks: true,
+            copy_future_blocks: None,
             copy_mode: copy_mode.as_deref().map(parse_copy_mode).transpose()?,
         };
 

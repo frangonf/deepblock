@@ -64,11 +64,19 @@ pub async fn revise_plan(
     let _date_guard = date_lock.lock().await;
     let mut plan = state.load_plan_async(&date).await?;
 
-    let copy_mode = request.copy_mode.unwrap_or(if request.copy_future_blocks {
-        crate::models::RevisionCopyMode::All
-    } else {
-        crate::models::RevisionCopyMode::FromNow
-    });
+    let copy_mode = match (request.copy_mode, request.copy_future_blocks) {
+        (Some(mode), _) => mode,
+        (None, Some(true)) => RevisionCopyMode::All,
+        (None, Some(false)) => RevisionCopyMode::FromNow,
+        (None, None) => {
+            state
+                .settings
+                .read()
+                .await
+                .client
+                .default_revision_copy_mode
+        }
+    };
 
     append_revision(&mut plan, request.reason, copy_mode)?;
 

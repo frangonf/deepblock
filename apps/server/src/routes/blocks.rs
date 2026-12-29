@@ -173,7 +173,7 @@ fn swap_neighbors(blocks: &mut [Block], earlier: usize, later: usize) -> AppResu
     displace_overlapping_blocks(blocks, &displaced)
 }
 
-fn build_change_pair<T: Serialize + PartialEq>(before: &T, after: &T) -> Option<Value> {
+pub(super) fn build_change_pair<T: Serialize + PartialEq>(before: &T, after: &T) -> Option<Value> {
     if before == after {
         None
     } else {

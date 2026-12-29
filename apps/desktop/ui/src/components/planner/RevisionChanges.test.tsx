@@ -74,7 +74,7 @@ it('renders each changed annotation once, including a cleared value', () => {
     'Next action: not recorded → Review',
     'Focus rating: 5/5 → not recorded',
     'Actual duration: not recorded → 25 min',
-    'Metadata:  → project: docs',
+    'Metadata: none → project: docs',
     'Artifacts: none → note.md',
     expect.stringContaining('Reality: not recorded → focus score: 50'),
   ]);

@@ -435,13 +435,9 @@ pub struct ArtifactRequest {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ReviseRequest {
     pub reason: Option<String>,
-    #[serde(default = "default_copy_future_blocks")]
-    pub copy_future_blocks: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_future_blocks: Option<bool>,
     pub copy_mode: Option<RevisionCopyMode>,
-}
-
-fn default_copy_future_blocks() -> bool {
-    true
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -881,7 +877,8 @@ mod tests {
         assert_eq!(reality.total_active_seconds, 0);
         assert!(reality.category_breakdown.is_empty());
         let revise: ReviseRequest = serde_json::from_str("{}").unwrap();
-        assert!(revise.copy_future_blocks, "future blocks copy by default");
+        assert_eq!(revise.copy_future_blocks, None);
+        assert_eq!(revise.copy_mode, None);
         assert_eq!(revise.reason, None);
     }
 
