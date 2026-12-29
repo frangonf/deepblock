@@ -177,6 +177,32 @@ impl DeepBlockClient {
                 ("before", before.map(|v| v.to_string())),
                 ("limit", Some(limit.to_string())),
             ]),
+            TransactionCommand::Undo { id, apply, .. } => {
+                let mut url = reqwest::Url::parse(&base)?;
+                url.path_segments_mut()
+                    .map_err(|_| anyhow!(text("Invalid server URL", "URL del servidor no válida")))?
+                    .extend([id.as_str(), "undo"]);
+                let body = if apply {
+                    #[derive(serde::Deserialize)]
+                    struct Reviewed {
+                        original: String,
+                        fingerprint: String,
+                    }
+                    let review: Reviewed = serde_json::from_reader(std::io::stdin().lock())?;
+                    anyhow::ensure!(
+                        review.original == id,
+                        "{}",
+                        text(
+                            "Preview is for a different transaction",
+                            "La vista previa corresponde a otra transacción"
+                        )
+                    );
+                    serde_json::json!({"mode":"commit","fingerprint":review.fingerprint})
+                } else {
+                    serde_json::json!({"mode":"preview"})
+                };
+                self.client.post(url).json(&body)
+            }
             TransactionCommand::Show { id } => {
                 let mut url = reqwest::Url::parse(&base)?;
                 url.path_segments_mut()

@@ -222,3 +222,193 @@ async fn read_receipts_by_id_day_and_cursor_without_exposing_other_blocks() {
         400
     );
 }
+
+async fn moved(router: &Router) -> (Value, String) {
+    let block = add(router, A, "Write", "09:00").await;
+    let batch = preview(router, "move", &block).await;
+    let id = batch["fingerprint"].as_str().unwrap();
+    let path = format!("/plan/transactions/{id}/undo");
+    assert_eq!(
+        request(router, "POST", "/plan/schedule", Some(batch))
+            .await
+            .0,
+        200
+    );
+    (block, path)
+}
+
+async fn review_undo(router: &Router, url: &str) -> Value {
+    let (status, body) = request(router, "POST", url, Some(json!({"mode":"preview"}))).await;
+    assert_eq!(status, 200, "{body}");
+    json!({"mode":"commit","fingerprint":body["fingerprint"]})
+}
+
+#[tokio::test]
+async fn reverse_move_once_without_losing_later_work_or_reusing_stale_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let (block, url) = moved(&router).await;
+    let stale = review_undo(&router, &url).await;
+    let unrelated = add(&router, B, "Stay", "15:00").await;
+    assert_eq!(request(&router, "POST", &url, Some(stale)).await.0, 409);
+    let intent = review_undo(&router, &url).await;
+    let plan = state.load_plan(A).unwrap();
+    assert!(plan.active_revision().unwrap().blocks.is_empty());
+    let db = Connection::open(PlanningStore::path(&state.paths)).unwrap();
+    db.execute_batch("CREATE TRIGGER broken BEFORE INSERT ON intents WHEN NEW.date='2099-01-21' BEGIN SELECT RAISE(ABORT,'forced'); END;").unwrap();
+    assert_eq!(
+        request(&router, "POST", &url, Some(intent.clone())).await.0,
+        500
+    );
+    assert_eq!(count(&db), 1);
+    assert_eq!(state.load_plan(A).unwrap(), plan);
+    db.execute_batch("DROP TRIGGER broken").unwrap();
+    let (a, b) = tokio::join!(
+        request(&router, "POST", &url, Some(intent.clone())),
+        request(&router, "POST", &url, Some(intent.clone()))
+    );
+    assert!(matches!(
+        (a.0.as_u16(), b.0.as_u16()),
+        (200, 409) | (409, 200)
+    ));
+    assert_eq!(count(&db), 2);
+    let original = url.trim_end_matches("/undo");
+    assert_eq!(
+        request(&router, "GET", original, None).await.1["reversed_by"],
+        intent["fingerprint"]
+    );
+    assert_eq!(
+        json!(
+            state
+                .load_plan(A)
+                .unwrap()
+                .active_revision()
+                .unwrap()
+                .blocks
+        ),
+        json!([block])
+    );
+    assert_eq!(
+        json!(
+            state
+                .load_plan(B)
+                .unwrap()
+                .active_revision()
+                .unwrap()
+                .blocks
+        ),
+        json!([unrelated])
+    );
+    assert_eq!(
+        request(&router, "POST", &url, Some(json!({"mode":"preview"})))
+            .await
+            .0,
+        409
+    );
+}
+
+#[tokio::test]
+async fn reverse_move_preserves_changed_destinations_and_occupied_sources() {
+    for occupied in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::for_test(dir.path());
+        let router = app(state.clone());
+        let (block, url) = moved(&router).await;
+        if occupied {
+            add(&router, A, "New meeting", "09:15").await;
+        } else {
+            let change =
+                json!({"operations":[{"op":"update","block_id":block["id"],"label":"Rewritten"}]});
+            assert_eq!(
+                request(
+                    &router,
+                    "POST",
+                    &format!("/plan/replan?date={B}"),
+                    Some(change)
+                )
+                .await
+                .0,
+                200
+            );
+        }
+        let store = state.planning_store().unwrap();
+        let saved = store.export(&state.paths).unwrap();
+        let (status, error) = request(&router, "POST", &url, Some(json!({"mode":"preview"}))).await;
+        assert_eq!(status, 409, "{error}");
+        assert_eq!(error["detail_code"], "group_conflict");
+        assert_eq!(saved, store.export(&state.paths).unwrap());
+    }
+}
+
+async fn move_to(router: &Router, block: &Value, source: &str, date: &str) -> String {
+    let proposal =
+        json!({"kind":"move","source":source,"dates":[date],"start":"10:00","block":block});
+    let (status, preview) = request(
+        router,
+        "POST",
+        "/plan/schedule",
+        Some(json!({"mode":"preview","proposal":proposal})),
+    )
+    .await;
+    assert_eq!(status, 200, "{preview}");
+    let id = preview["fingerprint"].as_str().unwrap();
+    let (status, body) = request(
+        router,
+        "POST",
+        "/plan/schedule",
+        Some(json!({"mode":"commit","proposal":proposal,"fingerprint":id})),
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    format!("/plan/transactions/{id}/undo")
+}
+
+#[tokio::test]
+async fn reverse_same_block_moves_in_order_even_if_the_visible_schedule_matches() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let (_, first) = moved(&router).await;
+    let active = |date: &str| {
+        json!(
+            state
+                .load_plan(date)
+                .unwrap()
+                .active_revision()
+                .unwrap()
+                .blocks[0]
+        )
+    };
+    let saved = active(B);
+    let next = move_to(&router, &saved, B, C).await;
+    let last = move_to(&router, &active(C), C, B).await;
+    assert_eq!(active(B), saved);
+    assert_eq!(
+        request(&router, "POST", &first, Some(json!({"mode":"preview"})))
+            .await
+            .0,
+        409
+    );
+    for url in [last, next, first] {
+        let intent = review_undo(&router, &url).await;
+        assert_eq!(request(&router, "POST", &url, Some(intent)).await.0, 200);
+    }
+}
+
+#[tokio::test]
+async fn single_day_undo_invalidates_review_and_keeps_redo_available() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let today = deepblock_server::models::today_string();
+    let block = add(&router, A, "Write", "09:00").await;
+    let url = move_to(&router, &block, A, &today).await;
+    let original = state.load_plan(&today).unwrap();
+    let stale = review_undo(&router, &url).await;
+    add(&router, &today, "Meeting", "15:00").await;
+    assert_eq!(request(&router, "POST", "/plan/undo", None).await.0, 200);
+    assert_eq!(state.load_plan(&today).unwrap(), original);
+    assert_eq!(request(&router, "POST", &url, Some(stale)).await.0, 409);
+    assert_eq!(request(&router, "POST", "/plan/redo", None).await.0, 200);
+}

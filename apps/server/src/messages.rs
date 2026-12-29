@@ -510,6 +510,26 @@ message!(
 message!(undo(), "Nothing to undo", "No hay nada que deshacer");
 message!(redo(), "Nothing to redo", "No hay nada que rehacer");
 message!(
+    group_reversed(),
+    "This transaction was reversed or is itself a reversal.",
+    "Esta transacción ya se revirtió o es una reversión."
+);
+message!(
+    group_reason(),
+    "Undo grouped schedule change",
+    "Deshacer cambio de planificación agrupado"
+);
+message!(
+    group_past(date),
+    "Cannot undo this group because {date} is in the past.",
+    "No se puede deshacer el grupo porque la fecha {date} ya pasó."
+);
+message!(
+    group_conflict(date),
+    "Review {date}. A block changed or its original time is occupied. No days were changed.",
+    "Revisa {date}. Un bloque cambió o su hora original está ocupada. No se modificó ningún día."
+);
+message!(
     group_missing(),
     "No such transaction in this dataset.",
     "No se encontró la transacción en estos datos."
