@@ -1,4 +1,5 @@
 mod activitywatch;
+mod automation;
 mod cli;
 mod client;
 mod output;
@@ -16,13 +17,18 @@ use crate::{
     output::{print_backlog, print_json, print_plan, print_review, print_status},
 };
 
-pub async fn run() -> Result<()> {
+pub async fn run() -> std::process::ExitCode {
     let language = std::env::var("DEEPBLOCK_LANGUAGE").unwrap_or_default();
     in_language(&language, async {
         let cli = Cli::parse_localized();
+        let json = cli.json;
         let result = execute(cli).await;
+        if json && let Err(error) = &result {
+            automation::report(error);
+            return std::process::ExitCode::FAILURE;
+        }
         // Render while the per-command language is still in scope.
-        if spanish() {
+        let result = if spanish() {
             result.map_err(|error| {
                 let Some(http) = error.downcast_ref::<reqwest::Error>() else {
                     return anyhow!("{error:#}");
@@ -46,6 +52,13 @@ pub async fn run() -> Result<()> {
             })
         } else {
             result
+        };
+        match result {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("Error: {error:#}");
+                std::process::ExitCode::FAILURE
+            }
         }
     })
     .await
@@ -147,7 +160,32 @@ async fn execute(cli: Cli) -> Result<()> {
             )
             .await?;
         }
-        Command::Replan { date, apply } => {
+        Command::Audit {
+            date,
+            agent,
+            submission_id,
+        } => {
+            let client = DeepBlockClient::new(client_base_url().await?);
+            automation::audit(&client, date, agent, submission_id, cli.json).await?;
+        }
+        Command::Replan {
+            date,
+            apply,
+            receipt: true,
+        } => {
+            anyhow::ensure!(
+                cli.json,
+                "{}",
+                text("--receipt requires --json", "--receipt requiere --json")
+            );
+            let client = DeepBlockClient::new(client_base_url().await?);
+            automation::receipt(&client, date, apply).await?;
+        }
+        Command::Replan {
+            date,
+            apply,
+            receipt: false,
+        } => {
             use deepblock_server::models::{ReplanRequest, today_string, validate_date_param};
             let date = date.unwrap_or_else(today_string);
             validate_date_param(&date)?;
@@ -465,6 +503,7 @@ async fn execute(cli: Cli) -> Result<()> {
                 print_json(&serde_json::json!({
                     "status": health.status,
                     "version": health.version,
+                    "capabilities": client.capabilities().await?,
                     "pid": pid,
                 }))?;
             } else {

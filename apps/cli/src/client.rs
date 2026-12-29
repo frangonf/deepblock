@@ -1,7 +1,7 @@
 use std::{fs, process::Command};
 
 use anyhow::{Result, anyhow};
-use deepblock_server::messages::{spanish, text};
+use deepblock_server::messages::text;
 use deepblock_server::{
     config::{DeepBlockPaths, ServerRuntime, load_settings},
     models::{
@@ -21,9 +21,11 @@ use serde::de::DeserializeOwned;
 /// A rejected request with the server's localized detail. `reqwest::Error` cannot
 /// carry that detail, so keep the status next to it for callers that need it.
 #[derive(Debug)]
-struct RejectedRequest {
-    status: u16,
-    detail: String,
+pub(crate) struct RejectedRequest {
+    pub status: u16,
+    pub detail: String,
+    pub code: String,
+    pub detail_code: Option<String>,
 }
 
 impl std::fmt::Display for RejectedRequest {
@@ -43,39 +45,92 @@ pub(crate) fn error_status(error: &anyhow::Error) -> Option<u16> {
     Some(status.as_u16())
 }
 
+#[derive(serde::Deserialize)]
+struct StorageInfo {
+    generation: String,
+    #[serde(default)]
+    capabilities: Vec<String>,
+}
+
 pub struct DeepBlockClient {
     base_url: String,
     date: Option<String>,
     client: Client,
-    generation: tokio::sync::OnceCell<String>,
+    storage: tokio::sync::OnceCell<StorageInfo>,
 }
 
 impl DeepBlockClient {
     pub(crate) fn generation(&self) -> Option<&str> {
-        self.generation.get().map(String::as_str)
+        self.storage.get().map(|info| info.generation.as_str())
     }
 
-    async fn send_json<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
-        let generation = self
-            .generation
+    async fn storage(&self) -> Result<&StorageInfo> {
+        self.storage
             .get_or_try_init(|| async {
-                let value: serde_json::Value = self
+                let response = self
                     .client
                     .get(format!("{}/storage/status", self.base_url))
                     .header("Accept-Language", text("en", "es"))
                     .send()
-                    .await?
-                    .error_for_status()?
-                    .json()
                     .await?;
-                value["generation"]
-                    .as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| {
-                        anyhow!(text("Backend does not expose dataset generation; update the backend", "El servidor no indica la generación de los datos. Actualiza el servidor"))
-                    })
+                Ok(Self::accepted(response).await?.json().await?)
             })
-            .await?;
+            .await
+    }
+
+    pub(crate) async fn pin_generation(&self, generation: &str) -> Result<()> {
+        if self.storage().await?.generation != generation {
+            return Err(deepblock_server::error::AppError::Conflict(
+                deepblock_server::messages::dataset_changed(),
+            )
+            .into());
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn capabilities(&self) -> Result<&[String]> {
+        Ok(&self.storage().await?.capabilities)
+    }
+
+    pub(crate) async fn require_capability(&self, name: &str) -> Result<()> {
+        anyhow::ensure!(
+            self.capabilities().await?.iter().any(|c| c == name),
+            "{}: {name}",
+            text(
+                "Update the backend to support",
+                "Actualiza el servidor para admitir"
+            )
+        );
+        Ok(())
+    }
+
+    async fn accepted(response: reqwest::Response) -> Result<reqwest::Response> {
+        if response.status().is_success() {
+            return Ok(response);
+        }
+        let status = response.status().as_u16();
+        let body = response
+            .json::<serde_json::Value>()
+            .await
+            .unwrap_or_default();
+        Err(RejectedRequest {
+            status,
+            detail: body["detail"]
+                .as_str()
+                .unwrap_or(text("Request failed", "Falló la solicitud"))
+                .to_owned(),
+            code: body["code"].as_str().unwrap_or("http_error").to_owned(),
+            detail_code: body["detail_code"].as_str().map(str::to_owned),
+        }
+        .into())
+    }
+
+    async fn send_json<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
+        Ok(self.send(request).await?.json().await?)
+    }
+
+    async fn send(&self, request: RequestBuilder) -> Result<reqwest::Response> {
+        let generation = &self.storage().await?.generation;
         let request = if let Some(date) = &self.date {
             request.query(&[("date", date)])
         } else {
@@ -86,30 +141,19 @@ impl DeepBlockClient {
             .header("Accept-Language", text("en", "es"))
             .send()
             .await?;
-        if spanish() && !response.status().is_success() {
-            let status = response.status().as_u16();
-            let body = response.text().await?;
-            let payload = serde_json::from_str::<serde_json::Value>(&body).ok();
-            let detail = payload
-                .as_ref()
-                .and_then(|v| v["detail"].as_str())
-                .unwrap_or(&body)
-                .to_owned();
-            return Err(RejectedRequest { status, detail }.into());
-        }
-        let response = response.error_for_status()?;
+        let response = Self::accepted(response).await?;
         if response
             .headers()
             .get("x-deepblock-dataset-generation")
             .and_then(|v| v.to_str().ok())
             .is_some_and(|value| value != generation)
         {
-            return Err(anyhow!(text(
-                "Dataset changed; rerun the command",
-                "Los datos han cambiado. Vuelve a ejecutar el comando"
-            )));
+            return Err(deepblock_server::error::AppError::Conflict(
+                deepblock_server::messages::dataset_changed(),
+            )
+            .into());
         }
-        Ok(response.json().await?)
+        Ok(response)
     }
 
     pub async fn outcome(
@@ -131,7 +175,7 @@ impl DeepBlockClient {
             base_url,
             date: None,
             client: Client::new(),
-            generation: tokio::sync::OnceCell::new(),
+            storage: tokio::sync::OnceCell::new(),
         }
     }
 
@@ -190,13 +234,34 @@ impl DeepBlockClient {
         date: &str,
         request: &deepblock_server::models::ReplanRequest,
     ) -> Result<DayPlan> {
-        self.send_json(
-            self.client
-                .post(format!("{}/plan/replan", self.base_url))
-                .query(&[("date", date)])
-                .json(request),
-        )
-        .await
+        Ok(self.submit_replan(date, request).await?.0)
+    }
+
+    pub(crate) async fn submit_replan(
+        &self,
+        date: &str,
+        request: &deepblock_server::models::ReplanRequest,
+    ) -> Result<(DayPlan, Option<bool>)> {
+        if request.agent.is_some() {
+            self.require_capability("agent_attribution").await?;
+        }
+        let response = self
+            .send(
+                self.client
+                    .post(format!("{}/plan/replan", self.base_url))
+                    .query(&[("date", date)])
+                    .json(request),
+            )
+            .await?;
+        let replayed = response
+            .headers()
+            .get("x-deepblock-replayed")
+            .and_then(|value| match value.as_bytes() {
+                b"true" => Some(true),
+                b"false" => Some(false),
+                _ => None,
+            });
+        Ok((response.json().await?, replayed))
     }
 
     pub async fn health(&self) -> Result<HealthResponse> {
