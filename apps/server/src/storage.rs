@@ -1,7 +1,9 @@
 //! Canonical structured planning storage. Never shared with observation workers.
 pub(crate) mod groups;
 mod projections;
+mod task_progress;
 pub use projections::Calendar;
+pub use task_progress::TaskProgress;
 mod revisions;
 #[cfg(test)]
 mod snapshot_tests;

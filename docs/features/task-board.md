@@ -28,6 +28,14 @@ Planned and Waiting appear only when they hold a task. Higher priority comes fir
 
 An edit sends the version it started from. If the task changed elsewhere, the save is refused.
 
+## Check progress across dates
+
+Select an estimated task in Week or Month. If it has saved sessions, **Task progress across all dates** lists the current non-cancelled blocks linked to its ID, including sessions outside the displayed period. Open **Review linked sessions** to check each date.
+
+**Reported time** sums only durations you entered. An explicit zero counts as a report. A finished block without minutes still has an unknown duration. **Still scheduled** counts future sessions without a duration or completion report. A session in its scheduled time appears separately in the list. Its clock time does not establish that work occurred.
+
+Once a session starts or has a report, check **Remaining effort in minutes**. The suggestion subtracts only reported minutes from your estimate. Include work already scheduled when you enter your answer. Choose **Confirm remaining effort** to subtract the upcoming commitments and see the shortfall. This calculation stays in the current planning view. It never completes the task, changes the original estimate or writes a plan.
+
 ## Behavior
 
 - **Repeat on** opens a proposal for the same task on the later date. It never schedules a series in the background.

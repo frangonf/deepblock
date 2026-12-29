@@ -57,3 +57,18 @@ pub async fn estimate(
         .await
         .map(Json)
 }
+
+#[derive(Deserialize)]
+pub struct TaskQuery {
+    task_id: String,
+}
+
+pub async fn task_progress(
+    State(state): State<AppState>,
+    Query(query): Query<TaskQuery>,
+) -> AppResult<Json<crate::storage::TaskProgress>> {
+    state
+        .io(move |s| s.planning_store()?.task_progress(&query.task_id))
+        .await
+        .map(Json)
+}

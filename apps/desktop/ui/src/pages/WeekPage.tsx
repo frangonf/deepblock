@@ -11,10 +11,12 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useSelectedDate } from '@/hooks/use-selected-date';
 import { locale } from '@/i18n';
-import { getCalendar, getBacklog, getProjectEstimate } from '@/lib/api';
+import { getCalendar, getBacklog, getProjectEstimate, getTaskProgress } from '@/lib/api';
 import { formatTime, parseTime, formatNumber, formatMinutes, shiftDate, todayString } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { taskProgress } from '@/lib/task-progress';
+import { TaskProgress } from '@/components/TaskProgress';
 import { WeeklySessions } from '@/components/WeeklySessions';
 
 export function WeekPage() {
@@ -66,6 +68,14 @@ export function WeekPage() {
   });
   const original = task?.details?.estimate;
   const project = task?.details?.project_id;
+  const history = useQuery({
+    queryKey: ['plan', 'task-progress', choice],
+    enabled: !!original,
+    queryFn: ({ signal }) => getTaskProgress(choice, signal),
+  });
+  const progress = history.data && !history.error
+    ? taskProgress(history.data.sessions, today, now.getHours() * 60 + now.getMinutes())
+    : undefined;
   const [compare, setCompare] = useState(false);
   const [preview, setPreview] = useState<number>();
   const evidence = useQuery({
@@ -195,6 +205,20 @@ export function WeekPage() {
             </>
           ))}
         </section>
+      )}
+      {original && history.error && (
+        <div role="alert" className="flex items-center gap-2 text-sm">
+          {t('taskProgress.failed')}
+          <Button variant="outline" onClick={() => void history.refetch()}>{t('week.retry')}</Button>
+        </div>
+      )}
+      {estimate && progress && progress.rows.length > 0 && (
+        <TaskProgress
+          key={[choice, estimate, history.data?.fingerprint, progress.unreported, progress.upcoming].join('/')}
+          progress={progress}
+          estimate={estimate}
+          timeFormat={config?.time_format ?? '24h'}
+        />
       )}
       {task && spread && estimate && calendar.data && !backlog.error && (
         <WeeklySessions
