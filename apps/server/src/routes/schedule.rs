@@ -249,10 +249,11 @@ pub(super) fn commit(
     changes: &[(DayPlan, usize)],
     id: &str,
     operation: Operation<'_>,
+    guard: impl FnOnce(&rusqlite::Transaction<'_>) -> AppResult<()>,
 ) -> AppResult<()> {
     state
         .planning_store()?
-        .append_heads(changes, id, operation)?;
+        .append_heads(changes, id, operation, guard)?;
     for (day, _) in changes {
         state.events.send_day("plan_revised", &day.date);
     }
@@ -317,7 +318,7 @@ pub(super) async fn schedule(
                     Kind::Move => Operation::Move,
                     Kind::Repeat => Operation::Repeat,
                 };
-                commit(&state, &changes, &fingerprint, operation)?;
+                commit(&state, &changes, &fingerprint, operation, |_| Ok(()))?;
             }
             Ok(Preview {
                 fingerprint,

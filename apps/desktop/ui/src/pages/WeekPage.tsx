@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocalClock } from '@/hooks/use-local-clock';
 import { useConfig } from '@/hooks/use-config';
-import { availability, sessionDuration, spreadEstimate } from '@/lib/capacity';
+import { availability, sessionDuration } from '@/lib/capacity';
 import { Select } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { useQuery } from '@tanstack/react-query';
@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { taskProgress } from '@/lib/task-progress';
 import { TaskProgress } from '@/components/TaskProgress';
-import { WeeklySessions } from '@/components/WeeklySessions';
+import { RecoveryChoices } from '@/components/RecoveryChoices';
 
 export function WeekPage() {
   const { t } = useTranslation();
@@ -93,20 +93,6 @@ export function WeekPage() {
     setPreview(undefined);
   }
   const duration = sessionDuration(estimate ?? 30, config);
-  const linked = task
-    ? days
-        .flatMap((day) => day.blocks)
-        .filter((block) => block.task_id === task.id)
-        .reduce((sum, block) => sum + block.duration, 0)
-    : 0;
-  const spread =
-    ready && estimate
-      ? spreadEstimate(
-          slots.filter((day) => day.date >= today),
-          estimate - linked,
-          config,
-        )
-      : null;
   const minutes = (blocks: { duration: number }[]) => blocks.reduce((sum, block) => sum + block.duration, 0);
   const dayFormat = new Intl.DateTimeFormat(locale(), {
     weekday: 'short',
@@ -212,28 +198,32 @@ export function WeekPage() {
           <Button variant="outline" onClick={() => void history.refetch()}>{t('week.retry')}</Button>
         </div>
       )}
-      {estimate && progress && progress.rows.length > 0 && (
+      {task && estimate && progress && history.data && !backlog.error && (
         <TaskProgress
-          key={[choice, estimate, history.data?.fingerprint, progress.unreported, progress.upcoming].join('/')}
+          key={[choice, estimate, history.data.fingerprint, progress.unreported, progress.upcoming].join('/')}
           progress={progress}
           estimate={estimate}
           timeFormat={config?.time_format ?? '24h'}
-        />
-      )}
-      {task && spread && estimate && calendar.data && !backlog.error && (
-        <WeeklySessions
-          key={[task.id, first, last, from, until, estimate].join('/')}
-          task={task}
-          first={first}
-          last={last}
-          estimate={estimate}
-          linked={linked}
-          sessions={spread.sessions}
-          dayFormat={dayFormat}
-          timeFormat={config?.time_format ?? '24h'}
-          calendar={calendar.data}
-          overlay={overlay}
-        />
+        >
+          {remaining => ready && calendar.data && (
+            <RecoveryChoices
+              key={[first, last, from, until, remaining].join('/')}
+              task={task}
+              first={first}
+              last={last}
+              estimate={remaining}
+              linked={progress.upcoming}
+              days={slots.filter(day => day.date >= today)}
+              limits={config}
+              recovery={progress.needsReview}
+              progress_fingerprint={history.data?.fingerprint}
+              dayFormat={dayFormat}
+              timeFormat={config?.time_format ?? '24h'}
+              calendar={calendar.data}
+              overlay={overlay}
+            />
+          )}
+        </TaskProgress>
       )}
       <p role="status" className="text-sm text-muted">
         {!calendar.data || calendar.error
