@@ -57,7 +57,7 @@ printf '%s\n' "$review" | deepb --json sessions --apply
 
 The server commits all selected dates together. A different dataset, stale task, changed plan anywhere in the range or conflicting time prevents the save. Read the updated plans and review again.
 
-If the response is lost, check each date with `deepb --json list --date YYYY-MM-DD`. Match the latest revision's block ID and `metadata.backlog_task_id` against the preview's `block_ids` and `proposal.task.id`. For labelled sessions, `deepb --json audit --date YYYY-MM-DD --agent team.cli` also shows the change. Verify the result before proposing more sessions.
+If the response is lost, [look up the transaction](reuse-planned-work.md#check-a-multi-day-save) with the preview fingerprint. To verify the current schedule, check each date with `deepb --json list --date YYYY-MM-DD`. Match the latest revision's block ID and `metadata.backlog_task_id` against the preview's `block_ids` and `proposal.task.id`. For labelled sessions, `deepb --json audit --date YYYY-MM-DD --agent team.cli` also shows the change. Verify the result before proposing more sessions.
 
 ## Add a project and goal
 

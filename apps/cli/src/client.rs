@@ -159,6 +159,35 @@ impl DeepBlockClient {
         Ok(response)
     }
 
+    pub(crate) async fn transactions(
+        &self,
+        command: crate::cli::TransactionCommand,
+    ) -> Result<serde_json::Value> {
+        use crate::cli::TransactionCommand;
+        let base = format!("{}/plan/transactions", self.base_url);
+        let request = match command {
+            TransactionCommand::List {
+                date,
+                submission_id,
+                before,
+                limit,
+            } => self.client.get(&base).query(&[
+                ("date", date),
+                ("submission_id", submission_id),
+                ("before", before.map(|v| v.to_string())),
+                ("limit", Some(limit.to_string())),
+            ]),
+            TransactionCommand::Show { id } => {
+                let mut url = reqwest::Url::parse(&base)?;
+                url.path_segments_mut()
+                    .map_err(|_| anyhow!(text("Invalid server URL", "URL del servidor no válida")))?
+                    .push(&id);
+                self.client.get(url)
+            }
+        };
+        self.send_json(request).await
+    }
+
     pub async fn outcome(
         &self,
         block_id: &str,

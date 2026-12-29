@@ -160,3 +160,39 @@ async fn diagnoses_bad_arguments_json_and_an_old_backend() {
             .contains("replan_receipts")
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cli_can_find_a_session_commit_after_losing_the_reply() {
+    let dir = tempfile::tempdir().unwrap();
+    let url = serve(app(AppState::for_test(dir.path()))).await;
+    let tasks = cli(&url, &["backlog", "add", "Write"], "", true);
+    let edit = json!({"base":tasks[0],"details":{"estimate":60}});
+    let tasks = cli(&url, &["backlog", "details"], &edit.to_string(), true);
+    let proposal = json!({"submission_id":"review","agent":"writer","first":DATE,"last":DATE,
+        "task":tasks[0],"sessions":[{"date":DATE,"start":"09:00","duration":60}]});
+    let review = cli(&url, &["sessions"], &proposal.to_string(), true);
+    cli(&url, &["sessions", "--apply"], &review.to_string(), true);
+    let list = cli(
+        &url,
+        &["transactions", "list", "--submission-id", "review"],
+        "",
+        true,
+    );
+    let id = review["fingerprint"].as_str().unwrap();
+    assert_eq!(list[0]["id"], id);
+    assert_eq!(list[0]["agent"], "writer");
+    let receipt = cli(&url, &["transactions", "show", id], "", true);
+    assert_eq!(
+        receipt["changes"][0]["added"][0]["id"],
+        review["block_ids"][DATE]
+    );
+    assert_eq!(
+        cli(
+            &url,
+            &["transactions", "list", "--submission-id", "other"],
+            "",
+            true
+        ),
+        json!([])
+    );
+}

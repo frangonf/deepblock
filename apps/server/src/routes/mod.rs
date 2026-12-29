@@ -18,6 +18,7 @@ mod schedule;
 pub mod search;
 mod sessions;
 pub mod storage;
+mod transactions;
 pub mod ws;
 
 use axum::{
@@ -129,6 +130,8 @@ pub fn router(state: AppState) -> Router {
         .route(PLAN, get(plans::get_plan_by_date))
         .route("/plan/revise", post(plans::revise_plan))
         .route(REPLAN, post(plans::replan_batch))
+        .route("/plan/transactions", get(transactions::list))
+        .route("/plan/transactions/{id}", get(transactions::show))
         .route("/plan/schedule", post(schedule::schedule))
         .route("/plan/sessions", post(sessions::schedule_sessions))
         .route("/plan/restore-revision", post(restore::restore_revision))

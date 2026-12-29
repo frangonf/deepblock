@@ -165,3 +165,60 @@ fn upgrade_from_six_preserves_the_dataset() {
     let db = Connection::open(PlanningStore::path(&reopened.paths)).unwrap();
     assert_eq!(count(&db), 0);
 }
+
+#[tokio::test]
+async fn read_receipts_by_id_day_and_cursor_without_exposing_other_blocks() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = AppState::for_test(dir.path());
+    let router = app(state.clone());
+    let block = add(&router, A, "Write", "09:00").await;
+    add(&router, B, "Stay private", "15:00").await;
+    let list = "/plan/transactions";
+    let first = preview(&router, "repeat", &block).await;
+    let url = format!("{list}/{}", first["fingerprint"].as_str().unwrap());
+    assert_eq!(request(&router, "GET", &url, None).await.0, 404);
+    assert_eq!(
+        request(&router, "POST", "/plan/schedule", Some(first.clone()))
+            .await
+            .0,
+        200
+    );
+    let (status, receipt) = request(&router, "GET", &url, None).await;
+    assert_eq!(status, 200, "{receipt}");
+    assert_eq!(receipt["dates"], json!([B, C]));
+    assert_eq!(receipt["kind"], "repeat");
+    assert_eq!(receipt["changes"][0]["added"][0]["label"], "Write");
+    assert!(!receipt.to_string().contains("Stay private"));
+    let mut second = preview(&router, "move", &block).await;
+    second["proposal"]["start"] = json!("11:00");
+    let (_, new) = request(
+        &router,
+        "POST",
+        "/plan/schedule",
+        Some(json!({"mode":"preview","proposal":second["proposal"]})),
+    )
+    .await;
+    second["fingerprint"] = new["fingerprint"].clone();
+    assert_eq!(
+        request(&router, "POST", "/plan/schedule", Some(second.clone()))
+            .await
+            .0,
+        200
+    );
+    let latest = request(&router, "GET", &format!("{list}?limit=1&date={A}"), None)
+        .await
+        .1;
+    assert_eq!(latest[0]["id"], second["fingerprint"]);
+    assert!(latest[0].get("changes").is_none());
+    let cursor = latest[0]["sequence"].as_i64().unwrap();
+    let older = request(&router, "GET", &format!("{list}?before={cursor}"), None)
+        .await
+        .1;
+    assert_eq!(older[0]["id"], first["fingerprint"]);
+    assert_eq!(
+        request(&router, "GET", &format!("{list}?limit=101"), None)
+            .await
+            .0,
+        400
+    );
+}
