@@ -77,11 +77,14 @@ impl DeepBlockClient {
                     .send()
                     .await?;
                 let status: serde_json::Value = Self::accepted(response).await?.json().await?;
-                serde_json::from_value(status).map_err(|_| {
-                    anyhow!(text(
-                        "Backend does not expose dataset generation; update the backend",
-                        "El servidor no indica la generación de los datos. Actualiza el servidor"
-                    ))
+                serde_json::from_value(status).map_err(|error| {
+                    anyhow!(
+                        "{} ({error})",
+                        text(
+                            "Backend does not expose dataset generation; update the backend",
+                            "El servidor no indica la generación de los datos. Actualiza el servidor"
+                        )
+                    )
                 })
             })
             .await
