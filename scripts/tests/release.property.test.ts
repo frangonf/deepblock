@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { releaseTargets, targetAssets, validateVersion, verifyAssets } from '../release-core.ts';
 
 const runs = { numRuns: 100, seed: 20261009 };

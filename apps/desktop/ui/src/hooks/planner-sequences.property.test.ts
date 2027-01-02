@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { createDraftBlock } from '@/components/planner/calendarDraft';
 import type { Revision } from '@/lib/api';
