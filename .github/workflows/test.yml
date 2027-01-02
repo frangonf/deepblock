@@ -40,7 +40,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: bash scripts/pr-paths.sh
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.3
           install: false
@@ -75,7 +75,7 @@ jobs:
         with:
           profile: desktop
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.3
           install: false
@@ -118,7 +118,7 @@ jobs:
         with:
           profile: desktop
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.3
           install: false
@@ -126,7 +126,7 @@ jobs:
       - name: Install locked Rust toolchain
         run: mise install --locked rust mr-boxington
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.150
       - name: Restore Rust cache
@@ -163,7 +163,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.12.3
           install: false
